@@ -47,10 +47,9 @@ function Core() {
   );
 }
 
-// Sin `onSelect` la unidad es solo dibujo (la tapa de la maqueta 3D); `pins`
-// le dibuja igual el pin, sin que sea clickeable.
+// Sin `onSelect` la unidad es solo dibujo, sin pin ni clic.
 // `overImage`: va sobre la imagen real del piso, así que no se rellena.
-function Unit({ unit, index, selected, dimmed, overImage, pinScale, pins, onSelect }) {
+function Unit({ unit, index, selected, dimmed, overImage, pinScale, onSelect }) {
   const { shape } = unit;
   const [px, py] = shape.pin;
   const { balcony, walls = [] } = shape;
@@ -82,7 +81,7 @@ function Unit({ unit, index, selected, dimmed, overImage, pinScale, pins, onSele
         <line key={`${x1}-${y1}-${x2}-${y2}`} className="plan-unit__wall" x1={x1} y1={y1} x2={x2} y2={y2} />
       ))}
       <polygon className="plan-unit__outline" points={shape.points.map((p) => p.join(',')).join(' ')} />
-      {(onSelect || pins) && (
+      {onSelect && (
         <g className="plan-pin" transform={`translate(${px} ${py}) scale(${pinScale})`}>
           <g className="plan-pin__pop">
             <circle className="plan-pin__halo" r="22" />
@@ -109,8 +108,7 @@ function Zones({ zones }) {
 
 // Forma de la losa de un piso: su contorno si lo tiene, si no la caja de su
 // huella (o la de todo el edificio). `dx`/`dy` la corren, para la sombra.
-// Also exported for the solid 3D model, which paints every floor's slab.
-export function SlabShape({ floor, plan, className, dx = 0, dy = 0 }) {
+function SlabShape({ floor, plan, className, dx = 0, dy = 0 }) {
   if (floor?.shape) {
     return <polygon className={className} points={floor.shape.map(([x, y]) => `${x + dx},${y + dy}`).join(' ')} />;
   }
@@ -118,17 +116,16 @@ export function SlabShape({ floor, plan, className, dx = 0, dy = 0 }) {
   return <rect className={className} x={box.x + dx} y={box.y + dy} width={box.w} height={box.h} />;
 }
 
-// Losa + contenido de un piso. La usan la planta interactiva y la tapa de
-// cada piso en la maqueta 3D de la fachada (sin `onSelect`).
+// Losa + contenido de un piso, para la planta interactiva.
 // Un edificio real trae la imagen de cada piso; la demo dibuja la planta a mano
 // (núcleo, zonas, balcones).
-export function PlanArt({ floor, selectedUnit = null, pins = false, onSelect }) {
+export function PlanArt({ floor, selectedUnit = null, onSelect }) {
   const { plan: PLAN, demo, pinScale, unitsOfFloor } = useBuilding();
   const units = unitsOfFloor(floor.id);
   const { image, shape } = floor;
   const slab = floor.footprint || PLAN;
-  // La misma planta se dibuja a la vez en la tapa 3D y en la vista de piso: cada
-  // una necesita su propio id de recorte. Sin los «:» de useId, que algunos
+  // Al cambiar de piso hay dos plantas montadas a la vez (la que entra y la que
+  // sale): cada una necesita su propio id de recorte. Sin los «:» de useId, que algunos
   // navegadores no aceptan dentro de url(#…).
   const clipId = `slab-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
   const picture = image && (
@@ -169,7 +166,6 @@ export function PlanArt({ floor, selectedUnit = null, pins = false, onSelect }) 
           dimmed={!!selectedUnit && selectedUnit.id !== unit.id}
           overImage={!!image}
           pinScale={pinScale}
-          pins={pins}
           onSelect={onSelect}
         />
       ))}
@@ -180,8 +176,7 @@ export function PlanArt({ floor, selectedUnit = null, pins = false, onSelect }) 
 // Manzana alrededor de la planta. Va en una capa aparte, debajo de las
 // plantas: es igual en todos los pisos, así que no se mueve al cambiar de
 // piso, pero sigue a la cámara cuando se elige una unidad.
-// `floor` (el piso activo) le da a la sombra la forma de su losa.
-export function PlanBase({ floor, selectedUnit, isNarrow }) {
+export function PlanBase({ selectedUnit, isNarrow }) {
   const { plan: PLAN, demo } = useBuilding();
   return (
     <svg
@@ -199,8 +194,6 @@ export function PlanBase({ floor, selectedUnit, isNarrow }) {
             <rect className="plan-context" x="1110" y="560" width="300" height="260" />
           </>
         )}
-        {/* Sombra de la losa mientras la maqueta 3D todavía está a la vista. */}
-        <SlabShape floor={floor?.shape ? floor : null} plan={PLAN} className="plan-shadow plan-base__shadow" dx={10} dy={16} />
       </g>
     </svg>
   );

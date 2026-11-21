@@ -62,10 +62,10 @@ ul {
 
 /* =============================================
    STAGE — fachada (maqueta 3D) ↔ planta
-   La entrada a un piso la hace la maqueta 3D (Facade.jsx): la cámara se
-   asoma sobre la losa del piso elegido y baja la mirada hasta su tapa. Cuando
-   llega (--swap), la planta 2D interactiva aparece encima en el mismo lugar y
-   la maqueta se oculta.
+   Entrar a un piso es un zoom recto de la maqueta hacia ese piso (Facade.jsx
+   calcula a dónde) con la planta 2D apareciendo encima en fundido mientras
+   todavía se mueve. Al volver, la planta baja y se funde, y la fachada aparece
+   todavía con zoom y se aleja. Acá están los tiempos y las curvas.
    ============================================= */
 .stage {
   position: fixed;
@@ -73,62 +73,38 @@ ul {
   overflow: hidden;
   background: radial-gradient(120% 90% at 50% 40%, #e9e8e4 0%, #d2d2ce 100%);
 
-  /* --k estira o acorta todos los tiempos de la maqueta. La primera entrada
-     es la más lenta; después de volver a la fachada (data-quick) se acorta. */
-  /* Valores de esta regla = vuelta a la fachada. La cámara va en dos partes:
-     rig (encuadre/zoom) y tilt (giro), cada una con su tiempo y su curva. */
+  /* --k estira o acorta todos los tiempos. La primera entrada es la más
+     lenta; después de volver a la fachada (data-quick) se acorta. */
   --k: 1;
-  --t-rig: 0.85s;
-  --d-rig: 0s;
-  --e-rig: cubic-bezier(0.4, 0, 0.3, 1);
-  --t-tilt: 0.85s;
-  --d-tilt: 0.05s;
-  --e-tilt: cubic-bezier(0.45, 0, 0.4, 1);
-  --t-lift: 0.6s;
-  --d-lift: 0.3s;
-  --e-lift: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --t-fade: 0.4s;
-  --d-fade: 0.3s;
-  --t-low: 0.15s;
-  --d-low: 0s;
-  --t-env: 0.45s;
-  --d-env: 0.35s;
-  --t-swap: 1.07s;
-  --swap: calc(var(--t-swap) * var(--k));
+  /* One curve for every zoom, both ways: fast start and a long settle (like
+     iOS sheets). An ease-in into the floor looked cartoonish. */
+  --e-zoom: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Values in this rule = way back to the facade; [data-view='floor'] = way
+     in. rig = the camera's zoom, bld = the facade's fade. */
+  --t-rig: 0.9s;
+  --d-rig: 0.08s;
+  --t-bld: 0.4s;
+  --d-bld: 0.08s;
+  /* The 2D plan: in, from --plan-from scale (it keeps the zoom going); out,
+     dropping by --plan-drop with an ease-in, as if it fell out of view. */
+  --t-plan-in: 0.7s;
+  --d-plan-in: 0.18s;
+  --plan-from: 0.96;
+  --t-plan-out: 0.35s;
+  --t-plan-fade: 0.28s;
+  --e-plan-out: cubic-bezier(0.32, 0, 0.67, 0);
+  --plan-drop: 24px;
   --d-ui: calc(0.55s * var(--k));
-  /* Pins start popping halfway through the camera move (on the 3D top), so
-     they're already there when the 2D plan takes over. */
-  --d-pins: calc(var(--swap) * 0.5);
+  /* Pins pop once the plan is partly in. */
+  --d-pins: calc((var(--d-plan-in) + 0.1s) * var(--k));
   --pin-step: 60ms;
   --t-floor: 0.44s;
 }
 .stage[data-view='floor'] {
-  /* El giro arranca primero (se asoma) y el acercamiento lo sigue. */
-  --t-tilt: 1.05s;
-  --d-tilt: 0s;
-  --e-tilt: cubic-bezier(0.37, 0, 0.35, 1);
-  --t-rig: 0.95s;
-  --d-rig: 0.1s;
-  --e-rig: cubic-bezier(0.45, 0, 0.2, 1);
-  --t-lift: 0.7s;
-  --d-lift: 0s;
-  --t-fade: 0.45s;
-  --d-fade: 0.1s;
-  --t-low: 0.2s;
-  --d-low: 0.85s;
-  --t-env: 0.4s;
-  --d-env: 0.05s;
-}
-/* Cambio de piso estando ya en planta: la maqueta (oculta) se reacomoda más
-   rápido, por si se vuelve a la fachada enseguida. */
-.stage[data-view='floor'][data-mode='switch'] {
-  --t-rig: 0.6s;
+  --t-rig: 0.9s;
   --d-rig: 0s;
-  --t-tilt: 0.6s;
-  --d-tilt: 0s;
-  --t-lift: 0.6s;
-  --t-fade: 0.35s;
-  --d-fade: 0s;
+  --t-bld: 0.35s;
+  --d-bld: 0.15s;
 }
 .stage[data-quick] {
   --k: 0.9;
@@ -147,34 +123,56 @@ ul {
   overflow: hidden;
 }
 
-/* La planta 2D se muestra recién cuando la cámara llegó: es idéntica a la
-   tapa 3D, así que el reemplazo no se ve. Al volver se va enseguida. */
+/* The plan comes in with a keyframe (from slightly small) and leaves with a
+   transition (dropping down): in and out follow different paths, and one
+   transition can only run the same path both ways. The keyframe restarts on
+   every entry because the selector stops matching on the facade. */
 .layer--floor {
   /* Contexto propio: el z-index de cada planta (por piso) no compite con la UI. */
   isolation: isolate;
   opacity: 0;
   pointer-events: none;
-  transition: opacity calc(0.15s * var(--k)) ease;
+  transform: translateY(var(--plan-drop));
+  transition:
+    opacity calc(var(--t-plan-fade) * var(--k)) ease,
+    transform calc(var(--t-plan-out) * var(--k)) var(--e-plan-out);
 }
 .stage[data-view='floor'] .layer--floor {
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 0.1s linear var(--swap);
+  transform: none;
+  transition: none;
+  animation: plan-in calc(var(--t-plan-in) * var(--k)) var(--e-zoom) calc(var(--d-plan-in) * var(--k)) both;
+}
+@keyframes plan-in {
+  from {
+    opacity: 0;
+    transform: scale(var(--plan-from));
+  }
 }
 
 /* =============================================
    FACHADA — maqueta 3D
    ============================================= */
+/* The whole model fades as one piece. Fading .bld is safe: it holds the
+   perspective but isn't preserve-3d itself, so the opacity doesn't flatten
+   the 3D inside. */
 .bld {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  transition:
+    opacity calc(var(--t-bld) * var(--k)) ease calc(var(--d-bld) * var(--k)),
+    visibility 0s;
 }
-/* Ya en planta la maqueta no se ve (y no se compone): así las plantas 2D
-   pueden ser translúcidas al cambiar de piso sin que asome la tapa. */
+/* Ya en planta la maqueta se oculta después del fundido: no se compone
+   debajo de las plantas, que son translúcidas al cambiar de piso. */
 .stage[data-view='floor'] .bld {
+  opacity: 0;
   visibility: hidden;
-  transition: visibility 0s linear calc(var(--swap) + 0.15s);
+  transition:
+    opacity calc(var(--t-bld) * var(--k)) ease calc(var(--d-bld) * var(--k)),
+    visibility 0s linear calc((var(--t-bld) + var(--d-bld)) * var(--k));
 }
 .bld.no-anim,
 .bld.no-anim * {
@@ -182,7 +180,6 @@ ul {
 }
 
 .bld-rig,
-.bld-tilt,
 .bld-floor {
   position: absolute;
   top: 0;
@@ -194,30 +191,16 @@ ul {
 /* El transform de la cámara lo escribe Facade.jsx (depende del viewport). */
 .bld-rig {
   transform-origin: 0 0;
-  transition: transform calc(var(--t-rig) * var(--k)) var(--e-rig) calc(var(--d-rig) * var(--k));
-}
-.bld-tilt {
-  transform-origin: 0 0;
-  transition: transform calc(var(--t-tilt) * var(--k)) var(--e-tilt) calc(var(--d-tilt) * var(--k));
+  transition: transform calc(var(--t-rig) * var(--k)) var(--e-zoom) calc(var(--d-rig) * var(--k));
 }
 
 /* Mundo: unidades de la fachada, origen en el centro de la base del
    edificio, Y hacia abajo, Z hacia el espectador. */
 .bld-floor {
   transform: translate3d(0, var(--y), 0);
-  transition: transform calc(var(--t-lift) * var(--k)) var(--e-lift) calc(var(--d-lift) * var(--k));
 }
-/* La opacidad va en las caras y no en el piso: en un elemento preserve-3d la
-   opacidad aplana a los hijos. */
 .bld-floor > * {
   position: absolute;
-  transition: opacity calc(var(--t-fade) * var(--k)) ease calc(var(--d-fade) * var(--k));
-}
-.stage[data-view='floor'] .bld-floor[data-rel='above'] {
-  transform: translate3d(0, calc(var(--y) - var(--lift)), 0);
-}
-.stage[data-view='floor'] .bld-floor[data-rel='above'] > * {
-  opacity: 0;
 }
 
 /* --fx / --fw: this floor's band of the facade (Facade.jsx). Without facade
@@ -243,7 +226,7 @@ ul {
   transition: filter var(--t-fast);
 }
 /* Los demás pisos se lavan con filter y no con opacity: un frente translúcido
-   deja ver las tapas (plantas) que tiene detrás. */
+   deja ver lo que tiene detrás (las paredes, el hueco de la foto). */
 .bld:has(.bld-floor.is-hover) .bld-floor:not(.is-hover) .bld-floor__front > svg {
   filter: contrast(0.8) brightness(1.08);
 }
@@ -251,28 +234,8 @@ ul {
   pointer-events: none;
 }
 
-/* La tapa se dibuja a tamaño de planta y se achica para entrar en la huella:
-   así al final del giro no queda una textura estirada.
-   Centered with translate, not top/left: layout snaps a fractional offset to
-   whole px, the camera's zoom magnifies that, and the plan visibly slid
-   sideways (~1px) when the 2D one replaced it. The transform is inline
-   (topTransform in Facade.jsx): each floor has its own scale and offset. */
-.bld-floor__top {
-  top: 0;
-  left: 0;
-  width: var(--plan-w);
-  height: var(--plan-h);
-  backface-visibility: hidden;
-  pointer-events: none;
-}
-.bld-floor__top > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-/* Solid model (facade.solid): walls along each floor's outline in a neutral
-   matte, like a white sales maquette, so only the front carries the photo.
+/* Solid model (on unless facade.solid is false): walls along each floor's
+   outline in a neutral matte, like a white sales maquette, so only the front carries the photo.
    --l comes from Facade.jsx (lighter the more the wall faces the light); the
    darker band at the bottom marks the slab between floors. */
 .bld-wall {
@@ -286,28 +249,9 @@ ul {
     hsl(36 8% var(--l));
   pointer-events: none;
 }
-.bld-slab {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-/* Con la cámara ya arriba, los frentes de abajo quedan de canto: se apagan
-   para que no asomen las losas por los costados de la planta. Same for the
-   solid model's walls. */
-.stage[data-view='floor'] .bld-floor:not([data-rel='above']) .bld-floor__front,
-.stage[data-view='floor'] .bld-floor:not([data-rel='above']) .bld-wall {
-  opacity: 0;
-}
-.bld-floor:not([data-rel='above']) .bld-floor__front,
-.bld-floor:not([data-rel='above']) .bld-wall {
-  transition-duration: calc(var(--t-low) * var(--k));
-  transition-delay: calc(var(--d-low) * var(--k));
-}
 
 /* Entorno: cielo y vecinos en un plano vertical detrás del edificio, suelo en
-   un plano horizontal. Al girar la cámara se van solos. Son capas chicas
+   un plano horizontal. Son capas chicas
    escaladas, y el suelo va partido en dos (delante y detrás del cielo) para
    que ningún plano cruce a otro: si se cruzan, el navegador los ordena mal y
    el cielo tapa el suelo. */
@@ -316,7 +260,6 @@ ul {
 .bld-ground,
 .bld-photo {
   position: absolute;
-  transition: opacity calc(var(--t-env) * var(--k)) ease calc(var(--d-env) * var(--k));
 }
 .bld-sky {
   left: calc(var(--sky-w) / -8);
@@ -350,12 +293,6 @@ ul {
   top: -63px;
   height: 126px;
   transform: translateZ(-770.1px) rotateX(90deg) scale(10);
-}
-.stage[data-view='floor'] .bld-sky,
-.stage[data-view='floor'] .bld-hood,
-.stage[data-view='floor'] .bld-ground,
-.stage[data-view='floor'] .bld-photo {
-  opacity: 0;
 }
 
 /* Facade photo backdrop: just behind the fronts (1 unit) so it lines up with
@@ -474,9 +411,7 @@ ul {
   transition-duration: var(--t-floor), calc(var(--t-floor) * 0.95);
 }
 
-/* Manzana fija debajo de las plantas. Durante la entrada aparece mientras la
-   cámara gira (detrás de la maqueta); su sombra de losa se apaga cuando entra
-   la planta 2D, que trae la suya. */
+/* Manzana fija debajo de las plantas. Entra junto con la planta 2D. */
 .plan-base {
   position: absolute;
   inset: 0;
@@ -488,14 +423,7 @@ ul {
 }
 .stage[data-view='floor'] .plan-base {
   opacity: 1;
-  transition: opacity calc(0.5s * var(--k)) ease calc(0.7s * var(--k));
-}
-/* Crossfade with the 2D plan's own shadow: same 0.1s linear at the swap as
-   .layer--floor. Cutting it at once left the shadow almost gone while the
-   plan faded in, so it blinked. */
-.stage[data-view='floor'] .plan-base__shadow {
-  opacity: 0;
-  transition: opacity 0.1s linear var(--swap);
+  transition: opacity calc(var(--t-plan-in) * var(--k)) ease calc(var(--d-plan-in) * var(--k));
 }
 
 .plan-camera {
@@ -615,27 +543,6 @@ ul {
    desde la fachada. */
 .plan[data-from] .plan-pin__pop {
   animation: none;
-}
-/* Pins on the 3D top: hidden on the facade, and on entering they run the same
-   pop as the 2D plan's. Both start on the same click (the 2D plan remounts
-   then), so at the swap they're at the exact same frame and nothing jumps. */
-.bld-floor__top .plan-pin {
-  opacity: 0;
-  transition: opacity calc(0.2s * var(--k)) ease;
-}
-.bld-floor__top .plan-unit .plan-pin__pop,
-.bld-floor__top .plan-unit .plan-pin__halo {
-  animation-name: none;
-}
-.stage[data-view='floor'] .bld-floor[data-rel='sel'] .bld-floor__top .plan-pin {
-  opacity: 1;
-  transition: none;
-}
-.stage[data-view='floor'] .bld-floor[data-rel='sel'] .bld-floor__top .plan-pin__pop {
-  animation-name: pin-pop;
-}
-.stage[data-view='floor'] .bld-floor[data-rel='sel'] .bld-floor__top .plan-unit--available .plan-pin__halo {
-  animation-name: pin-pulse;
 }
 .plan-pin__dot {
   fill: var(--status);

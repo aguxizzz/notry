@@ -83,8 +83,6 @@ export function Viewer() {
   const [plans, setPlans] = useState([{ id: building.defaultFloorId, from: null }]);
   // Cada entrada desde la fachada remonta la planta (re-anima los pines).
   const [entry, setEntry] = useState(0);
-  // 'enter' (desde la fachada) o 'switch' (cambio de piso ya adentro).
-  const [mode, setMode] = useState('enter');
   // La primera entrada a un piso es lenta; después todo va más rápido.
   const [quick, setQuick] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState(null);
@@ -103,13 +101,11 @@ export function Viewer() {
       if (view === 'facade') {
         setPlans([{ id, from: null }]);
         setEntry((n) => n + 1);
-        setMode('enter');
         setFloorId(id);
         setView('floor');
         return;
       }
       if (id === floorId) return;
-      setMode('switch');
       const from = FLOOR_BY_ID[id].index > FLOOR_BY_ID[floorId].index ? 'up' : 'down';
       // Si el piso todavía está saliendo se reutiliza: vuelve desde donde esté.
       setPlans((list) => (list.some((p) => p.id === id) ? list : [...list, { id, from }]));
@@ -145,7 +141,6 @@ export function Viewer() {
     <div
       className="stage"
       data-view={view}
-      data-mode={mode}
       data-quick={quick || undefined}
     >
       {/* Una sola definición del rayado de balcones para todas las plantas. */}

@@ -1,13 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useBuilding } from '../building.js';
-import { PlanArt, SlabShape } from './FloorPlan.jsx';
 
-// La fachada es una maqueta 3D en CSS (sin WebGL): cada piso es una caja con
-// un frente (su franja de fachada) y una tapa (su planta). Entrar a un piso es
-// mover la cámara: los pisos de arriba se levantan y la cámara, pivotando sobre
-// la losa del piso elegido, se asoma y baja la mirada 90° hasta su tapa. Al
-// llegar, la tapa queda exactamente donde se dibuja la planta interactiva, que
-// la reemplaza sin que se note.
+// La fachada es una maqueta 3D en CSS (sin WebGL): cada piso es un frente (su
+// franja de la foto) más, en la maqueta sólida, sus paredes. Entrar a un piso
+// es un zoom recto de la cámara hacia ese piso mientras la planta 2D aparece
+// encima en fundido; los tiempos y las curvas están en index.css (STAGE).
 
 // Distancia de la cámara, relativa al lado mayor de la pantalla.
 const PERSPECTIVE = 2;
@@ -35,41 +32,40 @@ function useViewport() {
   return size;
 }
 
-// La cámara va en dos elementos con transiciones propias: `outer` encuadra y
-// hace zoom, `inner` gira. El pivote es la losa del piso elegido (no el suelo),
-// así ese piso se queda en su lugar mientras la cámara se inclina sobre él.
+// Entering a floor zooms ZOOM× into it, and the floor moves ZOOM_CENTER of the
+// way to the middle of the screen (0 = zoom in place, 1 = all the way: a big
+// pan reads as travelling rather than leaning in). Picked in a lab against a
+// zoom that filled the screen with the floor, which looked cartoonish.
+const ZOOM = 1.6;
+const ZOOM_CENTER = 0.5;
+
+// Transform of the camera (`.bld-rig`), the only thing that moves; CSS animates
+// between the two poses.
 //   fachada: de frente, encuadre "slice" con el suelo abajo.
-//   planta:  girada 90° sobre la tapa del piso, centrada y escalada para que la
-//            huella coincida con la planta 2D (viewBox "meet").
-function cameraFor({ facade: FACADE, plan: PLAN, floorById, depth }, view, floorId, vw, vh) {
-  const floor = floorById[floorId];
-  const top = floor.y - FACADE.ground;
+//   piso:    the same view zoomed into the chosen floor. Barely seen: the 2D
+//            plan fades in over it while it's still moving.
+function cameraFor({ facade: FACADE, floorById, depth }, view, floorId, vw, vh) {
+  const { scale: fs, groundY } = facadeFrame(FACADE, floorById, vw, vh);
   // The world is pushed back by depth/2 so the facade plane sits at z = 0: it's
-  // drawn 1:1 like the photo, and the camera pivots on the front edge of the
-  // slab. With the fronts at +depth/2 the perspective magnified them (×1.3 on
-  // Citrino's deep plan) and the bottom and top floors fell off the screen.
+  // drawn 1:1 like the photo and the 2D zoom scales it exactly. With the fronts
+  // at +depth/2 the perspective magnified them (×1.3 on Citrino's deep plan)
+  // and the bottom and top floors fell off the screen.
   const pushBack = `translateZ(${-depth / 2}px)`;
-  if (view === 'floor') {
-    // A plan point p sits in the world (after the push back) at
-    // x = (p.x - spanX)·s + baseX and z = -(front edge - p.y)·s (see placeFloors
-    // in building.js). The camera zooms by planScale / s and shifts so that every
-    // point lands where the 2D plan, which centers the whole canvas, draws it:
-    // otherwise the plan "snaps" into place on the swap.
-    const { s, spanX, baseX } = floor.place;
-    const planScale = Math.min(vw / PLAN.width, vh / PLAN.height);
-    const scale = planScale / s;
-    const x = vw / 2 + (spanX - PLAN.width / 2) * planScale - scale * baseX;
-    const y = vh / 2 + (PLAN.y + PLAN.h - PLAN.height / 2) * planScale;
-    return {
-      outer: `translate3d(${x}px, ${y}px, 0) scale(${scale})`,
-      inner: `rotateX(-90deg) translateY(${-top}px) ${pushBack}`,
-    };
-  }
-  const { scale: facadeScale, groundY } = facadeFrame(FACADE, floorById, vw, vh);
-  return {
-    outer: `translate3d(${vw / 2}px, ${groundY + facadeScale * top}px, 0) scale(${facadeScale})`,
-    inner: `rotateX(0deg) translateY(${-top}px) ${pushBack}`,
-  };
+  if (view !== 'floor') return `translate3d(${vw / 2}px, ${groundY}px, 0) scale(${fs}) ${pushBack}`;
+
+  // Center of the floor's front in the world (origin at the base of the tower)
+  // and where the facade pose puts it on screen.
+  const floor = floorById[floorId];
+  const cx = floor.front.x + floor.front.w / 2 - (FACADE.x + FACADE.w / 2);
+  const cy = floor.y - FACADE.ground + floor.h / 2;
+  const px = vw / 2 + fs * cx;
+  const py = groundY + fs * cy;
+  const s = fs * ZOOM;
+  const tx = px + (vw / 2 - px) * ZOOM_CENTER;
+  const ty = py + (vh / 2 - py) * ZOOM_CENTER;
+  // Same list of functions as the facade pose, so the transition interpolates
+  // each one and the floor's center travels in a straight line.
+  return `translate3d(${tx - s * cx}px, ${ty - s * cy}px, 0) scale(${s}) ${pushBack}`;
 }
 
 // Framing of the facade view: the photo fills the screen ("slice", ground at the
@@ -89,16 +85,6 @@ function facadeFrame(FACADE, floorById, vw, vh) {
   // with little sky in the photo the margin just ends up smaller.
   groundY = Math.max(groundY, Math.min(margin + span * scale, FACADE.ground * scale));
   return { scale, groundY };
-}
-
-// Transform of a floor's top (its plan) in the 3D model: the element is the whole
-// plan canvas centered on the floor's origin; this scales it by the floor's own
-// `s` and moves it so its points land where `place` says (see cameraFor).
-function topTransform(floor, PLAN, depth) {
-  const { s, spanX, baseX } = floor.place;
-  const tx = baseX + (PLAN.x + PLAN.w / 2 - spanX) * s;
-  const tz = depth / 2 - (PLAN.h / 2) * s;
-  return `translate3d(${tx}px, 0, ${tz}px) translate(-50%, -50%) rotateX(90deg) scale(${s})`;
 }
 
 // Highlight of a floor on hover. With a facade outline it follows that outline
@@ -170,14 +156,15 @@ function FrontArt({ floor, w, facade }) {
 // front, a bit from the left, so each side of the outline gets its own tone.
 const LIGHT = [-0.45, 0.89];
 
-// Walls of one floor for the solid model (`facade.solid`): one per side of its
-// outline (or of its footprint box), in world units, so the plan on top sits on
-// a mass instead of on a sheet of paper. Sides on the facade line are skipped,
-// since the photo front already covers them; walls facing away are culled by
-// the browser (backface-visibility), so there's no need to filter them here.
+// Walls of one floor for the solid model: one per side of its outline (or of
+// its footprint box), in world units, so the tower reads as a mass and not as
+// a sheet of paper. Sides on the facade line are skipped, since the photo
+// front already covers them; walls facing away are culled by the browser
+// (backface-visibility), so there's no need to filter them here.
 function wallsOf(floor, PLAN, depth) {
   const { s, spanX, baseX } = floor.place;
-  const f = floor.footprint;
+  // The mock demo has no footprint per floor: there the whole plan is the box.
+  const f = floor.footprint || PLAN;
   let pts = floor.shape || [
     [f.x, f.y],
     [f.x + f.w, f.y],
@@ -231,15 +218,23 @@ function photoHole(facade, floors) {
   return `polygon(evenodd, 0 0, ${W}px 0, ${W}px ${H}px, 0 ${H}px, 0 0, ${rings.join(', 0 0, ')}, 0 0)`;
 }
 
+// The plan image of the floor under the mouse starts downloading right away, so
+// it's there when the 2D plan fades in (that's only ~0.2s after the click).
+function preloadPlan(floor) {
+  if (floor?.image) new Image().src = floor.image.href;
+}
+
 export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
   const building = useBuilding();
   // `depth`: fondo del edificio, el de la planta más profunda una vez escalada a la
   // fachada (sale de placeFloors en building.js).
   const { facade: FACADE, plan: PLAN, floors, depth } = building;
   const { w: vw, h: vh } = useViewport();
-  const selected = building.floorById[floorId];
   const facadeScale = facadeFrame(FACADE, building.floorById, vw, vh).scale;
   const centerX = FACADE.x + FACADE.w / 2;
+  // Solid model (walls) is the default; a building can still opt out with
+  // facade.solid = false in its JSON (the lab's ?solida=0 does that too).
+  const solid = FACADE.solid !== false;
 
   // Al cambiar el tamaño de la pantalla la cámara salta a la pose nueva, sin
   // animar.
@@ -256,31 +251,6 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
     return () => cancelAnimationFrame(raf);
   }, [vw, vh]);
 
-  // Entrar desde la fachada a otro piso cambia el pivote: la cámara primero
-  // salta (sin animar) a la pose de fachada pivotada en el piso nuevo, que se
-  // ve igual, y recién desde ahí viaja a la planta.
-  const rigRef = useRef(null);
-  const tiltRef = useRef(null);
-  const prev = useRef({ view, floorId });
-  useLayoutEffect(() => {
-    const was = prev.current;
-    prev.current = { view, floorId };
-    if (view !== 'floor' || was.view !== 'facade' || was.floorId === floorId) return;
-    const from = cameraFor(building, 'facade', floorId, vw, vh);
-    const rig = rigRef.current;
-    const tilt = tiltRef.current;
-    const to = [rig.style.transform, tilt.style.transform];
-    rig.style.transition = tilt.style.transition = 'none';
-    rig.style.transform = from.outer;
-    tilt.style.transform = from.inner;
-    rig.getBoundingClientRect();
-    rig.style.transition = tilt.style.transition = '';
-    rig.style.transform = to[0];
-    tilt.style.transform = to[1];
-  }, [building, view, floorId, vw, vh]);
-
-  const cam = cameraFor(building, view, floorId, vw, vh);
-
   return (
     <div
       ref={ref}
@@ -288,134 +258,97 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
       style={{
         perspective: `${Math.round(Math.max(vw, vh) * PERSPECTIVE)}px`,
         '--depth': `${depth}px`,
-        '--plan-w': `${PLAN.w}px`,
-        '--plan-h': `${PLAN.h}px`,
         '--sky-w': `${Math.ceil((vw / facadeScale) * 1.5)}px`,
         '--sky-h': `${Math.ceil((vh / facadeScale) * 1.5)}px`,
       }}
     >
       <div
-        ref={rigRef}
         className="bld-rig"
-        style={{ transform: cam.outer }}
+        style={{ transform: cameraFor(building, view, floorId, vw, vh) }}
         role="group"
         aria-label="Fachada del edificio"
       >
-        <div ref={tiltRef} className="bld-tilt" style={{ transform: cam.inner }}>
-          <div className="bld-sky" />
-          {FACADE.backdrop ? (
-            // The photo already has the street and neighbours, so it
-            // replaces the drawn ones. It sits right behind the fronts with the
-            // tower cut out, so lifting floors shows the plan, not a ghost tower.
-            <div
-              className="bld-photo"
-              style={{
-                left: -centerX,
-                top: -FACADE.ground,
-                width: FACADE.width,
-                height: FACADE.height,
-                backgroundImage: `url(${FACADE.backdrop})`,
-                clipPath: photoHole(FACADE, floors),
-              }}
-            />
-          ) : (
-            <>
-              <div className="bld-hood">
-                {NEIGHBOURS.map((n) => (
-                  <i
-                    key={n.x}
-                    style={{
-                      left: n.x - centerX,
-                      top: n.y - FACADE.ground,
-                      width: n.w,
-                      height: n.h,
-                    }}
-                  />
-                ))}
-              </div>
-              <div className="bld-ground bld-ground--back" />
-              <div className="bld-ground" />
-            </>
-          )}
+        <div className="bld-sky" />
+        {FACADE.backdrop ? (
+          // The photo already has the street and neighbours, so it
+          // replaces the drawn ones. It sits right behind the fronts with the
+          // tower cut out, so only the fronts draw the tower (in perspective
+          // the two copies didn't line up exactly at the edges).
+          <div
+            className="bld-photo"
+            style={{
+              left: -centerX,
+              top: -FACADE.ground,
+              width: FACADE.width,
+              height: FACADE.height,
+              backgroundImage: `url(${FACADE.backdrop})`,
+              clipPath: photoHole(FACADE, floors),
+            }}
+          />
+        ) : (
+          <>
+            <div className="bld-hood">
+              {NEIGHBOURS.map((n) => (
+                <i
+                  key={n.x}
+                  style={{
+                    left: n.x - centerX,
+                    top: n.y - FACADE.ground,
+                    width: n.w,
+                    height: n.h,
+                  }}
+                />
+              ))}
+            </div>
+            <div className="bld-ground bld-ground--back" />
+            <div className="bld-ground" />
+          </>
+        )}
 
-          {floors.map((floor) => {
-            const delta = floor.index - selected.index;
-            return (
-              <div
-                key={floor.id}
-                className={`bld-floor${hoverId === floor.id ? ' is-hover' : ''}`}
-                data-rel={delta > 0 ? 'above' : delta === 0 ? 'sel' : 'below'}
-                style={{
-                  '--y': `${floor.y - FACADE.ground}px`,
-                  '--h': `${floor.h}px`,
-                  // Los de arriba se abren en abanico: cuanto más lejos, más suben.
-                  // The base lift grows with the building's depth: on a deep plan
-                  // the back half swings up behind the upper floors, and with a
-                  // small lift it showed through them as if it were a higher floor.
-                  // A third of the depth keeps the old 36 on shallow plans.
-                  '--lift': `${Math.max(36, depth / 3) + (delta - 1) * 6}px`,
-                  '--i': floor.index,
-                  // Franja de este piso en la fachada, relativa al centro de la torre.
-                  '--fx': `${floor.front.x - centerX}px`,
-                  '--fw': `${floor.front.w}px`,
-                }}
-              >
-                <div className="bld-floor__top" style={{ transform: topTransform(floor, PLAN, depth) }}>
-                  {/* Solo la tapa del piso elegido (o el que está bajo el mouse,
-                      que es el que se va a elegir) lleva la planta: las demás
-                      asomaban alrededor durante el giro y bajaban imágenes de
-                      pisos a los que nadie entra. El hover sirve de precarga.
-                      It carries the unit pins too, so they pop in during the
-                      camera move instead of after the swap (CSS times them). */}
-                  {delta === 0 || hoverId === floor.id ? (
-                    <svg viewBox={`${PLAN.x} ${PLAN.y} ${PLAN.w} ${PLAN.h}`}>
-                      <PlanArt floor={floor} pins />
-                    </svg>
-                  ) : (
-                    // Solid model: the floors above get a bare slab, so when they
-                    // lift they read as slabs and not as floating sheets. Not the
-                    // ones below: a podium wider than the tower showed around the
-                    // plan as a grey block right before the 2D swap.
-                    FACADE.solid &&
-                    delta > 0 && (
-                      <svg className="bld-slab" viewBox={`${PLAN.x} ${PLAN.y} ${PLAN.w} ${PLAN.h}`}>
-                        <SlabShape floor={floor} plan={PLAN} className="plan-slab" />
-                      </svg>
-                    )
-                  )}
-                </div>
-                {FACADE.solid &&
-                  wallsOf(floor, PLAN, depth).map((wall) => (
-                    // Direct children of the floor, like the other faces: opacity
-                    // on a preserve-3d wrapper would flatten them.
-                    <i
-                      key={wall.key}
-                      className="bld-wall"
-                      style={{ width: wall.width, transform: wall.transform, '--l': wall.lightness }}
-                    />
-                  ))}
-                <button
-                  type="button"
-                  className="bld-floor__front"
-                  data-front={floor.id}
-                  aria-label={floor.name}
-                  onMouseEnter={() => onHover(floor.id)}
-                  onFocus={() => onHover(floor.id)}
-                  // Salir de un piso y entrar al de al lado cae en el mismo
-                  // render: el tooltip no se desmonta entre pisos.
-                  onMouseLeave={() => onHover(null)}
-                  onBlur={() => onHover(null)}
-                  onClick={() => onEnter(floor.id)}
-                >
-                  <svg viewBox={`0 0 ${floor.front.w} ${floor.h}`} width={floor.front.w} height={floor.h}>
-                    <FrontArt floor={floor} w={floor.front.w} facade={FACADE} />
-                    <FrontHit floor={floor} />
-                  </svg>
-                </button>
-              </div>
-            );
-          })}
-        </div>
+        {floors.map((floor) => (
+          <div
+            key={floor.id}
+            className={`bld-floor${hoverId === floor.id ? ' is-hover' : ''}`}
+            style={{
+              '--y': `${floor.y - FACADE.ground}px`,
+              '--h': `${floor.h}px`,
+              '--i': floor.index,
+              // Franja de este piso en la fachada, relativa al centro de la torre.
+              '--fx': `${floor.front.x - centerX}px`,
+              '--fw': `${floor.front.w}px`,
+            }}
+          >
+            {solid &&
+              wallsOf(floor, PLAN, depth).map((wall) => (
+                <i
+                  key={wall.key}
+                  className="bld-wall"
+                  style={{ width: wall.width, transform: wall.transform, '--l': wall.lightness }}
+                />
+              ))}
+            <button
+              type="button"
+              className="bld-floor__front"
+              data-front={floor.id}
+              aria-label={floor.name}
+              onMouseEnter={() => {
+                onHover(floor.id);
+                preloadPlan(floor);
+              }}
+              onFocus={() => onHover(floor.id)}
+              // Salir de un piso y entrar al de al lado cae en el mismo
+              // render: el tooltip no se desmonta entre pisos.
+              onMouseLeave={() => onHover(null)}
+              onBlur={() => onHover(null)}
+              onClick={() => onEnter(floor.id)}
+            >
+              <svg viewBox={`0 0 ${floor.front.w} ${floor.h}`} width={floor.front.w} height={floor.h}>
+                <FrontArt floor={floor} w={floor.front.w} facade={FACADE} />
+                <FrontHit floor={floor} />
+              </svg>
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );
