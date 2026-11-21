@@ -352,10 +352,69 @@ export default function Inspector({
               </div>
             </section>
           ) : (
-            floor.units.length > 0 && <p className="note">Elegí una unidad en el plano o en la lista para editar sus datos.</p>
+            floor.units.length > 0 && <p className="note fade-in">Elegí una unidad en el plano o en la lista para editar sus datos.</p>
           )}
         </div>
       )}
+    </aside>
+  );
+}
+
+/** Right panel of the facade view: the photo and the selected floor's contour on it.
+    The contours themselves are drawn on the canvas (FacadeCanvas). */
+export function FacadePanel({ photo, floors, floor, onUploadPhoto, onClearOutline }) {
+  const marked = floors.filter((f) => f.facade_outline?.length >= 3);
+  const missing = floors.filter((f) => !marked.includes(f));
+  const hasOutline = marked.includes(floor);
+  return (
+    <aside className="side right">
+      <div className="inspector-body">
+        <section className="panel-section">
+          <h4>Foto de la fachada</h4>
+          <div className="stack">
+            <ImageSlot
+              title="Fachada de frente"
+              hint={photo.url ? `${photo.width}×${photo.height}px` : 'Vista frontal, sin perspectiva'}
+              url={photo.url}
+              onFile={onUploadPhoto}
+            />
+            {photo.url && (
+              <p className="note">Los contornos están en esta resolución: si la reemplazás por otra de distinto tamaño, hay que redibujarlos.</p>
+            )}
+          </div>
+        </section>
+
+        {photo.url && (
+          <section className="panel-section">
+            <h4>{floor.name || `Piso ${floor.code}`}</h4>
+            <div className="stack">
+              <p className="note">
+                {hasOutline
+                  ? 'El visor resalta el piso con esta forma y ajusta el ancho de la planta a su base (la losa).'
+                  : 'Marcá con clics el contorno del piso sobre la foto: de su losa hasta la del piso de arriba.'}
+              </p>
+              {hasOutline && (
+                <button className="secondary" onClick={onClearOutline}>
+                  <Icon name="trash" size={16} /> Borrar contorno
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {photo.url && (
+          <section className="panel-section">
+            <h4>
+              Pisos marcados · {marked.length} de {floors.length}
+            </h4>
+            {missing.length > 0 ? (
+              <p className="note">Faltan: {missing.map((f) => f.code).join(', ')}</p>
+            ) : (
+              <p className="note">Todos los pisos tienen su contorno.</p>
+            )}
+          </section>
+        )}
+      </div>
     </aside>
   );
 }

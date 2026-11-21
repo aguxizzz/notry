@@ -7,9 +7,10 @@ import { useLatest } from '../useLatest.js';
 import { enterToNextField, isTypingOrModal, shortcutOf } from '../keyboard.js';
 import { useConfirm } from './useConfirm.jsx';
 import { NumberField, TextField } from './fields.jsx';
+import FacadeCanvas from './FacadeCanvas.jsx';
 import FloorCanvas from './FloorCanvas.jsx';
 import Loader from './Loader.jsx';
-import Inspector from './Inspector.jsx';
+import Inspector, { FacadePanel } from './Inspector.jsx';
 import Icon from './icons.jsx';
 import VisorPreview from './VisorPreview.jsx';
 
@@ -24,6 +25,8 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
   const [tool, setTool] = useState('select');
   const [showBuildingForm, setShowBuildingForm] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  // 'plans': planta del piso y sus unidades; 'facade': la foto de fachada con el contorno de cada piso.
+  const [view, setView] = useState('plans');
   const [confirm, confirmDialog] = useConfirm();
   const { canon } = store;
 
@@ -110,6 +113,24 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
     store.saveFloor(target, { [field]: up.url, ...sizePatch }, { before });
   };
 
+  // Foto de fachada: a diferencia de la del piso, se ve recién cuando termina la subida (se
+  // sube una vez por edificio). Ancho y alto van con ella: son el sistema de coordenadas
+  // de los contornos de fachada. Va en `facade.photo` y no en `facade.image`/`width`/`height`:
+  // esas el visor ya las usa con cortes medidos a mano, y sin ellos la torre sale mal encuadrada.
+  const uploadFacadeImage = async (file) => {
+    let width, height;
+    try {
+      ({ width, height } = await readImageSize(file));
+    } catch (err) {
+      store.setError(err.message);
+      return;
+    }
+    const up = await store.uploadImage(file, 'facade');
+    if (!up) return;
+    const facade = store.getState().building?.facade || {};
+    store.saveBuilding({ facade: { ...facade, photo: { url: up.url, width, height } } });
+  };
+
   // ── Unidades ────────────────────────────────────────────────
   const addUnit = () => {
     const f = latestFloor();
@@ -156,20 +177,22 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
   };
 
   const removeSelectedUnit = () => {
-    if (!unit || tool === 'draw') return false;
+    // Dibujando o con el contorno la unidad elegida no está a la vista: Supr no la borra.
+    if (!unit || tool === 'draw' || tool === 'outline') return false;
     removeUnit(unit);
     return true;
   };
 
   // ── Atajos ──────────────────────────────────────────────────
   // Cada acción devuelve true si hizo algo (entonces se evita la acción del navegador).
+  // En la fachada las unidades no están a la vista: copiar, pegar y borrar no las tocan.
   const shortcuts = {
     'mod+z': store.undo,
     'mod+shift+z': store.redo,
     'mod+y': store.redo,
-    'mod+c': copyUnit,
-    'mod+v': pasteUnit,
-    delete: removeSelectedUnit,
+    'mod+c': () => view === 'plans' && copyUnit(),
+    'mod+v': () => view === 'plans' && pasteUnit(),
+    delete: () => view === 'plans' && removeSelectedUnit(),
   };
 
   const onKeyDown = useLatest((e) => {
@@ -217,6 +240,27 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
         </div>
 
         <div className="side-body">
+        <div className="tabs tabs--inline">
+          <div className="tabs-track" role="tablist" style={{ '--tab-index': view === 'plans' ? 0 : 1 }}>
+            {[
+              ['plans', 'layers', 'Plantas'],
+              ['facade', 'image', 'Fachada'],
+            ].map(([id, icon, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={view === id}
+                className={view === id ? 'is-on' : ''}
+                onClick={() => {
+                  setView(id);
+                  setTool('select');
+                }}
+              >
+                <Icon name={icon} size={16} /> {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="section-head">
           <h4>Pisos</h4>
           <span className="count">{floors.length}</span>
@@ -245,7 +289,9 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
                     {f.kind === 'units'
                       ? `${f.units.length} ${f.units.length === 1 ? 'unidad' : 'unidades'}`
                       : f.name && f.name !== FLOOR_KINDS[f.kind] && FLOOR_KINDS[f.kind]}
-                    {!f.plan_image_url && <span className="tag">sin imagen</span>}
+                    {view === 'plans'
+                      ? !f.plan_image_url && <span className="tag">sin imagen</span>
+                      : building.facade?.photo && !(f.facade_outline?.length >= 3) && <span className="tag">sin contorno</span>}
                   </span>
                 </span>
               </button>
@@ -315,7 +361,15 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
         )}
 
       <section className="stage">
-        {floor ? (
+        {floor && view === 'facade' ? (
+          <FacadeCanvas
+            photo={building.facade?.photo || {}}
+            floors={floors}
+            floor={floor}
+            onSelectFloor={selectFloor}
+            onOutline={(id, points) => store.saveFloor(id, { facade_outline: points })}
+          />
+        ) : floor ? (
           <FloorCanvas
             floor={floor}
             selectedUnitId={unit?.id ?? null}
@@ -332,7 +386,16 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
         )}
       </section>
 
-      {floor && (
+      {floor && view === 'facade' && (
+        <FacadePanel
+          photo={building.facade?.photo || {}}
+          floors={floors}
+          floor={floor}
+          onUploadPhoto={uploadFacadeImage}
+          onClearOutline={() => store.saveFloor(floor.id, { facade_outline: null })}
+        />
+      )}
+      {floor && view === 'plans' && (
         <Inspector
           floor={floor}
           unit={unit}
