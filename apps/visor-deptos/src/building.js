@@ -22,20 +22,46 @@ export function typologyLabel(unit) {
 const FLOOR_HEIGHT = { ground: 84, units: 60, amenities: 60, roof: 34 };
 const DEFAULT_FACADE = { width: 1600, height: 900, ground: 860, x: 660, w: 280 };
 
-function finish({ floors, units, ...rest }) {
+// Dónde va cada piso en la maqueta 3D (unidades de fachada, x = 0 en el centro de
+// la torre). Cada piso tiene su franja de fachada (`front`, la parte de la foto que
+// lleva) y su base (`base`, el ancho de la losa vista de frente); la planta del piso
+// se escala para que el ancho de su huella (`span`, en unidades de planta) mida lo
+// mismo que esa base. Sin contornos de fachada todos usan la torre entera y la
+// huella de todo el edificio, que es como funcionaba antes.
+//   `place`: x de mundo = (x de planta - spanX) * s + baseX
+function placeFloors(floors, facade, plan) {
+  const centerX = facade.x + facade.w / 2;
+  const placed = floors.map((floor) => {
+    const front = floor.front || { x: facade.x, w: facade.w };
+    const base = floor.base || [facade.x, facade.x + facade.w];
+    const span = floor.span || [plan.x, plan.x + plan.w];
+    const spanW = span[1] - span[0];
+    const s = spanW > 0 ? (base[1] - base[0]) / spanW : facade.w / plan.w;
+    return { ...floor, front, place: { s, spanX: span[0], baseX: base[0] - centerX } };
+  });
+  // El fondo de la maqueta: el plano de la fachada queda a depth / 2 delante del centro,
+  // así la planta más profunda queda centrada como antes.
+  const depth = Math.max(...placed.map((f) => plan.h * f.place.s));
+  return { floors: placed, depth };
+}
+
+function finish({ floors: levels, units, ...rest }) {
+  const { floors, depth } = placeFloors(levels, rest.facade, rest.plan);
   const floorById = Object.fromEntries(floors.map((f) => [f.id, f]));
   const unitsByFloor = {};
   for (const unit of units) (unitsByFloor[unit.floor] ??= []).push(unit);
   const unitsOfFloor = (id) => unitsByFloor[id] || [];
   const availableCount = (id) => unitsOfFloor(id).filter((u) => u.status === 'available').length;
   const statuses = Object.keys(STATUS).filter((key) => units.some((u) => u.status === key));
-  return { ...rest, floors, floorById, units, unitsOfFloor, availableCount, statuses };
+  return { ...rest, depth, floors, floorById, units, unitsOfFloor, availableCount, statuses };
 }
 
 // Apila los pisos desde el suelo hacia arriba y les resuelve la posición vertical.
+// Un piso con contorno de fachada trae su propia base (`bottom`); los demás se
+// apoyan sobre el de abajo.
 function stack(levels, ground) {
   return levels.reduce((acc, level, index) => {
-    const bottom = index ? acc[index - 1].y : ground;
+    const bottom = level.bottom ?? (index ? acc[index - 1].y : ground);
     acc.push({ ...level, index, y: bottom - level.h });
     return acc;
   }, []);
@@ -136,6 +162,66 @@ function shiftFloor(level, units, dy) {
   }
 }
 
+// Base de un contorno de fachada: el ancho de su borde de abajo (la losa). Con
+// balcones o retiros el contorno es más ancho arriba que abajo; se toman los puntos
+// que están cerca del piso del contorno, con una tolerancia para bordes no del
+// todo horizontales.
+function baseSpan(points) {
+  const ys = points.map((p) => p[1]);
+  const maxY = Math.max(...ys);
+  const tol = Math.max(2, (maxY - Math.min(...ys)) * 0.12);
+  let xs = points.filter((p) => p[1] >= maxY - tol).map((p) => p[0]);
+  if (xs.length < 2) xs = points.map((p) => p[0]);
+  return [Math.min(...xs), Math.max(...xs)];
+}
+
+// Fachada con la foto subida en editor-deptos (`facade.photo`) y el contorno de
+// cada piso marcado sobre ella (`facade_outline`, en píxeles de la foto). De ahí
+// sale todo lo que antes se medía a mano: el suelo, la torre (x, w), el alto de
+// cada piso y su franja. Sin foto o sin ningún contorno devuelve null y se usa
+// `facade` tal cual viene.
+function photoFacade(data, sorted) {
+  const photo = data.facade?.photo;
+  const drawn = sorted.filter((f) => f.facade_outline?.length >= 3);
+  if (!photo?.url || !photo.width || !photo.height || !drawn.length) return null;
+
+  const tower = bbox(drawn.flatMap((f) => f.facade_outline));
+  const byFloor = {};
+  sorted.forEach((f, i) => {
+    if (!(f.facade_outline?.length >= 3)) return;
+    const box = bbox(f.facade_outline);
+    const bottom = box.y + box.h;
+    // El piso llega hasta la base del de arriba (los contornos vecinos comparten
+    // vértices en el editor); el último, hasta el techo de su propio contorno.
+    const above = sorted[i + 1]?.facade_outline;
+    const top = above?.length >= 3 ? Math.max(...above.map((p) => p[1])) : box.y;
+    byFloor[f.id] = {
+      bottom,
+      h: Math.max(bottom - top, 1),
+      front: { x: box.x, w: box.w },
+      base: baseSpan(f.facade_outline),
+      outline: f.facade_outline,
+    };
+  });
+  // Un piso sin contorno entre otros con contorno toma el alto típico (la mediana).
+  const hs = Object.values(byFloor).map((b) => b.h).sort((a, b) => a - b);
+  return {
+    facade: {
+      ...data.facade,
+      image: photo.url,
+      // La misma foto, nítida, hace de entorno (calle y vecinos), como en el lab.
+      backdrop: data.facade.backdrop || photo.url,
+      width: photo.width,
+      height: photo.height,
+      ground: Math.max(...Object.values(byFloor).map((b) => b.bottom)),
+      x: tower.x,
+      w: tower.w,
+    },
+    byFloor,
+    typicalH: hs[Math.floor(hs.length / 2)],
+  };
+}
+
 // El render trae fondo (terreno, pasto, papel blanco…) alrededor del edificio. Se
 // recorta al contorno dibujado en el editor (`outline`); si el piso no tiene, a la
 // caja de sus unidades (ya alineadas) con un margen para el muro exterior.
@@ -233,7 +319,19 @@ export function fromApi(data) {
   for (const level of levels) level.footprint ??= all;
   const plan = { width: frame.width, height: frame.height, ...all };
 
-  const facade = { ...DEFAULT_FACADE, ...(data.facade || {}) };
+  const fromPhoto = photoFacade(data, sorted);
+  const facade = { ...DEFAULT_FACADE, ...(fromPhoto?.facade || data.facade || {}) };
+  if (fromPhoto) {
+    for (const level of levels) {
+      const band = fromPhoto.byFloor[level.id];
+      if (band) {
+        // `span`: la huella del propio piso, la que tiene que medir lo mismo que su base.
+        Object.assign(level, band, { span: [level.footprint.x, level.footprint.x + level.footprint.w] });
+      } else {
+        level.h = fromPhoto.typicalH;
+      }
+    }
+  }
   const floors = stack(levels, facade.ground);
   const withUnits = floors.filter((f) => units.some((u) => u.floor === f.id));
   const firstFree = withUnits.find((f) => units.some((u) => u.floor === f.id && u.status === 'available'));

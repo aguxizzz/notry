@@ -220,11 +220,13 @@ ul {
   opacity: 0;
 }
 
+/* --fx / --fw: this floor's band of the facade (Facade.jsx). Without facade
+   outlines every floor gets the whole tower. */
 .bld-floor__front {
   top: 0;
-  left: calc(var(--w) / -2);
+  left: var(--fx);
   display: block;
-  width: var(--w);
+  width: var(--fw);
   height: var(--h);
   padding: 0;
   border: 0;
@@ -253,13 +255,13 @@ ul {
    así al final del giro no queda una textura estirada.
    Centered with translate, not top/left: layout snaps a fractional offset to
    whole px, the camera's zoom magnifies that, and the plan visibly slid
-   sideways (~1px) when the 2D one replaced it. */
+   sideways (~1px) when the 2D one replaced it. The transform is inline
+   (topTransform in Facade.jsx): each floor has its own scale and offset. */
 .bld-floor__top {
   top: 0;
   left: 0;
   width: var(--plan-w);
   height: var(--plan-h);
-  transform: translate(-50%, -50%) rotateX(90deg) scale(var(--top-scale));
   backface-visibility: hidden;
   pointer-events: none;
 }

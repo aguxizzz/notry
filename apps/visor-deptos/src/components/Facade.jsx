@@ -41,27 +41,75 @@ function useViewport() {
 //   fachada: de frente, encuadre "slice" con el suelo abajo.
 //   planta:  girada 90° sobre la tapa del piso, centrada y escalada para que la
 //            huella coincida con la planta 2D (viewBox "meet").
-function cameraFor({ facade: FACADE, plan: PLAN, floorById }, view, floorId, vw, vh) {
-  const top = floorById[floorId].y - FACADE.ground;
+function cameraFor({ facade: FACADE, plan: PLAN, floorById, depth }, view, floorId, vw, vh) {
+  const floor = floorById[floorId];
+  const top = floor.y - FACADE.ground;
+  // The world is pushed back by depth/2 so the facade plane sits at z = 0: it's
+  // drawn 1:1 like the photo, and the camera pivots on the front edge of the
+  // slab. With the fronts at +depth/2 the perspective magnified them (×1.3 on
+  // Citrino's deep plan) and the bottom and top floors fell off the screen.
+  const pushBack = `translateZ(${-depth / 2}px)`;
   if (view === 'floor') {
+    // A plan point p sits in the world (after the push back) at
+    // x = (p.x - spanX)·s + baseX and z = -(front edge - p.y)·s (see placeFloors
+    // in building.js). The camera zooms by planScale / s and shifts so that every
+    // point lands where the 2D plan, which centers the whole canvas, draws it:
+    // otherwise the plan "snaps" into place on the swap.
+    const { s, spanX, baseX } = floor.place;
     const planScale = Math.min(vw / PLAN.width, vh / PLAN.height);
-    const scale = (PLAN.w * planScale) / FACADE.w;
-    // The 2D plan centers the whole canvas, not the footprint: in real buildings
-    // the footprint is off-center, so the top lands shifted by that offset. Without
-    // it the camera ends a few px off and the plan "snaps" into place on the swap.
-    const dx = (PLAN.x + PLAN.w / 2 - PLAN.width / 2) * planScale;
-    const dy = (PLAN.y + PLAN.h / 2 - PLAN.height / 2) * planScale;
+    const scale = planScale / s;
+    const x = vw / 2 + (spanX - PLAN.width / 2) * planScale - scale * baseX;
+    const y = vh / 2 + (PLAN.y + PLAN.h - PLAN.height / 2) * planScale;
     return {
-      outer: `translate3d(${vw / 2 + dx}px, ${vh / 2 + dy}px, 0) scale(${scale})`,
-      inner: `rotateX(-90deg) translateY(${-top}px)`,
+      outer: `translate3d(${x}px, ${y}px, 0) scale(${scale})`,
+      inner: `rotateX(-90deg) translateY(${-top}px) ${pushBack}`,
     };
   }
-  const facadeScale = Math.max(vw / FACADE.width, vh / FACADE.height);
-  const groundY = vh - (FACADE.height - FACADE.ground) * facadeScale;
+  const { scale: facadeScale, groundY } = facadeFrame(FACADE, floorById, vw, vh);
   return {
     outer: `translate3d(${vw / 2}px, ${groundY + facadeScale * top}px, 0) scale(${facadeScale})`,
-    inner: `rotateX(0deg) translateY(${-top}px)`,
+    inner: `rotateX(0deg) translateY(${-top}px) ${pushBack}`,
   };
+}
+
+// Framing of the facade view: the photo fills the screen ("slice", ground at the
+// bottom), but the whole tower has to fit with a margin above it. On screens
+// wider than the photo the excess height used to be cut from the top, i.e. from
+// the roof; now the photo first slides down (cutting the street instead) and only
+// if that's not enough it shrinks, which can leave the sky showing at the sides.
+function facadeFrame(FACADE, floorById, vw, vh) {
+  const towerTop = Math.min(...Object.values(floorById).map((f) => f.y));
+  const span = FACADE.ground - towerTop;
+  const margin = Math.min(24, vh * 0.03);
+  const scale = Math.min(Math.max(vw / FACADE.width, vh / FACADE.height), (vh - 2 * margin) / span);
+  let groundY = vh - (FACADE.height - FACADE.ground) * scale;
+  // Roof above the margin: move everything down until it fits (the ground can't
+  // go below vh - margin thanks to the cap on `scale`). But never past the photo's
+  // own top edge (ground · scale), or a strip of plain sky would show above it:
+  // with little sky in the photo the margin just ends up smaller.
+  groundY = Math.max(groundY, Math.min(margin + span * scale, FACADE.ground * scale));
+  return { scale, groundY };
+}
+
+// Transform of a floor's top (its plan) in the 3D model: the element is the whole
+// plan canvas centered on the floor's origin; this scales it by the floor's own
+// `s` and moves it so its points land where `place` says (see cameraFor).
+function topTransform(floor, PLAN, depth) {
+  const { s, spanX, baseX } = floor.place;
+  const tx = baseX + (PLAN.x + PLAN.w / 2 - spanX) * s;
+  const tz = depth / 2 - (PLAN.h / 2) * s;
+  return `translate3d(${tx}px, 0, ${tz}px) translate(-50%, -50%) rotateX(90deg) scale(${s})`;
+}
+
+// Highlight of a floor on hover. With a facade outline it follows that outline
+// (in the front's own coordinates); without one, it's the whole band.
+function FrontHit({ floor }) {
+  const { front, outline, y, h } = floor;
+  if (outline) {
+    const points = outline.map(([px, py]) => `${px - front.x},${py - y}`).join(' ');
+    return <polygon className="facade-floor__hit" points={points} />;
+  }
+  return <rect className="facade-floor__hit" x={-6} y={0} width={front.w + 12} height={h} />;
 }
 
 function FrontArt({ floor, w, facade }) {
@@ -78,7 +126,7 @@ function FrontArt({ floor, w, facade }) {
       <svg width={w} height={h + 1}>
         <image
           href={facade.image}
-          x={-facade.x}
+          x={-floor.front.x}
           y={-floor.y}
           width={facade.width}
           height={facade.height}
@@ -127,7 +175,8 @@ const LIGHT = [-0.45, 0.89];
 // a mass instead of on a sheet of paper. Sides on the facade line are skipped,
 // since the photo front already covers them; walls facing away are culled by
 // the browser (backface-visibility), so there's no need to filter them here.
-function wallsOf(floor, PLAN, scale) {
+function wallsOf(floor, PLAN, depth) {
+  const { s, spanX, baseX } = floor.place;
   const f = floor.footprint;
   let pts = floor.shape || [
     [f.x, f.y],
@@ -145,8 +194,6 @@ function wallsOf(floor, PLAN, scale) {
   if (area > 0) pts = [...pts].reverse();
 
   // Plan y maps to world z: the plan's bottom edge is the facade line.
-  const cx = PLAN.x + PLAN.w / 2;
-  const cz = PLAN.y + PLAN.h / 2;
   const front = PLAN.y + PLAN.h;
   const walls = [];
   pts.forEach(([x0, z0], i) => {
@@ -159,35 +206,39 @@ function wallsOf(floor, PLAN, scale) {
     const light = Math.max(0, (-dz / len) * LIGHT[0] + (dx / len) * LIGHT[1]);
     walls.push({
       key: i,
-      width: len * scale,
+      width: len * s,
       // rotateY(-angle) turns the wall from +x onto its side's direction.
-      transform: `translate3d(${(x0 - cx) * scale}px, 0, ${(z0 - cz) * scale}px) rotateY(${-Math.atan2(dz, dx)}rad)`,
+      transform: `translate3d(${(x0 - spanX) * s + baseX}px, 0, ${depth / 2 - (front - z0) * s}px) rotateY(${-Math.atan2(dz, dx)}rad)`,
       lightness: `${Math.round(66 + light * 22)}%`,
     });
   });
   return walls;
 }
 
-// clip-path for the backdrop photo: the whole image minus the tower's rectangle
-// (evenodd turns the inner ring into a hole). The hole is 1 unit smaller per
-// side so no seam shows between the fronts and the backdrop.
+// clip-path for the backdrop photo: the whole image minus each floor's band
+// (evenodd turns every inner ring into a hole; bands only touch, never overlap).
+// Holes are 1 unit narrower per side so no seam shows between the fronts and
+// the backdrop. With facade outlines the bands differ per floor (a podium wider
+// than the tower), so it's one ring per floor, not one tower rectangle.
 function photoHole(facade, floors) {
-  const top = Math.min(...floors.map((f) => f.y)) + 1;
-  const x1 = facade.x + 1;
-  const x2 = facade.x + facade.w - 1;
-  const y2 = facade.ground - 1;
   const { width: W, height: H } = facade;
-  return `polygon(evenodd, 0 0, ${W}px 0, ${W}px ${H}px, 0 ${H}px, 0 0, ${x1}px ${top}px, ${x1}px ${y2}px, ${x2}px ${y2}px, ${x2}px ${top}px, ${x1}px ${top}px)`;
+  const rings = floors.map(({ front, y, h }) => {
+    const x1 = front.x + 1;
+    const x2 = front.x + front.w - 1;
+    return `${x1}px ${y}px, ${x1}px ${y + h}px, ${x2}px ${y + h}px, ${x2}px ${y}px, ${x1}px ${y}px`;
+  });
+  // After each ring the path goes back to 0 0, so the outer rectangle stays closed.
+  return `polygon(evenodd, 0 0, ${W}px 0, ${W}px ${H}px, 0 ${H}px, 0 0, ${rings.join(', 0 0, ')}, 0 0)`;
 }
 
 export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
   const building = useBuilding();
-  const { facade: FACADE, plan: PLAN, floors } = building;
+  // `depth`: fondo del edificio, el de la planta más profunda una vez escalada a la
+  // fachada (sale de placeFloors en building.js).
+  const { facade: FACADE, plan: PLAN, floors, depth } = building;
   const { w: vw, h: vh } = useViewport();
   const selected = building.floorById[floorId];
-  const facadeScale = Math.max(vw / FACADE.width, vh / FACADE.height);
-  // Fondo del edificio: el que hace que la tapa tenga la proporción de la planta.
-  const depth = (FACADE.w * PLAN.h) / PLAN.w;
+  const facadeScale = facadeFrame(FACADE, building.floorById, vw, vh).scale;
   const centerX = FACADE.x + FACADE.w / 2;
 
   // Al cambiar el tamaño de la pantalla la cámara salta a la pose nueva, sin
@@ -236,11 +287,9 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
       className="bld"
       style={{
         perspective: `${Math.round(Math.max(vw, vh) * PERSPECTIVE)}px`,
-        '--w': `${FACADE.w}px`,
         '--depth': `${depth}px`,
         '--plan-w': `${PLAN.w}px`,
         '--plan-h': `${PLAN.h}px`,
-        '--top-scale': FACADE.w / PLAN.w,
         '--sky-w': `${Math.ceil((vw / facadeScale) * 1.5)}px`,
         '--sky-h': `${Math.ceil((vh / facadeScale) * 1.5)}px`,
       }}
@@ -306,9 +355,12 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
                   // A third of the depth keeps the old 36 on shallow plans.
                   '--lift': `${Math.max(36, depth / 3) + (delta - 1) * 6}px`,
                   '--i': floor.index,
+                  // Franja de este piso en la fachada, relativa al centro de la torre.
+                  '--fx': `${floor.front.x - centerX}px`,
+                  '--fw': `${floor.front.w}px`,
                 }}
               >
-                <div className="bld-floor__top">
+                <div className="bld-floor__top" style={{ transform: topTransform(floor, PLAN, depth) }}>
                   {/* Solo la tapa del piso elegido (o el que está bajo el mouse,
                       que es el que se va a elegir) lleva la planta: las demás
                       asomaban alrededor durante el giro y bajaban imágenes de
@@ -333,7 +385,7 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
                   )}
                 </div>
                 {FACADE.solid &&
-                  wallsOf(floor, PLAN, FACADE.w / PLAN.w).map((wall) => (
+                  wallsOf(floor, PLAN, depth).map((wall) => (
                     // Direct children of the floor, like the other faces: opacity
                     // on a preserve-3d wrapper would flatten them.
                     <i
@@ -355,9 +407,9 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
                   onBlur={() => onHover(null)}
                   onClick={() => onEnter(floor.id)}
                 >
-                  <svg viewBox={`0 0 ${FACADE.w} ${floor.h}`} width={FACADE.w} height={floor.h}>
-                    <FrontArt floor={floor} w={FACADE.w} facade={FACADE} />
-                    <rect className="facade-floor__hit" x={-6} y={0} width={FACADE.w + 12} height={floor.h} />
+                  <svg viewBox={`0 0 ${floor.front.w} ${floor.h}`} width={floor.front.w} height={floor.h}>
+                    <FrontArt floor={floor} w={floor.front.w} facade={FACADE} />
+                    <FrontHit floor={floor} />
                   </svg>
                 </button>
               </div>
