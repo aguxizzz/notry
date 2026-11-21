@@ -109,7 +109,8 @@ function Zones({ zones }) {
 
 // Forma de la losa de un piso: su contorno si lo tiene, si no la caja de su
 // huella (o la de todo el edificio). `dx`/`dy` la corren, para la sombra.
-function SlabShape({ floor, plan, className, dx = 0, dy = 0 }) {
+// Also exported for the solid 3D model, which paints every floor's slab.
+export function SlabShape({ floor, plan, className, dx = 0, dy = 0 }) {
   if (floor?.shape) {
     return <polygon className={className} points={floor.shape.map(([x, y]) => `${x + dx},${y + dy}`).join(' ')} />;
   }

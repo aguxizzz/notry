@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useBuilding } from '../building.js';
-import { PlanArt } from './FloorPlan.jsx';
+import { PlanArt, SlabShape } from './FloorPlan.jsx';
 
 // La fachada es una maqueta 3D en CSS (sin WebGL): cada piso es una caja con
 // un frente (su franja de fachada) y una tapa (su planta). Entrar a un piso es
@@ -118,6 +118,56 @@ function FrontArt({ floor, w, facade }) {
   );
 }
 
+// Light for the solid model's walls, as an (x, z) direction: mostly from the
+// front, a bit from the left, so each side of the outline gets its own tone.
+const LIGHT = [-0.45, 0.89];
+
+// Walls of one floor for the solid model (`facade.solid`): one per side of its
+// outline (or of its footprint box), in world units, so the plan on top sits on
+// a mass instead of on a sheet of paper. Sides on the facade line are skipped,
+// since the photo front already covers them; walls facing away are culled by
+// the browser (backface-visibility), so there's no need to filter them here.
+function wallsOf(floor, PLAN, scale) {
+  const f = floor.footprint;
+  let pts = floor.shape || [
+    [f.x, f.y],
+    [f.x + f.w, f.y],
+    [f.x + f.w, f.y + f.h],
+    [f.x, f.y + f.h],
+  ];
+  // A wall's visible face points to the left of its side's direction (in x, z
+  // with z towards the viewer), which is outward only for a negative area.
+  let area = 0;
+  pts.forEach(([x0, z0], i) => {
+    const [x1, z1] = pts[(i + 1) % pts.length];
+    area += x0 * z1 - x1 * z0;
+  });
+  if (area > 0) pts = [...pts].reverse();
+
+  // Plan y maps to world z: the plan's bottom edge is the facade line.
+  const cx = PLAN.x + PLAN.w / 2;
+  const cz = PLAN.y + PLAN.h / 2;
+  const front = PLAN.y + PLAN.h;
+  const walls = [];
+  pts.forEach(([x0, z0], i) => {
+    const [x1, z1] = pts[(i + 1) % pts.length];
+    if (front - z0 < 2 && front - z1 < 2) return;
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    if (len < 1) return;
+    const light = Math.max(0, (-dz / len) * LIGHT[0] + (dx / len) * LIGHT[1]);
+    walls.push({
+      key: i,
+      width: len * scale,
+      // rotateY(-angle) turns the wall from +x onto its side's direction.
+      transform: `translate3d(${(x0 - cx) * scale}px, 0, ${(z0 - cz) * scale}px) rotateY(${-Math.atan2(dz, dx)}rad)`,
+      lightness: `${Math.round(66 + light * 22)}%`,
+    });
+  });
+  return walls;
+}
+
 // clip-path for the backdrop photo: the whole image minus the tower's rectangle
 // (evenodd turns the inner ring into a hole). The hole is 1 unit smaller per
 // side so no seam shows between the fronts and the backdrop.
@@ -205,7 +255,7 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
         <div ref={tiltRef} className="bld-tilt" style={{ transform: cam.inner }}>
           <div className="bld-sky" />
           {FACADE.backdrop ? (
-            // The (blurred) photo already has the street and neighbours, so it
+            // The photo already has the street and neighbours, so it
             // replaces the drawn ones. It sits right behind the fronts with the
             // tower cut out, so lifting floors shows the plan, not a ghost tower.
             <div
@@ -250,7 +300,11 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
                   '--y': `${floor.y - FACADE.ground}px`,
                   '--h': `${floor.h}px`,
                   // Los de arriba se abren en abanico: cuanto más lejos, más suben.
-                  '--lift': `${36 + (delta - 1) * 6}px`,
+                  // The base lift grows with the building's depth: on a deep plan
+                  // the back half swings up behind the upper floors, and with a
+                  // small lift it showed through them as if it were a higher floor.
+                  // A third of the depth keeps the old 36 on shallow plans.
+                  '--lift': `${Math.max(36, depth / 3) + (delta - 1) * 6}px`,
                   '--i': floor.index,
                 }}
               >
@@ -261,12 +315,33 @@ export default function Facade({ view, floorId, hoverId, onHover, onEnter }) {
                       pisos a los que nadie entra. El hover sirve de precarga.
                       It carries the unit pins too, so they pop in during the
                       camera move instead of after the swap (CSS times them). */}
-                  {(delta === 0 || hoverId === floor.id) && (
+                  {delta === 0 || hoverId === floor.id ? (
                     <svg viewBox={`${PLAN.x} ${PLAN.y} ${PLAN.w} ${PLAN.h}`}>
                       <PlanArt floor={floor} pins />
                     </svg>
+                  ) : (
+                    // Solid model: the floors above get a bare slab, so when they
+                    // lift they read as slabs and not as floating sheets. Not the
+                    // ones below: a podium wider than the tower showed around the
+                    // plan as a grey block right before the 2D swap.
+                    FACADE.solid &&
+                    delta > 0 && (
+                      <svg className="bld-slab" viewBox={`${PLAN.x} ${PLAN.y} ${PLAN.w} ${PLAN.h}`}>
+                        <SlabShape floor={floor} plan={PLAN} className="plan-slab" />
+                      </svg>
+                    )
                   )}
                 </div>
+                {FACADE.solid &&
+                  wallsOf(floor, PLAN, FACADE.w / PLAN.w).map((wall) => (
+                    // Direct children of the floor, like the other faces: opacity
+                    // on a preserve-3d wrapper would flatten them.
+                    <i
+                      key={wall.key}
+                      className="bld-wall"
+                      style={{ width: wall.width, transform: wall.transform, '--l': wall.lightness }}
+                    />
+                  ))}
                 <button
                   type="button"
                   className="bld-floor__front"
