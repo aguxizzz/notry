@@ -12,8 +12,21 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+/* Scroll vertical sin barra (siempre se usa la rueda); la horizontal, cuando hace falta,
+   con un riel fino oscuro en lugar del nativo del sistema. ::-webkit-scrollbar distingue
+   ancho (vertical) de alto (horizontal); en Firefox solo se puede afinar y oscurecer. */
+::-webkit-scrollbar { width: 0; height: 8px; background: transparent; }
+::-webkit-scrollbar-thumb { border-radius: 999px; border: 2px solid transparent; background: var(--line) padding-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--muted) 60%, var(--line)) padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+}
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+body {
+  background: var(--bg); color: var(--text); font: 14px/1.4 var(--font-body);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+}
 h1, h2, h3, h4 { margin: 0; }
 h3 { font-size: 16px; }
 h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 18px; }
@@ -252,8 +265,14 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 .side.left { border-right: 1px solid var(--line); }
 .side.right { border-left: 1px solid var(--line); }
 .side h4 { margin: 0; font: 700 11px/1.2 var(--font-title); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.side label { gap: 6px; font-size: 12px; }
-.side input, .side select { height: 34px; padding: 0 10px; border-radius: 8px; outline: none; transition: border-color 150ms, box-shadow 150ms; }
+/* Outfit a 12px y peso 400 queda finita y despareja en pantallas comunes: las etiquetas
+   van a 12.5px/500 y los campos a 13.5px, con números tabulares. */
+.side label { gap: 6px; font-size: 12.5px; font-weight: 500; letter-spacing: .01em; color: color-mix(in srgb, var(--muted) 75%, var(--text)); }
+.side input, .side select {
+  height: 34px; padding: 0 10px; border-radius: 8px; outline: none; transition: border-color 150ms, box-shadow 150ms;
+  font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums;
+}
+.side input::placeholder, .building-card--new input::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); font-weight: 400; }
 .side input[type=range] { height: auto; padding: 0; accent-color: var(--accent); }
 .side input:focus, .side select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .side button { border-radius: 8px; }
@@ -473,14 +492,26 @@ kbd {
 .image-slot-body .inline { margin-top: 6px; }
 .image-slot-body .ghost { height: 32px; padding: 0 10px; font-size: 13px; }
 
+/* Lista de unidades: misma lectura que la de pisos (código en recuadro + dos líneas de datos).
+   El recuadro lleva el color del estado (--status lo pone Inspector), como el polígono en el plano. */
 .unit-row {
-  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left;
-  background: none; border-color: transparent; border-radius: 8px;
+  display: flex; align-items: center; gap: 11px; width: 100%; padding: 7px; text-align: left;
+  background: none; border-color: transparent; border-radius: 10px;
 }
 .unit-row:hover:not(:disabled) { background: var(--panel-2); border-color: transparent; }
 .unit-row.is-active, .unit-row.is-active:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-.unit-row strong { font: 600 14px/1 var(--font-title); }
-.unit-row-meta { flex: 1; color: var(--muted); font-size: 12px; }
+.unit-code {
+  display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 6px; flex: none; border-radius: 8px;
+  background: color-mix(in srgb, var(--status) 14%, var(--panel-2));
+  border: 1px solid color-mix(in srgb, var(--status) 45%, var(--line));
+  font: 700 13px/1 var(--font-title); letter-spacing: -0.02em;
+}
+.unit-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.unit-summary { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-summary.is-empty { color: var(--muted); font-weight: 400; font-style: italic; }
+.unit-status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.unit-status .dot { width: 7px; height: 7px; background: var(--status); }
+.unit-status .tag { margin-left: auto; }
 .unit-form-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .unit-form-head .eyebrow { font-size: 11px; margin-bottom: 6px; }
 .unit-form-head h3 { font: 600 24px/1 var(--font-title); letter-spacing: -0.04em; }

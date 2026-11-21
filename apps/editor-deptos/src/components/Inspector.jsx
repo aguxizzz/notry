@@ -266,16 +266,30 @@ export default function Inspector({
         <div key="units" className="inspector-body">
           <section className="panel-section">
             <ul className="unit-list">
-              {floor.units.map((u) => (
-                <li key={u.id}>
-                  <button className={`unit-row ${u.id === unit?.id ? 'is-active' : ''}`} onClick={() => onSelectUnit(u.id)}>
-                    <span className="dot" style={{ background: STATUSES[u.status]?.color }} />
-                    <strong>{u.code}</strong>
-                    <span className="unit-row-meta">{m2(u.total_m2) || STATUSES[u.status]?.label}</span>
-                    {!u.polygon && <span className="tag">sin polígono</span>}
-                  </button>
-                </li>
-              ))}
+              {floor.units.map((u) => {
+                const status = STATUSES[u.status] || STATUSES.available;
+                const summary = [u.ambientes && `${u.ambientes} amb`, u.dormitorios && `${u.dormitorios} dorm`, m2(u.total_m2)]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <li key={u.localKey ?? u.id} className={u.localKey ? 'row-in' : undefined}>
+                    <button
+                      className={`unit-row ${u.id === unit?.id ? 'is-active' : ''}`}
+                      style={{ '--status': status.color }}
+                      onClick={() => onSelectUnit(u.id)}
+                    >
+                      <span className="unit-code">{u.code}</span>
+                      <span className="unit-info">
+                        <span className={`unit-summary${summary ? '' : ' is-empty'}`}>{summary || 'Sin datos cargados'}</span>
+                        <span className="unit-status">
+                          <span className="dot" /> {status.label}
+                          {!u.polygon && <span className="tag">sin polígono</span>}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
             <button className="add-btn" onClick={onAddUnit}>
               <Icon name="plus" size={16} /> Nueva unidad
