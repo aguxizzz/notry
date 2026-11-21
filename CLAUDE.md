@@ -31,9 +31,10 @@ Stack común: Vite 8 + React 19 + `@photo-sphere-viewer/core` y `markers-plugin`
 ```bash
 npm run dev       # servidor de desarrollo (Vite)
 npm run build     # build de producción
-npm run lint      # eslint (no existe en visor)
+npm run lint      # eslint
 npm run preview   # previsualizar build
-npm run test      # vitest en editor (proyección, streetPath, payload de guardado) y editor-deptos (guardado optimista)
+npm run test      # vitest en editor (proyección, streetPath, payload de guardado), editor-deptos (guardado optimista)
+                  # y visor (datos del visor, markers, superficies, nivelación de la órbita)
 ```
 
 En el editor, los tests van al lado del módulo (`*.test.js`). `src/test/syntheticCamera.js` arma una
