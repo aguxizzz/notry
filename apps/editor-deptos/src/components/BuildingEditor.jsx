@@ -371,6 +371,39 @@ function readImageSize(file) {
   });
 }
 
+const FRONT_SIDES = [
+  ['top', 'Arriba'],
+  ['left', 'Izquierda'],
+  ['right', 'Derecha'],
+  ['bottom', 'Abajo'],
+];
+
+/** Planta del piso más bajo con imagen y un botón en cada borde para marcar el frente
+    (null en el back = abajo, que es como el visor la muestra sin girar). */
+function FrontPicker({ building, onPick }) {
+  const current = building.plan_front || 'bottom';
+  const sample = [...building.floors].sort((a, b) => a.level - b.level).find((f) => f.plan_image_url);
+  return (
+    <div className="front-picker">
+      <div className="front-picker-plan">
+        {sample ? <img src={sample.plan_image_url} alt="" /> : <span className="note">Sin imagen de planta</span>}
+      </div>
+      {FRONT_SIDES.map(([side, label]) => (
+        <button
+          key={side}
+          type="button"
+          className={`front-picker-side is-${side}${current === side ? ' is-on' : ''}`}
+          title={`Frente: ${label.toLowerCase()}`}
+          aria-pressed={current === side}
+          onClick={() => onPick(side)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function BuildingForm({ building, onSave, onDelete, onClose }) {
   const facade = building.facade || {};
   // Vacío borra la clave (no `null`): el visor completa lo que falta con sus valores por defecto.
@@ -407,6 +440,12 @@ function BuildingForm({ building, onSave, onDelete, onClose }) {
             <NumberField key={key} label={label} value={facade[key] ?? null} nullable onCommit={(v) => saveFacade(key, v)} />
           ))}
         </div>
+      </section>
+
+      <section className="form-section">
+        <h4>Frente de la planta</h4>
+        <p className="note">Qué lado de las imágenes de planta da a la calle. El visor gira los pisos para que quede abajo, debajo de la fachada.</p>
+        <FrontPicker building={building} onPick={(side) => onSave({ plan_front: side === 'bottom' ? null : side })} />
       </section>
 
       <section className="form-section">

@@ -282,6 +282,29 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 .form-section .note { margin-top: -6px; }
 .form-section .danger { margin-top: 4px; }
 
+/* Selector del frente de la planta: la planta en el centro y un botón por borde.
+   El borde elegido se marca en dorado sobre la imagen, que es lo que el visor pone abajo. */
+.front-picker {
+  display: grid; gap: 6px; align-items: center; justify-items: center;
+  grid-template: 'top top top' auto 'left plan right' 150px 'bottom bottom bottom' auto / auto 1fr auto;
+}
+.front-picker-plan {
+  grid-area: plan; position: relative; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+}
+.front-picker-plan img { width: 100%; height: 100%; object-fit: contain; }
+.front-picker-side { height: 26px; padding: 0 9px; font-size: 12px; color: var(--muted); }
+.front-picker-side.is-top { grid-area: top; }
+.front-picker-side.is-left { grid-area: left; }
+.front-picker-side.is-right { grid-area: right; }
+.front-picker-side.is-bottom { grid-area: bottom; }
+.front-picker-side.is-on { color: var(--text); font-weight: 600; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); }
+/* La raya dorada sobre el borde elegido de la planta (`:has` lee el botón activo). */
+.front-picker:has(.is-top.is-on) .front-picker-plan { box-shadow: inset 0 3px 0 var(--accent); }
+.front-picker:has(.is-left.is-on) .front-picker-plan { box-shadow: inset 3px 0 0 var(--accent); }
+.front-picker:has(.is-right.is-on) .front-picker-plan { box-shadow: inset -3px 0 0 var(--accent); }
+.front-picker:has(.is-bottom.is-on) .front-picker-plan { box-shadow: inset 0 -3px 0 var(--accent); }
+
 .section-head { display: flex; align-items: center; gap: 8px; padding: 6px 0 0; }
 .count { padding: 1px 7px; border-radius: 999px; background: var(--panel-2); color: var(--muted); font-size: 11px; }
 .floor-list, .unit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
