@@ -19,23 +19,54 @@ function homeRects(isNarrow, W, H) {
 }
 
 // Scale and target center (in viewBox units, relative to the "meet" mapping)
-// that fit `box` into the screen rect `free`, filling `fill` of it.
-function fit(box, free, W, H, PLAN, fill) {
+// that fit `box` into the screen rect `free`, filling `fill` of it. Turned a
+// quarter (`angle` ±90) the box swaps width and height on screen.
+function fit(box, free, W, H, PLAN, fill, angle = 0) {
   // px de pantalla por unidad del viewBox (preserveAspectRatio "meet").
   const k = Math.min(W / PLAN.width, H / PLAN.height);
   const freeW = Math.max(free.right - free.left, 120);
   const freeH = Math.max(free.bottom - free.top, 120);
+  const [bw, bh] = angle % 180 ? [box.h, box.w] : [box.w, box.h];
   return {
-    scale: Math.min((freeW * fill) / (box.w * k), (freeH * fill) / (box.h * k)),
+    scale: Math.min((freeW * fill) / (bw * k), (freeH * fill) / (bh * k)),
     targetX: PLAN.width / 2 + (free.left + freeW / 2 - W / 2) / k,
     targetY: PLAN.height / 2 + (free.top + freeH / 2 - H / 2) / k,
   };
 }
 
-function toCss(box, { scale, targetX, targetY }) {
+// Always the same list of functions (rotate included, even at 0°): CSS only
+// interpolates function by function when both ends match, so the turn animates
+// as a real rotation around the box center instead of a skewed matrix blend.
+function toCss(box, { scale, targetX, targetY }, angle = 0) {
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
-  return `translate(${targetX - cx * scale}px, ${targetY - cy * scale}px) scale(${scale})`;
+  return `translate(${targetX}px, ${targetY}px) scale(${scale}) rotate(${angle}deg) translate(${-cx}px, ${-cy}px)`;
+}
+
+// Street depth as fractions of the building's width (see Street): sidewalk,
+// then road. Framing reaches down to the street's name, past the lane line, so
+// the floating UI (rail, legend) can't cover it.
+const STREET = { walk: 0.05, road: 0.16 };
+const STREET_REACH = STREET.walk + STREET.road * 0.75;
+
+// `box` grown at the bottom (the front: building.js lines every floor's front
+// up there) by the part of the street that has to stay in view.
+function withStreet(box, PLAN, street) {
+  return street ? { ...box, h: box.h + PLAN.w * STREET_REACH } : box;
+}
+
+// How much the plan turns on screen once it's in. The data keeps the street at
+// the bottom (matching the facade you came from); if the building allows it
+// (`fitTurn`, ±90) and the turned plan fits clearly bigger in this screen, the
+// camera turns. Judged on all floors at once, so changing floors never re-turns.
+// 1.15: with similar sizes, keep the street at the bottom.
+export function planAngle(building, isNarrow, W, H) {
+  const { fitTurn, plan: PLAN, street } = building;
+  if (!fitTurn) return 0;
+  const box = withStreet(PLAN, PLAN, street);
+  const best = (angle) =>
+    Math.max(...homeRects(isNarrow, W, H).map((free) => fit(box, free, W, H, PLAN, 0.94, angle).scale));
+  return best(fitTurn) > best(0) * 1.15 ? fitTurn : 0;
 }
 
 // Camera of the 2D plan, as a transform over the viewBox.
@@ -46,14 +77,16 @@ function toCss(box, { scale, targetX, targetY }) {
 // at the cost of floors of different length showing at slightly different sizes.
 // With a unit it frames that unit in the area the unit panel leaves free: it
 // covers the left (desktop) or the bottom half (mobile), the rail the right.
-export function cameraFor(unit, isNarrow, PLAN, W, H, floor) {
+// `angle`: the plan's turn on screen (see planAngle), kept while picking units.
+// `street`: the building's street, framed along with the floor (not with a unit).
+export function cameraFor(unit, isNarrow, PLAN, W, H, floor, { angle = 0, street = null } = {}) {
   if (!unit) {
-    const box = floor?.footprint || PLAN;
+    const box = withStreet(floor?.footprint || PLAN, PLAN, street);
     const best = homeRects(isNarrow, W, H)
-      .map((free) => fit(box, free, W, H, PLAN, 0.94))
+      .map((free) => fit(box, free, W, H, PLAN, 0.94, angle))
       .reduce((a, b) => (b.scale > a.scale ? b : a));
     // Capped so a tiny plan isn't blown up into a blur of pixels.
-    return toCss(box, { ...best, scale: Math.min(best.scale, 3) });
+    return toCss(box, { ...best, scale: Math.min(best.scale, 3) }, angle);
   }
   const { points } = unit.shape;
   const xs = points.map((p) => p[0]);
@@ -65,8 +98,8 @@ export function cameraFor(unit, isNarrow, PLAN, W, H, floor) {
   const free = isNarrow
     ? { left: 8, right: W - 92, top: 64, bottom: H * 0.44 - 8 }
     : { left: 404, right: W - 136, top: 72, bottom: H - 72 };
-  const unitFit = fit(box, free, W, H, PLAN, 0.82);
-  return toCss(box, { ...unitFit, scale: Math.min(Math.max(unitFit.scale, 1), 4) });
+  const unitFit = fit(box, free, W, H, PLAN, 0.82, angle);
+  return toCss(box, { ...unitFit, scale: Math.min(Math.max(unitFit.scale, 1), 4) }, angle);
 }
 
 function Core() {
@@ -122,11 +155,15 @@ function Unit({ unit, index, selected, dimmed, overImage, pinScale, onSelect }) 
       <polygon className="plan-unit__outline" points={shape.points.map((p) => p.join(',')).join(' ')} />
       {onSelect && (
         <g className="plan-pin" transform={`translate(${px} ${py}) scale(${pinScale})`}>
-          <g className="plan-pin__pop">
-            <circle className="plan-pin__halo" r="22" />
-            <circle className="plan-pin__dot" r="13" />
-            <rect className="plan-pin__tag" x={-tagW / 2} y="22" width={tagW} height="24" rx="6" />
-            <text className="plan-pin__text" y="39">{unit.code}</text>
+          {/* Undoes the camera's turn (--upright, set on .plan-camera) so the
+              code reads straight whichever way the plan is turned. */}
+          <g className="plan-pin__upright">
+            <g className="plan-pin__pop">
+              <circle className="plan-pin__halo" r="22" />
+              <circle className="plan-pin__dot" r="13" />
+              <rect className="plan-pin__tag" x={-tagW / 2} y="22" width={tagW} height="24" rx="6" />
+              <text className="plan-pin__text" y="39">{unit.code}</text>
+            </g>
           </g>
         </g>
       )}
@@ -215,9 +252,41 @@ export function PlanArt({ floor, selectedUnit = null, onSelect }) {
 // Manzana alrededor de la planta. Va en una capa aparte, debajo de las
 // plantas: es igual en todos los pisos, así que no se mueve al cambiar de
 // piso, pero sigue a la cámara cuando se elige una unidad.
+// The street along the front (the bottom edge of the plan: building.js lines
+// every floor's front up there). Part of the plan, so it turns with the camera:
+// watching it slide to the side is what makes the turn read as walking around.
+// Sizes are fractions of the building's width so any plan scale works.
+function Street({ plan, name }) {
+  const front = plan.y + plan.h;
+  const span = plan.w;
+  const walk = span * STREET.walk;
+  const road = span * STREET.road;
+  // Long enough to run off screen at any zoom (the root <svg> only clips to
+  // the window, not to the viewBox).
+  const x0 = plan.x - span * 4;
+  const len = span * 9;
+  const mid = front + walk + road / 2;
+  return (
+    <g className="plan-street">
+      <rect className="plan-street__walk" x={x0} y={front} width={len} height={walk} />
+      <rect className="plan-street__road" x={x0} y={front + walk} width={len} height={road} />
+      <line className="plan-street__curb" x1={x0} y1={front + walk} x2={x0 + len} y2={front + walk} />
+      <line className="plan-street__lane" x1={x0} y1={mid} x2={x0 + len} y2={mid} />
+      <text
+        className="plan-street__name"
+        x={plan.x + plan.w / 2}
+        y={mid - road * 0.14}
+        style={{ fontSize: road * 0.2 }}
+      >
+        {name.toUpperCase()}
+      </text>
+    </g>
+  );
+}
+
 // `floor` is the active one: the base follows the same camera as its plan.
-export function PlanBase({ floor, selectedUnit, isNarrow }) {
-  const { plan: PLAN, demo } = useBuilding();
+export function PlanBase({ floor, selectedUnit, isNarrow, angle = 0 }) {
+  const { plan: PLAN, demo, street } = useBuilding();
   const { w, h } = useViewport();
   return (
     <svg
@@ -226,7 +295,8 @@ export function PlanBase({ floor, selectedUnit, isNarrow }) {
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
-      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN, w, h, floor) }}>
+      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street }) }}>
+        {street && <Street plan={PLAN} name={street} />}
         {demo && (
           <>
             <rect className="plan-context" x="330" y="-40" width="330" height="170" />
@@ -244,8 +314,8 @@ export function PlanBase({ floor, selectedUnit, isNarrow }) {
 // 'up' o 'down' (fuera de cuadro). Al ser una transición y no un keyframe, se
 // puede cambiar de piso a mitad de camino. `from` es desde dónde entra al
 // montarse ('up' | 'down'), o null si se llegó desde la fachada.
-export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, onSelect, onGone }) {
-  const { plan: PLAN } = useBuilding();
+export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, angle = 0, onSelect, onGone }) {
+  const { plan: PLAN, street } = useBuilding();
   const { w, h } = useViewport();
   const exiting = pos !== 'in';
 
@@ -278,7 +348,13 @@ export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, on
         if (exiting && e.target === e.currentTarget && e.propertyName === 'opacity') onGone?.();
       }}
     >
-      <g className="plan-camera" style={{ transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN, w, h, floor) }}>
+      <g
+        className="plan-camera"
+        style={{
+          transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street }),
+          '--upright': `${-angle}deg`,
+        }}
+      >
         {/* Con contorno la sombra lo sigue (cae dentro de los patios); sin él, la
             caja de todo el edificio, como siempre. */}
         <SlabShape floor={floor.shape ? floor : null} plan={PLAN} className="plan-shadow" dx={10} dy={16} />

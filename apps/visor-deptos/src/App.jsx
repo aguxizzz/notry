@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Facade from './components/Facade.jsx';
-import FloorPlan, { PlanBase } from './components/FloorPlan.jsx';
+import FloorPlan, { PlanBase, planAngle } from './components/FloorPlan.jsx';
+import { useViewport } from './useViewport.js';
 import FloorRail from './components/FloorRail.jsx';
 import UnitPanel from './components/UnitPanel.jsx';
 import { BuildingContext, STATUS, fetchBuilding, mockBuilding, useBuilding } from './building.js';
@@ -87,6 +88,12 @@ export function Viewer() {
   const [quick, setQuick] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [hover, setHover] = useState(null);
+  // The plan comes in with the street at the bottom, like the facade you just
+  // left, and only then turns to fit the screen (planAngle). `turned` flips a
+  // bit before the zoom settles so it reads as one move, not two.
+  const [turned, setTurned] = useState(false);
+  const { w: vw, h: vh } = useViewport();
+  const angle = turned ? planAngle(building, isNarrow, vw, vh) : 0;
 
   const floor = FLOOR_BY_ID[floorId];
 
@@ -103,6 +110,7 @@ export function Viewer() {
         setEntry((n) => n + 1);
         setFloorId(id);
         setView('floor');
+        setTurned(false);
         return;
       }
       if (id === floorId) return;
@@ -122,7 +130,18 @@ export function Viewer() {
     setSelectedUnit(null);
     setQuick(true);
     setView('facade');
+    // Turns back while it fades, toward the facade's side.
+    setTurned(false);
   }, []);
+
+  // Turn once the plan is mostly in: it starts at --d-plan-in (0.18s) and
+  // zooms for --t-plan-in (0.7s); 0.65s overlaps the tail of that settle.
+  // Keyed on `entry`, so every way in from the facade turns again.
+  useEffect(() => {
+    if (view !== 'floor') return;
+    const t = setTimeout(() => setTurned(true), 650 * (quick ? 0.9 : 1));
+    return () => clearTimeout(t);
+  }, [view, entry, quick]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -152,7 +171,7 @@ export function Viewer() {
         </defs>
       </svg>
 
-      <PlanBase floor={floor} selectedUnit={inFloor ? selectedUnit : null} isNarrow={isNarrow} />
+      <PlanBase floor={floor} selectedUnit={inFloor ? selectedUnit : null} isNarrow={isNarrow} angle={angle} />
 
       <div className="layer layer--facade" inert={inFloor}>
         <Facade view={view} floorId={floorId} hoverId={hover?.id} onHover={handleHover} onEnter={goToFloor} />
@@ -170,6 +189,7 @@ export function Viewer() {
               from={from}
               selectedUnit={active ? selectedUnit : null}
               isNarrow={isNarrow}
+              angle={angle}
               onSelect={setSelectedUnit}
               onGone={() => dropPlan(id)}
             />

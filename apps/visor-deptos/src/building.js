@@ -149,6 +149,10 @@ function turn(front, width, height) {
   }
 }
 
+// El giro que deshace `turn` para cada frente. Con el frente abajo o arriba
+// (bottom/top/null) cualquier cuarto de vuelta sirve: 90 deja la calle a la izquierda.
+const FIT_TURN = { left: 90, right: -90 };
+
 // Baja `dy` todo lo de un piso ya armado: imagen, contorno, huella y sus unidades
 // (que viven en la lista general, se reconocen por `floor`).
 function shiftFloor(level, units, dy) {
@@ -344,6 +348,13 @@ export function fromApi(data) {
     // Pines y etiquetas están dibujados para una planta de ~1600 de ancho. Va el
     // ancho sin girar: el tamaño de la planta no cambia por rotarla.
     pinScale: width / 1600,
+    // Giro de cámara que puede hacer la planta en pantalla si así entra más
+    // grande (planAngle en FloorPlan.jsx). Deshace `turn`: la planta vuelve a
+    // como se dibujó el render (sus textos derechos) y la calle queda a ese costado.
+    fitTurn: FIT_TURN[data.plan_front] ?? 90,
+    // Nombre de la calle del frente: la dirección hasta la primera coma
+    // ("Av. Colón 1234, Córdoba" → "Av. Colón 1234"). Sin dirección, genérico.
+    street: data.address?.split(',')[0].trim() || 'Calle',
     defaultFloorId: (firstFree || withUnits[0] || floors[0])?.id,
     floors,
     units,

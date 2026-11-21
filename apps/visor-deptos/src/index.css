@@ -432,6 +432,32 @@ ul {
 .plan-context {
   fill: #c6c6c2;
 }
+/* Street along the front (Street in FloorPlan.jsx): quiet greys, one notch
+   from the background, so it situates the plan without competing with it. */
+.plan-street__walk {
+  fill: #dcdbd6;
+}
+.plan-street__road {
+  fill: #b9b9b4;
+}
+.plan-street__curb {
+  stroke: #f4f3ef;
+  stroke-width: 4;
+}
+.plan-street__lane {
+  stroke: #f4f3ef;
+  stroke-width: 3;
+  stroke-dasharray: 28 22;
+  opacity: 0.8;
+}
+.plan-street__name {
+  fill: #ffffff;
+  font-family: var(--font-title);
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
 .plan-shadow {
   fill: rgba(40, 35, 25, 0.22);
   filter: blur(14px);
@@ -533,6 +559,14 @@ ul {
   stroke-width: 9;
 }
 
+/* Pivots on the pin's point (the parent already translated there) and turns
+   in step with the camera, so the code stays level during the turn too. */
+.plan-pin__upright {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: rotate(var(--upright, 0deg));
+  transition: transform 0.8s var(--ease);
+}
 .plan-pin__pop {
   transform-box: fill-box;
   transform-origin: 50% 30%;
