@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dotGrid, fitView, pointerIn, useWheelZoom } from '../canvasView.js';
 import { alignmentOf, alignmentTransform, centroid, pointsAttr, round } from '../geometry.js';
 import { isTypingOrModal } from '../keyboard.js';
 import { STATUSES } from '../model.js';
@@ -7,22 +8,14 @@ import Icon from './icons.jsx';
 
 const HANDLE_PX = 6;
 const CLOSE_PX = 12;
-
-// Posición del puntero en el sistema de coordenadas de `el` (el <svg> = mundo, el <g>
-// alineado = píxeles de la imagen del piso).
-function pointerIn(el, e) {
-  return new DOMPoint(e.clientX, e.clientY).matrixTransform(el.getScreenCTM().inverse());
-}
-
-// Encuadre que muestra todo el piso con un margen alrededor.
-function fitView(W, H) {
-  const margin = Math.max(W, H) * 0.08;
-  return { x: -margin, y: -margin, w: W + margin * 2, h: H + margin * 2 };
-}
+// Clave del contorno del edificio entre los polígonos editables (las unidades usan su id).
+const OUTLINE = 'outline';
 
 // Lienzo del piso. Mundo = marco del plano original; el grupo con la imagen del piso y
 // sus polígonos se mueve con `alignment`. Los polígonos se guardan en píxeles de la
 // imagen del piso (coordenadas locales del grupo), nunca en coordenadas de mundo.
+// Herramienta 'outline': contorno del edificio (lo que el visor muestra de la imagen).
+// Sin contorno se dibuja con clics; con contorno se editan sus puntos como los de una unidad.
 export default function FloorCanvas({
   floor,
   selectedUnitId,
@@ -30,6 +23,7 @@ export default function FloorCanvas({
   tool,
   onSelectUnit,
   onUnitPolygon,
+  onOutline,
   onAlignment,
   onToolChange,
 }) {
@@ -42,12 +36,17 @@ export default function FloorCanvas({
   const align = alignmentOf(floor);
   const units = floor.units || [];
   const hasImage = Boolean(floor.plan_image_url);
+  const outline = floor.outline?.length >= 3 ? floor.outline : null;
+  // Dibujar con clics: el polígono de una unidad, o el contorno mientras no exista.
+  const drawingMode = tool === 'draw' || (tool === 'outline' && !outline);
 
   const [size, setSize] = useState({ w: 1, h: 1 });
   const [view, setView] = useState(() => fitView(W, H));
-  const [draft, setDraft] = useState(null); // { unitId, points } mientras se arrastra
+  const [draft, setDraft] = useState(null); // { key, points } mientras se arrastra (key: id de unidad u OUTLINE)
   const [drawing, setDrawing] = useState([]); // puntos del polígono en construcción
   const [cursor, setCursor] = useState(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const wrapRef = useRef(null);
 
   // Al cambiar de piso se re-encuadra y se descarta el dibujo a medias. localKey: el id
   // provisorio de un piso recién creado, para no re-encuadrar cuando llega el real.
@@ -56,6 +55,13 @@ export default function FloorCanvas({
   if (floorKey !== shownFloor) {
     setShownFloor(floorKey);
     setView(fitView(W, H));
+    setDrawing([]);
+  }
+  // Cambiar de herramienta desde el inspector también descarta el dibujo a medias: si no,
+  // los puntos de un contorno sin cerrar reaparecerían al dibujar una unidad.
+  const [shownTool, setShownTool] = useState(tool);
+  if (tool !== shownTool) {
+    setShownTool(tool);
     setDrawing([]);
   }
 
@@ -76,21 +82,16 @@ export default function FloorCanvas({
     return [round(p.x), round(p.y)];
   };
 
-  // Zoom con la rueda, anclado al cursor (listener no pasivo para poder frenar el scroll).
-  useEffect(() => {
-    const svg = svgRef.current;
-    const onWheel = (e) => {
-      e.preventDefault();
-      const w = pointerIn(svg, e);
-      const f = e.deltaY > 0 ? 1.12 : 1 / 1.12;
-      setView((v) => ({ x: w.x - (w.x - v.x) * f, y: w.y - (w.y - v.y) * f, w: v.w * f, h: v.h * f }));
-    };
-    svg.addEventListener('wheel', onWheel, { passive: false });
-    return () => svg.removeEventListener('wheel', onWheel);
-  }, []);
+  useWheelZoom(svgRef, setView);
+
+  // Guarda un polígono editado, sea el de una unidad o el contorno.
+  const commitPolygon = (key, points) => (key === OUTLINE ? onOutline(points) : onUnitPolygon(key, points));
 
   const closeDrawing = (points) => {
-    if (points.length >= 3 && selectedUnitId) {
+    if (points.length >= 3 && tool === 'outline') {
+      // Se queda en la herramienta: lo siguiente suele ser ajustar los puntos.
+      onOutline(points);
+    } else if (points.length >= 3 && selectedUnitId) {
       onUnitPolygon(selectedUnitId, points);
       onToolChange('select');
     }
@@ -114,7 +115,7 @@ export default function FloorCanvas({
       onToolChange('select');
       return;
     }
-    if (tool !== 'draw') return;
+    if (!drawingMode) return;
     if (e.key === 'Backspace') setDrawing((d) => d.slice(0, -1));
     else if (e.key === 'Enter') closeDrawing(drawing);
   });
@@ -138,7 +139,8 @@ export default function FloorCanvas({
   };
 
   const onPointerDown = (e) => {
-    if (e.button === 1 || (e.button === 0 && spaceRef.current)) {
+    // Middle or right button (like the lots editor/visor), or Space + left, drag the view.
+    if (e.button === 1 || e.button === 2 || (e.button === 0 && spaceRef.current)) {
       e.preventDefault();
       startPan(e);
       return;
@@ -150,12 +152,14 @@ export default function FloorCanvas({
     } else if (tool === 'select') {
       onSelectUnit(null);
       startPan(e);
+    } else if (tool === 'outline' && outline) {
+      startPan(e);
     }
   };
 
   const onPointerMove = (e) => {
     const drag = dragRef.current;
-    if (tool === 'draw') setCursor(toLocal(e));
+    if (drawingMode) setCursor(toLocal(e));
     if (!drag) return;
     if (drag.type === 'pan') {
       // `view` capturado al empezar: el mundo bajo el cursor no se mueve mientras se arrastra.
@@ -177,7 +181,7 @@ export default function FloorCanvas({
           ? drag.points.map((q, i) => (i === drag.index ? p : q))
           : drag.points.map(([x, y]) => [round(x + dx), round(y + dy)]);
       // También en el ref: el pointerup puede llegar antes de que se renderice este draft.
-      drag.draft = { unitId: drag.unitId, points };
+      drag.draft = { key: drag.key, points };
       setDraft(drag.draft);
     }
   };
@@ -185,12 +189,12 @@ export default function FloorCanvas({
   const endDrag = () => {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (drag?.draft) onUnitPolygon(drag.draft.unitId, drag.draft.points);
+    if (drag?.draft) commitPolygon(drag.draft.key, drag.draft.points);
     setDraft(null);
   };
 
   const onCanvasClick = (e) => {
-    if (tool !== 'draw' || e.button !== 0 || spaceRef.current) return;
+    if (!drawingMode || e.button !== 0 || spaceRef.current) return;
     const p = toLocal(e);
     if (drawing.length >= 3) {
       const [fx, fy] = drawing[0];
@@ -202,18 +206,22 @@ export default function FloorCanvas({
     setDrawing((d) => [...d, p]);
   };
 
-  const pointsOf = (unit) => (draft?.unitId === unit.id ? draft.points : unit.polygon);
+  const pointsOf = (unit) => (draft?.key === unit.id ? draft.points : unit.polygon);
   const selected = units.find((u) => u.id === selectedUnitId);
-  const selectedPoints = selected ? pointsOf(selected) : null;
+  const outlinePoints = draft?.key === OUTLINE ? draft.points : outline;
+  // El polígono con los puntos a la vista: la unidad elegida (selección) o el contorno.
+  const editKey = tool === 'outline' ? (outline ? OUTLINE : null) : tool === 'select' ? selected?.id : null;
+  const editPoints = editKey === OUTLINE ? outlinePoints : selected ? pointsOf(selected) : null;
 
   const startVertexDrag = (e, index) => {
-    e.stopPropagation();
+    // Other buttons bubble up to the canvas, so a right-drag over a point still pans.
     if (e.button !== 0) return;
-    if (e.altKey && selectedPoints.length > 3) {
-      onUnitPolygon(selected.id, selectedPoints.filter((_, i) => i !== index));
+    e.stopPropagation();
+    if (e.altKey && editPoints.length > 3) {
+      commitPolygon(editKey, editPoints.filter((_, i) => i !== index));
       return;
     }
-    dragRef.current = { type: 'vertex', unitId: selected.id, index, start: toLocal(e), points: selectedPoints };
+    dragRef.current = { type: 'vertex', key: editKey, index, start: toLocal(e), points: editPoints };
     svgRef.current.setPointerCapture(e.pointerId);
   };
 
@@ -221,26 +229,42 @@ export default function FloorCanvas({
     if (tool !== 'select' || e.button !== 0 || spaceRef.current) return;
     e.stopPropagation();
     onSelectUnit(unit.id);
-    dragRef.current = { type: 'move', unitId: unit.id, start: toLocal(e), points: unit.polygon };
+    dragRef.current = { type: 'move', key: unit.id, start: toLocal(e), points: unit.polygon };
     svgRef.current.setPointerCapture(e.pointerId);
   };
 
   const insertVertex = (e, edgeIndex) => {
     e.stopPropagation();
     const p = toLocal(e);
-    const next = [...selectedPoints];
+    const next = [...editPoints];
     next.splice(edgeIndex + 1, 0, p);
-    onUnitPolygon(selected.id, next);
+    commitPolygon(editKey, next);
   };
 
   const labels = units
     .filter((u) => u.polygon?.length >= 3)
     .map((u) => ({ id: u.id, code: u.code, at: centroid(pointsOf(u)) }));
 
-  const cursorStyle = tool === 'draw' ? 'crosshair' : tool === 'align' ? 'move' : 'default';
+  const cursorStyle = drawingMode ? 'crosshair' : tool === 'align' ? 'move' : 'default';
+
+  // El brillo de la grilla sigue al cursor escribiendo variables CSS directo en el nodo,
+  // sin pasar por estado de React (no re-renderiza el lienzo en cada movimiento).
+  const trackGlow = (e) => {
+    const el = wrapRef.current;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--glow-x', `${e.clientX - r.left}px`);
+    el.style.setProperty('--glow-y', `${e.clientY - r.top}px`);
+  };
+
+  const help = [...(drawingMode ? HELP.draw : HELP[tool]), ...HELP.view];
 
   return (
-    <div className="canvas-wrap">
+    <div
+      ref={wrapRef}
+      className="canvas-wrap"
+      style={dotGrid(view, size, px)}
+      onPointerMove={trackGlow}
+    >
       <svg
         ref={svgRef}
         className="canvas"
@@ -251,7 +275,7 @@ export default function FloorCanvas({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onClick={onCanvasClick}
-        onDoubleClick={(e) => tool === 'draw' && e.preventDefault()}
+        onDoubleClick={(e) => drawingMode && e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
       >
         <rect x="0" y="0" width={W} height={H} className="canvas-frame" />
@@ -283,6 +307,26 @@ export default function FloorCanvas({
         )}
 
         <g ref={groupRef} transform={alignmentTransform(align, W, H)}>
+          {/* Contorno: editándolo, se oscurece lo que queda afuera (lo que el visor no va a
+              mostrar); con otra herramienta, solo una línea punteada de referencia. */}
+          {outlinePoints && tool === 'outline' && (
+            <path
+              d={`M${-W} ${-H}H${2 * W}V${2 * H}H${-W}Z M${outlinePoints.map((p) => p.join(' ')).join('L')}Z`}
+              fillRule="evenodd"
+              className="outline-mask"
+              pointerEvents="none"
+            />
+          )}
+          {outlinePoints && (
+            <polygon
+              points={pointsAttr(outlinePoints)}
+              fill="none"
+              className={`outline-line${tool === 'outline' ? ' is-editing' : ''}`}
+              strokeWidth={(tool === 'outline' ? 2 : 1.5) * lpx}
+              strokeDasharray={tool === 'outline' ? undefined : `${8 * lpx} ${6 * lpx}`}
+              pointerEvents="none"
+            />
+          )}
           {units.map((u) => {
             const pts = pointsOf(u);
             if (!pts || pts.length < 3) return null;
@@ -298,6 +342,8 @@ export default function FloorCanvas({
                 strokeWidth={(isSel ? 2.5 : 1.5) * lpx}
                 strokeLinejoin="round"
                 style={{ cursor: tool === 'select' ? 'pointer' : undefined }}
+                // Con el contorno las unidades son solo referencia: no tapan sus bordes.
+                pointerEvents={tool === 'outline' ? 'none' : undefined}
                 onPointerDown={(e) => onUnitDown(e, u)}
               />
             );
@@ -308,10 +354,10 @@ export default function FloorCanvas({
             </text>
           ))}
 
-          {tool === 'select' && selectedPoints && (
+          {editPoints && (
             <g>
-              {selectedPoints.map((p, i) => {
-                const q = selectedPoints[(i + 1) % selectedPoints.length];
+              {editPoints.map((p, i) => {
+                const q = editPoints[(i + 1) % editPoints.length];
                 return (
                   <line
                     key={`e${i}`}
@@ -321,12 +367,13 @@ export default function FloorCanvas({
                     y2={q[1]}
                     stroke="transparent"
                     strokeWidth={10 * lpx}
-                    onPointerDown={(e) => e.stopPropagation()}
+                    // Only the left click stays here (double-click inserts a point); right-drag pans.
+                    onPointerDown={(e) => e.button === 0 && e.stopPropagation()}
                     onDoubleClick={(e) => insertVertex(e, i)}
                   />
                 );
               })}
-              {selectedPoints.map((p, i) => (
+              {editPoints.map((p, i) => (
                 <circle
                   key={`v${i}`}
                   cx={p[0]}
@@ -340,7 +387,7 @@ export default function FloorCanvas({
             </g>
           )}
 
-          {tool === 'draw' && drawing.length > 0 && (
+          {drawingMode && drawing.length > 0 && (
             <g pointerEvents="none">
               <polyline
                 points={pointsAttr(cursor ? [...drawing, cursor] : drawing)}
@@ -363,6 +410,8 @@ export default function FloorCanvas({
             <span>
               Dibujando el polígono de <strong>{selectedUnitCode}</strong>
             </span>
+          ) : tool === 'outline' ? (
+            <span>{outline ? 'Editando el contorno del edificio' : 'Dibujando el contorno del edificio'}</span>
           ) : (
             <span>Moviendo la imagen sobre el plano</span>
           )}
@@ -382,16 +431,23 @@ export default function FloorCanvas({
           <Icon name="fit" />
         </button>
       </div>
-      <ul className="canvas-help">
-        {[...HELP[tool], ...HELP.view].map(([keys, what]) => (
-          <li key={what}>
-            {keys.map((k) => (
-              <kbd key={k}>{k}</kbd>
-            ))}
-            {what}
-          </li>
-        ))}
-      </ul>
+      {/* Cerrado muestra los dos atajos principales de la herramienta en una sola línea;
+          abierto, la lista completa en columna. */}
+      <div className={`canvas-help${helpOpen ? ' is-open' : ''}`}>
+        <ul>
+          {(helpOpen ? help : help.slice(0, 2)).map(([keys, what]) => (
+            <li key={what}>
+              {keys.map((k) => (
+                <kbd key={k}>{k}</kbd>
+              ))}
+              {what}
+            </li>
+          ))}
+        </ul>
+        <button className="canvas-help-toggle" aria-expanded={helpOpen} onClick={() => setHelpOpen((v) => !v)}>
+          {helpOpen ? 'Menos' : `+${help.length - 2} atajos`}
+        </button>
+      </div>
     </div>
   );
 }
@@ -410,12 +466,19 @@ const HELP = {
     [['Enter'], 'cerrar (o clic en el primero)'],
     [['⌫'], 'deshacer punto'],
   ],
+  // Contorno ya dibujado (mientras se dibuja se usan los atajos de `draw`).
+  outline: [
+    [['Arrastrar'], 'mover punto'],
+    [['Doble clic'], 'agregar punto en un borde'],
+    [['Alt', 'clic'], 'borrar punto'],
+  ],
   align: [
     [['Arrastrar'], 'mover imagen sobre el plano'],
     [['Flechas'], '1px (Shift: 10px)'],
   ],
   view: [
     [['Rueda'], 'zoom'],
+    [['Clic derecho'], 'arrastrar vista'],
     [['Espacio'], 'arrastrar vista'],
   ],
 };

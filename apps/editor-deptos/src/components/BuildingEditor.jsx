@@ -196,6 +196,10 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
   if (!building) return <Loader label="Abriendo edificio…" />;
 
   const upcoming = nextFloor(building.floors);
+  // Otros pisos con la misma imagen (p. ej. los típicos): candidatos a copiarles el contorno.
+  const twinFloors = floor?.plan_image_url
+    ? building.floors.filter((f) => f.id !== floor.id && f.plan_image_url === floor.plan_image_url)
+    : [];
 
   return (
     <div className="editor">
@@ -312,6 +316,7 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
             tool={tool}
             onSelectUnit={setUnitId}
             onUnitPolygon={saveUnitPolygon}
+            onOutline={(points) => store.saveFloor(floor.id, { outline: points })}
             onAlignment={(a) => store.saveFloor(floor.id, { alignment: a }, { debounce: true })}
             onToolChange={setTool}
           />
@@ -330,6 +335,11 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
             setTool('select');
           }}
           onSaveFloor={(patch, opts) => store.saveFloor(floor.id, patch, opts)}
+          twinFloors={twinFloors}
+          onCopyOutline={() => {
+            twinFloors.forEach((f) => store.saveFloor(f.id, { outline: floor.outline }));
+            store.setStatus(`Contorno copiado a ${twinFloors.length} ${twinFloors.length === 1 ? 'piso' : 'pisos'}`);
+          }}
           onUploadImage={uploadFloorImage}
           onAddUnit={addUnit}
           onSaveUnit={(patch) => store.saveUnit(unit.id, patch)}

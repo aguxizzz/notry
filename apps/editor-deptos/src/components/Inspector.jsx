@@ -98,6 +98,8 @@ export default function Inspector({
   tool,
   onSelectUnit,
   onSaveFloor,
+  twinFloors = [],
+  onCopyOutline,
   onUploadImage,
   onAddUnit,
   onSaveUnit,
@@ -113,15 +115,17 @@ export default function Inspector({
   const [followed, setFollowed] = useState({ unitId: unit?.id, tool });
   if (followed.unitId !== unit?.id || followed.tool !== tool) {
     setFollowed({ unitId: unit?.id, tool });
-    if (tool === 'align') setTab('floor');
+    if (tool === 'align' || tool === 'outline') setTab('floor');
     else if ((unit && unit.id !== followed.unitId) || tool === 'draw') setTab('units');
   }
-  // El ajuste a mano vive en la sección de alineación: salir de Piso lo apaga.
+  // El ajuste a mano y el contorno viven en la pestaña Piso: salir de ella los apaga.
   const selectTab = (id) => {
     setTab(id);
-    if (id !== 'floor' && tool === 'align') onToolChange('select');
+    if (id !== 'floor' && (tool === 'align' || tool === 'outline')) onToolChange('select');
   };
   const aligning = tool === 'align';
+  const outlining = tool === 'outline';
+  const hasOutline = floor.outline?.length >= 3;
   const canAlign = Boolean(floor.plan_image_url && floor.source_plan_url);
 
   return (
@@ -194,6 +198,42 @@ export default function Inspector({
                 Resetear alineación
               </button>
             </div>
+            )}
+          </section>
+
+          <section className="panel-section">
+            <h4>Contorno del edificio</h4>
+            {!floor.plan_image_url ? (
+              <p className="note">Subí la imagen del piso para marcar el contorno.</p>
+            ) : (
+              <div className="stack">
+                <p className="note">
+                  {hasOutline
+                    ? 'El visor muestra solo lo de adentro: lo de afuera (patios, márgenes) queda como aire.'
+                    : 'Sin contorno, el visor recorta la imagen a la caja de las unidades.'}
+                </p>
+                <button className={outlining ? 'primary' : 'secondary'} aria-pressed={outlining} onClick={() => onToolChange(outlining ? 'select' : 'outline')}>
+                  <Icon name="outline" size={16} /> {outlining ? 'Listo' : hasOutline ? 'Editar contorno' : 'Dibujar contorno'}
+                </button>
+                {/* El contorno está en píxeles de la imagen: vale tal cual para otro piso con la
+                    misma imagen, aunque esté alineado distinto. */}
+                {hasOutline && twinFloors.length > 0 && (
+                  <button className="secondary" onClick={onCopyOutline} title={twinFloors.map((f) => f.name).join(', ')}>
+                    <Icon name="copy" size={16} /> Copiar a {twinFloors.length === 1 ? `${twinFloors[0].name}` : `${twinFloors.length} pisos con la misma imagen`}
+                  </button>
+                )}
+                {hasOutline && (
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      if (outlining) onToolChange('select');
+                      onSaveFloor({ outline: null });
+                    }}
+                  >
+                    <Icon name="trash" size={16} /> Borrar contorno
+                  </button>
+                )}
+              </div>
             )}
           </section>
 

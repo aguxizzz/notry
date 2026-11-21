@@ -335,15 +335,35 @@ button.add-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 .save-pill.is-error { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .save-pill.is-error::before { background: var(--danger); }
 
-.canvas-wrap { position: relative; flex: 1; min-height: 0; }
-.canvas {
-  width: 100%; height: 100%; display: block; touch-action: none; user-select: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--line) 70%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px, #0b0d11;
+/* Fondo del lienzo: grilla de puntos anclada al mundo (FloorCanvas pone --dot-*) y, encima,
+   la misma grilla más clara recortada por un círculo difuso que sigue al cursor (--glow-*).
+   Las dos son background del contenedor; el <svg> va transparente arriba. */
+.canvas-wrap {
+  --dot-pos: var(--dot-x, 0) var(--dot-y, 0) / var(--dot-step, 22px) var(--dot-step, 22px);
+  position: relative; flex: 1; min-height: 0; isolation: isolate;
+  background: radial-gradient(circle, color-mix(in srgb, var(--line) 70%, transparent) 1px, transparent 1.4px) var(--dot-pos), #0b0d11;
 }
+.canvas-wrap::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 300ms;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--accent) 75%, #fff) 1.1px, transparent 1.6px) var(--dot-pos),
+    radial-gradient(260px circle at var(--glow-x, 50%) var(--glow-y, 50%), color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%);
+  mask-image: radial-gradient(220px circle at var(--glow-x, 50%) var(--glow-y, 50%), #000, transparent 75%);
+}
+.canvas-wrap:hover::before { opacity: .55; }
+.canvas { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
 .canvas-frame { fill: none; stroke: var(--line); stroke-dasharray: 6 6; vector-effect: non-scaling-stroke; }
 .canvas-hint { fill: var(--muted); }
 .unit-label { fill: #fff; font-weight: 700; paint-order: stroke; stroke: rgba(0, 0, 0, .7); stroke-width: 3px; pointer-events: none; }
 .handle { fill: #fff; stroke: var(--accent); cursor: grab; }
+/* Contorno del edificio: lo de afuera es lo que el visor no muestra. */
+.outline-mask { fill: rgba(8, 10, 14, .62); }
+.outline-line { stroke: rgba(255, 255, 255, .55); stroke-linejoin: round; }
+.outline-line.is-editing { stroke: var(--accent); }
+/* Contornos de pisos sobre la foto de fachada: los otros apenas tintados, el elegido en dorado. */
+.facade-floor { fill: rgba(255, 255, 255, .08); stroke: rgba(255, 255, 255, .6); stroke-linejoin: round; }
+.facade-floor:hover { fill: rgba(255, 255, 255, .18); }
+.facade-floor.is-selected { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); }
 .source-overlay { mix-blend-mode: normal; }
 /* Aviso del modo activo (dibujar / mover imagen): arriba al centro, con la salida a mano. */
 .canvas-mode {
@@ -362,12 +382,21 @@ button.add-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 .canvas-tools { position: absolute; top: 12px; right: 12px; }
 .canvas-tools .icon-btn { background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(6px); }
 .canvas-help {
-  position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); margin: 0; padding: 7px 12px; list-style: none;
-  display: flex; flex-wrap: wrap; gap: 4px 16px; pointer-events: none;
+  /* Centrada con márgenes automáticos y no con left: 50%, que la limitaría a medio lienzo de ancho. */
+  position: absolute; left: 12px; right: 12px; bottom: 12px; width: fit-content; margin-inline: auto; padding: 5px 5px 5px 12px;
+  display: flex; align-items: center; gap: 14px;
   background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(6px);
   border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 12px;
 }
+.canvas-help ul { display: flex; gap: 16px; min-width: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; }
 .canvas-help li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.canvas-help.is-open { flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; }
+.canvas-help.is-open ul { flex-direction: column; gap: 7px; }
+.canvas-help-toggle {
+  flex: none; height: 26px; padding: 0 9px; border-color: transparent; background: none; color: var(--muted); font-size: 12px;
+}
+.canvas-help-toggle:hover:not(:disabled) { color: var(--text); border-color: var(--line); }
+.canvas-help.is-open .canvas-help-toggle { margin: -2px 0 -4px -9px; }
 kbd {
   padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); border-bottom-width: 2px;
   background: var(--panel-2); color: var(--text); font: 600 11px/16px var(--font-body);
