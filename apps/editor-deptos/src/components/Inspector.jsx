@@ -297,7 +297,7 @@ export default function Inspector({
           </section>
 
           {unit ? (
-            <section className="panel-section unit-form" key={unit.id} onKeyDown={enterToNextField}>
+            <section className="panel-section unit-form" key={unit.localKey ?? unit.id} onKeyDown={enterToNextField}>
               <div className="unit-form-head">
                 <div>
                   <p className="eyebrow">Unidad</p>

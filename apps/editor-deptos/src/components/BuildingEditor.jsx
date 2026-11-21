@@ -235,7 +235,8 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
         </div>
         <ul className="floor-list">
           {[...floors].reverse().map((f) => (
-            <li key={f.localKey ?? f.id} className="row-with-action">
+            // localKey solo lo tienen los creados en esta sesión: esos entran animados.
+            <li key={f.localKey ?? f.id} className={`row-with-action${f.localKey ? ' row-in' : ''}`}>
               <button className={`floor-row ${f.id === floor?.id ? 'is-active' : ''}`} onClick={() => selectFloor(f.id)}>
                 <span className="floor-code">{f.code}</span>
                 <span className="floor-info">
@@ -273,14 +274,16 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
               {floor && (
                 <>
                   <Icon name="chevron" size={14} />
-                  <span className={`crumb ${unit ? '' : 'is-current'}`}>{floor.name || `Piso ${floor.code}`}</span>
+                  <span key={floor.localKey ?? floor.id} className={`crumb crumb-in ${unit ? '' : 'is-current'}`}>
+                    {floor.name || `Piso ${floor.code}`}
+                  </span>
                 </>
               )}
               {floor && unit && (
-                <>
+                <span key={unit.localKey ?? unit.id} className="crumbs crumb-in">
                   <Icon name="chevron" size={14} />
                   <span className="crumb is-current">Unidad {unit.code}</span>
-                </>
+                </span>
               )}
             </nav>
             <span className="spacer" />
@@ -293,11 +296,15 @@ export default function BuildingEditor({ buildingId, onBack, topbarSlot }) {
               </button>
             </div>
             {error ? (
-              <span className="save-pill is-error" title={error}>
+              <span key="error" className="save-pill is-error" title={error}>
                 {error}
               </span>
             ) : (
-              status && <span className={`save-pill ${status.endsWith('…') ? 'is-busy' : ''}`}>{status}</span>
+              status && (
+                <span key="status" className={`save-pill ${status.endsWith('…') ? 'is-busy' : ''}`}>
+                  {status}
+                </span>
+              )
             )}
             <button className="secondary topbar-preview" title="Ver cómo queda en el visor" onClick={() => setShowPreview(true)}>
               <Icon name="eye" size={16} /> Vista previa

@@ -94,8 +94,8 @@ export default function BuildingList({ onOpen }) {
             </li>
           ))}
 
-        {buildings?.map((b) => (
-          <li key={b.id}>
+        {buildings?.map((b, i) => (
+          <li key={b.id} style={{ '--i': i + 1 }}>
             <button className="building-card" onClick={() => onOpen(b.id)}>
               <span className="building-card-icon">
                 <BuildingGlyph />

@@ -27,7 +27,7 @@ const valuesBefore = (obj, patch) => Object.fromEntries(Object.keys(patch).map((
 
 // Datos para volver a crear algo borrado (sin ids ni lo que asigna el servidor).
 const floorData = (f) => omit(f, ['id', 'building_id', 'localKey', 'units']);
-const unitData = (u) => omit(u, ['id', 'floor_id', 'building_id']);
+const unitData = (u) => omit(u, ['id', 'floor_id', 'building_id', 'localKey']);
 
 export function createBuildingStore(buildingId, { api, debounceMs = 600 }) {
   let state = { building: null, status: '', error: null, canUndo: false, canRedo: false };
@@ -216,7 +216,7 @@ export function createBuildingStore(buildingId, { api, debounceMs = 600 }) {
   function createUnit(floorId, data, replaces) {
     const floorLocalId = canon(floorId);
     const { id, saved } = insert(
-      (b, tempId) => mapFloorIn(b, floorId, (f) => ({ ...f, units: [...f.units, { ...data, id: tempId, floor_id: f.id }] })),
+      (b, tempId) => mapFloorIn(b, floorId, (f) => ({ ...f, units: [...f.units, { ...data, id: tempId, localKey: tempId, floor_id: f.id }] })),
       async () => api.createUnit(await realIdOf(floorLocalId), data),
       (b, tempId, created) =>
         mapUnitIn(b, tempId, (u) => ({ ...u, id: created.id, floor_id: created.floor_id, building_id: created.building_id })),
