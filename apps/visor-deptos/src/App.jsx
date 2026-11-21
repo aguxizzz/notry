@@ -200,12 +200,13 @@ export function Viewer() {
           <span className="brand__mark" />
           <span>{building.name}</span>
         </div>
+        {/* In the top-left cluster, not centered: the middle column stays free
+            top to bottom for the plan, which is often taller than wide. */}
+        <div className={`floor-title glass${inFloor ? ' is-visible' : ''}`} aria-live="polite">
+          <strong key={floorId}>{floor.name}</strong>
+          <span>{floorSummary(building, floor)}</span>
+        </div>
       </header>
-
-      <div className={`floor-title glass${inFloor ? ' is-visible' : ''}`} aria-live="polite">
-        <strong key={floorId}>{floor.name}</strong>
-        <span>{floorSummary(building, floor)}</span>
-      </div>
 
       <FloorRail
         activeId={inFloor ? floorId : null}

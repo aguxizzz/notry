@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useBuilding } from '../building.js';
+import { useViewport } from '../useViewport.js';
 
 // La fachada es una maqueta 3D en CSS (sin WebGL): cada piso es un frente (su
 // franja de la foto) más, en la maqueta sólida, sus paredes. Entrar a un piso
@@ -18,19 +19,6 @@ const NEIGHBOURS = [
   { x: 1150, y: 760, w: 170, h: 100 },
   { x: 1320, y: 700, w: 280, h: 160 },
 ];
-
-function useViewport() {
-  const [size, setSize] = useState(() => ({
-    w: window.innerWidth,
-    h: window.innerHeight,
-  }));
-  useLayoutEffect(() => {
-    const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return size;
-}
 
 // Entering a floor zooms ZOOM× into it, and the floor moves ZOOM_CENTER of the
 // way to the middle of the screen (0 = zoom in place, 1 = all the way: a big

@@ -678,16 +678,23 @@ ul {
   transform: translate(-50%, 0);
 }
 
+/* Lives inside .topbar, next to the brand (see App.jsx): it flows with the
+   cluster instead of floating at the top center. */
 .floor-title {
-  top: 16px;
+  position: static;
   display: flex;
-  align-items: baseline;
+  /* center, not baseline: with a fixed height, baseline left the text stuck
+     to the top of the pill. */
+  align-items: center;
   gap: 12px;
-  padding: 10px 18px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--btn-radius);
   white-space: nowrap;
-  transform: translate(-50%, -16px);
+  transform: translateX(-12px);
 }
 .floor-title.is-visible {
+  transform: none;
   transition-delay: var(--d-ui);
 }
 .floor-title strong {
@@ -722,17 +729,20 @@ ul {
   transform: translate(-50%, 16px);
 }
 
+/* Bottom-left corner, so the plan keeps the bottom center. */
 .legend {
-  bottom: 24px;
+  bottom: 16px;
+  left: 16px;
   display: flex;
   gap: 16px;
   padding: 10px 16px;
   list-style: none;
   font-size: 13px;
   white-space: nowrap;
-  transform: translate(-50%, 16px);
+  transform: translate(0, 16px);
 }
 .legend.is-visible {
+  transform: none;
   transition-delay: var(--d-ui);
 }
 .legend li {
@@ -1078,18 +1088,13 @@ ul {
     top: 8px;
     left: 8px;
   }
+  /* Same spot as desktop (in the topbar), stacked to stay narrow. */
   .floor-title {
-    top: 8px;
-    left: auto;
-    right: 8px;
     flex-direction: column;
-    align-items: flex-end;
+    justify-content: center;
+    align-items: flex-start;
     gap: 0;
-    padding: 5px 12px;
-    transform: translate(0, -16px);
-  }
-  .floor-title.is-visible {
-    transform: none;
+    padding: 0 12px;
   }
   .floor-title strong {
     font-size: 15px;
@@ -1110,6 +1115,8 @@ ul {
     transform: translateY(calc(100% + 16px));
   }
   .legend {
+    bottom: 8px;
+    left: 8px;
     gap: 10px;
     font-size: 12px;
   }

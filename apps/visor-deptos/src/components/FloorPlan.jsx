@@ -1,33 +1,72 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { STATUS, useBuilding } from '../building.js';
+import { useViewport } from '../useViewport.js';
 
-// Encuadra la unidad en el área de pantalla que queda libre de UI: la ficha
-// tapa la izquierda (desktop) o la mitad de abajo (mobile) y el selector de
-// pisos la derecha.
-export function cameraFor(unit, isNarrow, PLAN) {
-  if (!unit) return 'translate(0px, 0px) scale(1)';
+// Screen rects (px) left free by the floating UI, for framing the whole floor.
+// Desktop gives two candidates and keeps whichever fits the plan bigger:
+//   tall: full height, but narrow enough to clear the top-left cluster (back,
+//         brand, floor title) and the bottom-left legend — suits tall plans;
+//   wide: between the side UI, but clear of the top and bottom rows.
+// Mobile: the rail on the right and the topbar/legend rows.
+function homeRects(isNarrow, W, H) {
+  if (isNarrow) return [{ left: 8, right: W - 92, top: 60, bottom: H - 56 }];
+  // ~480px is how far right the top-left cluster reaches with a long title.
+  const half = Math.max(W / 2 - 480, 120);
+  return [
+    { left: W / 2 - half, right: W / 2 + half, top: 16, bottom: H - 16 },
+    { left: 136, right: W - 136, top: 76, bottom: H - 76 },
+  ];
+}
+
+// Scale and target center (in viewBox units, relative to the "meet" mapping)
+// that fit `box` into the screen rect `free`, filling `fill` of it.
+function fit(box, free, W, H, PLAN, fill) {
+  // px de pantalla por unidad del viewBox (preserveAspectRatio "meet").
+  const k = Math.min(W / PLAN.width, H / PLAN.height);
+  const freeW = Math.max(free.right - free.left, 120);
+  const freeH = Math.max(free.bottom - free.top, 120);
+  return {
+    scale: Math.min((freeW * fill) / (box.w * k), (freeH * fill) / (box.h * k)),
+    targetX: PLAN.width / 2 + (free.left + freeW / 2 - W / 2) / k,
+    targetY: PLAN.height / 2 + (free.top + freeH / 2 - H / 2) / k,
+  };
+}
+
+function toCss(box, { scale, targetX, targetY }) {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  return `translate(${targetX - cx * scale}px, ${targetY - cy * scale}px) scale(${scale})`;
+}
+
+// Camera of the 2D plan, as a transform over the viewBox.
+// Without a unit it fills the free area with this floor's own footprint,
+// instead of the whole canvas (where every floor's front is aligned to the
+// bottom edge, so it sat low and small). Each floor gets its own zoom: framing
+// the box of all floors left shorter floors with empty bands above and below,
+// at the cost of floors of different length showing at slightly different sizes.
+// With a unit it frames that unit in the area the unit panel leaves free: it
+// covers the left (desktop) or the bottom half (mobile), the rail the right.
+export function cameraFor(unit, isNarrow, PLAN, W, H, floor) {
+  if (!unit) {
+    const box = floor?.footprint || PLAN;
+    const best = homeRects(isNarrow, W, H)
+      .map((free) => fit(box, free, W, H, PLAN, 0.94))
+      .reduce((a, b) => (b.scale > a.scale ? b : a));
+    // Capped so a tiny plan isn't blown up into a blur of pixels.
+    return toCss(box, { ...best, scale: Math.min(best.scale, 3) });
+  }
   const { points } = unit.shape;
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
-  const unitW = Math.max(...xs) - Math.min(...xs);
-  const unitH = Math.max(...ys) - Math.min(...ys);
-  const cx = Math.min(...xs) + unitW / 2;
-  const cy = Math.min(...ys) + unitH / 2;
+  const box = { x: Math.min(...xs), y: Math.min(...ys) };
+  box.w = Math.max(...xs) - box.x;
+  box.h = Math.max(...ys) - box.y;
 
-  const W = window.innerWidth;
-  const H = window.innerHeight;
   const free = isNarrow
     ? { left: 8, right: W - 92, top: 64, bottom: H * 0.44 - 8 }
     : { left: 404, right: W - 136, top: 72, bottom: H - 72 };
-  const freeW = Math.max(free.right - free.left, 120);
-  const freeH = Math.max(free.bottom - free.top, 120);
-
-  // px de pantalla por unidad del viewBox (preserveAspectRatio "meet").
-  const k = Math.min(W / PLAN.width, H / PLAN.height);
-  const scale = Math.min(Math.max(Math.min((freeW * 0.82) / (unitW * k), (freeH * 0.82) / (unitH * k)), 1), 4);
-  const targetX = PLAN.width / 2 + (free.left + freeW / 2 - W / 2) / k;
-  const targetY = PLAN.height / 2 + (free.top + freeH / 2 - H / 2) / k;
-  return `translate(${targetX - cx * scale}px, ${targetY - cy * scale}px) scale(${scale})`;
+  const unitFit = fit(box, free, W, H, PLAN, 0.82);
+  return toCss(box, { ...unitFit, scale: Math.min(Math.max(unitFit.scale, 1), 4) });
 }
 
 function Core() {
@@ -176,8 +215,10 @@ export function PlanArt({ floor, selectedUnit = null, onSelect }) {
 // Manzana alrededor de la planta. Va en una capa aparte, debajo de las
 // plantas: es igual en todos los pisos, así que no se mueve al cambiar de
 // piso, pero sigue a la cámara cuando se elige una unidad.
-export function PlanBase({ selectedUnit, isNarrow }) {
+// `floor` is the active one: the base follows the same camera as its plan.
+export function PlanBase({ floor, selectedUnit, isNarrow }) {
   const { plan: PLAN, demo } = useBuilding();
+  const { w, h } = useViewport();
   return (
     <svg
       className="plan-base"
@@ -185,7 +226,7 @@ export function PlanBase({ selectedUnit, isNarrow }) {
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
-      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN) }}>
+      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN, w, h, floor) }}>
         {demo && (
           <>
             <rect className="plan-context" x="330" y="-40" width="330" height="170" />
@@ -205,6 +246,7 @@ export function PlanBase({ selectedUnit, isNarrow }) {
 // montarse ('up' | 'down'), o null si se llegó desde la fachada.
 export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, onSelect, onGone }) {
   const { plan: PLAN } = useBuilding();
+  const { w, h } = useViewport();
   const exiting = pos !== 'in';
 
   // Entrada al montarse: se pinta un instante en la posición de origen y se
@@ -236,7 +278,7 @@ export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, on
         if (exiting && e.target === e.currentTarget && e.propertyName === 'opacity') onGone?.();
       }}
     >
-      <g className="plan-camera" style={{ transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN) }}>
+      <g className="plan-camera" style={{ transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN, w, h, floor) }}>
         {/* Con contorno la sombra lo sigue (cae dentro de los patios); sin él, la
             caja de todo el edificio, como siempre. */}
         <SlabShape floor={floor.shape ? floor : null} plan={PLAN} className="plan-shadow" dx={10} dy={16} />
