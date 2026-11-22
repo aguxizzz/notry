@@ -1,28 +1,27 @@
-// Fotos de la unidad arriba de la ficha (UnitPanel). Una tira con scroll-snap: en el
-// celular se pasa con el dedo y en desktop con las flechas; el contador sigue al scroll.
-import { useRef, useState } from 'react';
+// Unit photos at the top of the ficha (UnitPanel). A scroll-snap strip: swiped on the phone,
+// arrows on desktop. Tapping a photo or the fullscreen button opens PhotoLightbox.
+import { useState } from 'react';
+import { useSnapTrack } from '../useSnapTrack.js';
+import PhotoLightbox from './PhotoLightbox.jsx';
 
 export default function UnitGallery({ images }) {
-  const track = useRef(null);
-  const [index, setIndex] = useState(0);
-
-  // Cada foto ocupa todo el ancho de la tira, así que la posición sale de dividir el scroll.
-  const onScroll = () => {
-    const el = track.current;
-    setIndex(Math.round(el.scrollLeft / el.clientWidth));
-  };
-  const go = (to) => {
-    const el = track.current;
-    el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' });
-  };
+  const { ref, index, onScroll, go } = useSnapTrack();
+  const [fullscreen, setFullscreen] = useState(false);
 
   const many = images.length > 1;
 
+  // Coming back from fullscreen, the strip shows the photo the person ended on.
+  const closeFullscreen = (at) => {
+    setFullscreen(false);
+    if (at !== index) go(at, false);
+  };
+
   return (
     <div className="unit-gallery">
-      <div className="unit-gallery__track" ref={track} onScroll={many ? onScroll : undefined}>
+      {/* A click only fires on a tap, not at the end of a swipe, so swiping doesn't open it. */}
+      <div className="unit-gallery__track" ref={ref} onScroll={many ? onScroll : undefined} onClick={() => setFullscreen(true)}>
         {images.map((src, i) => (
-          // Solo la primera carga de entrada; el resto cuando se acerca al pasar.
+          // Only the first one loads up front; the rest as they come close while swiping.
           <img key={src} src={src} alt={`Foto ${i + 1} de ${images.length}`} loading={i === 0 ? 'eager' : 'lazy'} draggable="false" />
         ))}
       </div>
@@ -38,6 +37,13 @@ export default function UnitGallery({ images }) {
           <span className="unit-gallery__count">{index + 1} / {images.length}</span>
         </>
       )}
+
+      {/* Top-right, the same spot as the lightbox's exit, so entering and leaving happen under the same finger. */}
+      <button type="button" className="round-btn unit-gallery__expand" aria-label="Ver fotos en pantalla completa" onClick={() => setFullscreen(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      </button>
+
+      {fullscreen && <PhotoLightbox images={images} start={index} onClose={closeFullscreen} />}
     </div>
   );
 }
