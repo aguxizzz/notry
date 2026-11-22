@@ -89,9 +89,9 @@ export function Viewer() {
   const [hover, setHover] = useState(null);
   // Phone sheet height, measured by UnitPanel: the plan frames the unit above it.
   const [sheetH, setSheetH] = useState(0);
-  // The plan's turn on screen is fixed per building (planAngle): it comes in
-  // already lying horizontal, with no turn while it's drawn.
-  const angle = planAngle(building);
+  // The plan's turn on screen is fixed per building and layout (planAngle): it
+  // comes in already lying along the screen, with no turn while it's drawn.
+  const angle = planAngle(building, isNarrow);
 
   const floor = FLOOR_BY_ID[floorId];
 

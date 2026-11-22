@@ -56,15 +56,16 @@ function withStreet(box, PLAN, street) {
 }
 
 // How much the plan is turned on screen. The data keeps the street at the bottom
-// (matching the facade); if the building allows it (`fitTurn`, ±90) and the plan
-// with its street is taller than wide, it's shown turned so it always lies
-// horizontal, on every screen. Judged on all floors at once, so changing floors
-// never re-turns. Fixed from the start: no turning animation once it's in.
-export function planAngle(building) {
+// (matching the facade); if the building allows it (`fitTurn`, ±90) it's turned
+// so it lies along the screen's long side: horizontal on desktop, upright on the
+// phone (narrow = portrait). Judged on all floors at once, so changing floors
+// never re-turns. Fixed per layout: no turning animation once it's in.
+export function planAngle(building, isNarrow = false) {
   const { fitTurn, plan: PLAN, street } = building;
   if (!fitTurn) return 0;
   const box = withStreet(PLAN, PLAN, street);
-  return box.h > box.w ? fitTurn : 0;
+  const tall = box.h > box.w;
+  return tall !== isNarrow ? fitTurn : 0;
 }
 
 // Camera of the 2D plan, as a transform over the viewBox.
