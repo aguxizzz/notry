@@ -129,15 +129,20 @@ export function Viewer() {
     setView('facade');
   }, []);
 
+  // One step back: from a unit to its floor, from a floor to the facade.
+  // Shared by the top bar's back button and Escape.
+  const goBack = useCallback(() => {
+    if (selectedUnit) setSelectedUnit(null);
+    else if (view === 'floor') backToFacade();
+  }, [selectedUnit, view, backToFacade]);
+
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape') return;
-      if (selectedUnit) setSelectedUnit(null);
-      else if (view === 'floor') backToFacade();
+      if (e.key === 'Escape') goBack();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedUnit, view, backToFacade]);
+  }, [goBack]);
 
   const inFloor = view === 'floor';
   const hoverFloor = hover && FLOOR_BY_ID[hover.id];
@@ -197,9 +202,9 @@ export function Viewer() {
         <button
           type="button"
           className="topbar__back"
-          aria-label="Volver a la fachada"
+          aria-label={selectedUnit ? 'Volver al piso' : 'Volver a la fachada'}
           tabIndex={inFloor ? 0 : -1}
-          onClick={backToFacade}
+          onClick={goBack}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
