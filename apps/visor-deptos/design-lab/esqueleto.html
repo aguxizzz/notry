@@ -1,0 +1,996 @@
+<!doctype html>
+<!--
+  Skeleton lab for the visor-deptos UI redesign (variant A, "dock abajo"): where each piece
+  lives on phone and desktop across five states. Every box is a placeholder that prints its size
+  in device px. Standalone (no React, no app imports); open at localhost:5178/design-lab/esqueleto.html.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Lab · esqueleto del visor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --accent: #c5a059;
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --ease: cubic-bezier(0.65, 0, 0.2, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    overflow: hidden;
+    background: #e9e7e2;
+    color: var(--ink);
+    font: 14px/1.4 'Outfit', sans-serif;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* ── Lab panel (controls + notes) ─────────────── */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+    overflow-y: auto;
+    border-right: 1px solid #d6d3cc;
+    background: #f6f5f1;
+  }
+  .panel h1 { margin: 0; font: 600 18px 'Space Grotesk', sans-serif; }
+  .group { display: flex; flex-direction: column; gap: 6px; }
+  .group > span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button {
+    padding: 6px 10px;
+    border: 1px solid #d6d3cc;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 13px;
+  }
+  .seg button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .notes { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+  .notes p { margin: 0; }
+  .notes .dev { padding: 10px; border-radius: 10px; background: #fff; border: 1px solid #e3e0d9; }
+  .notes .dev b { display: block; margin-bottom: 2px; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .notes .size { font-variant-numeric: tabular-nums; }
+  .notes .size em { font-style: normal; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .panel__close, .labtab { display: none; }
+
+  /* ── Stage with the device frames ─────────────── */
+  .stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding: 24px;
+    overflow: hidden;
+  }
+  .device { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .device__cap { font-size: 12px; color: var(--muted); }
+  .device__box { position: relative; }
+  .screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: #dcdcd9;
+    box-shadow: 0 0 0 1px #c9c6bf, 0 20px 50px -20px rgba(30, 25, 15, 0.35);
+    font-family: 'Outfit', sans-serif;
+    user-select: none;
+    /* How much the plan zooms into the picked unit: tight on the phone, more air on desktop. */
+    --zoom: 3;
+  }
+  .screen.is-phone { border-radius: 28px; }
+  .screen.is-desk { border-radius: 10px; --zoom: 2.4; }
+  .screen.instant .el,
+  .screen.instant .plan-in { transition: none !important; }
+
+  /* ── Placeholders ─────────────────────────────── */
+  .el {
+    position: absolute;
+    transition:
+      left 0.45s var(--ease),
+      top 0.45s var(--ease),
+      width 0.45s var(--ease),
+      height 0.45s var(--ease),
+      opacity 0.3s ease;
+  }
+  .el.off { opacity: 0; pointer-events: none; }
+  [data-go] { cursor: pointer; }
+
+  /* Size label; counter-scaled so it stays readable when the frame is shrunk. */
+  .tag {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    z-index: 3;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(20, 20, 20, 0.72);
+    color: #fff;
+    font: 500 calc(11px / var(--scale, 1)) / 1.3 ui-monospace, monospace;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  body.no-tags .tag { display: none; }
+
+  .ui {
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.62);
+    box-shadow: 0 10px 30px -14px rgba(30, 25, 15, 0.4);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Facade photo stand-in: one band per floor (12 on top), each tappable, so the desktop
+     floor pills can line up with them. */
+  .fachada {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 6px;
+    box-shadow: 0 20px 40px -20px rgba(30, 25, 15, 0.5);
+  }
+  .fachada .band {
+    flex: 1 1 0;
+    border-bottom: 4px solid #b9a98d;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 22px, rgba(255, 255, 255, 0.35) 22px 24px),
+      #8fa3b3;
+    transition: background-color 0.2s;
+  }
+  /* Hover only lifts the band a shade, so the photo still reads underneath. */
+  .fachada .band.hov { background-color: #a9bac7; }
+
+  /* The plan clips its content: on a unit the inner layer zooms so the unit fills the box. */
+  .planta { overflow: hidden; border-radius: 8px; box-shadow: inset 0 0 0 2px #cfc8b8; }
+  .plan-in {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 1px) 0 0 / 26px 26px,
+      linear-gradient(90deg, rgba(0, 0, 0, 0.06) 1px, transparent 1px) 0 0 / 26px 26px,
+      #f4f1ea;
+    /* Origin = center of .hl, and the translate moves that center to the middle of the box. */
+    transform-origin: 50% 37%;
+    transition: transform 0.6s var(--ease);
+  }
+  .screen:is([data-s='unit'], [data-s='full'], [data-s='photos']) .plan-in {
+    /* --dx: when the ficha card floats over the plan, shift the unit to the middle of what's visible. */
+    /* --fit scales the zoom down to that visible strip, so the unit is as big as with the photo panel. */
+    transform: translate(var(--dx, 0px), 13%) scale(calc(var(--zoom) * var(--fit, 1)));
+  }
+  /* Neighbour units, so the zoom reads as "closer to one unit" and not as an empty box. */
+  .plan-in .u {
+    position: absolute;
+    border: 1px solid #b9b2a2;
+    border-radius: 3px;
+    background: rgba(62, 155, 95, 0.12);
+  }
+  .hl {
+    position: absolute;
+    left: 38%;
+    top: 22%;
+    width: 24%;
+    height: 30%;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    background: rgba(197, 160, 89, 0.28);
+    transition: background 0.3s;
+  }
+  .screen:is([data-s='unit'], [data-s='full'], [data-s='photos']) .hl { background: rgba(197, 160, 89, 0.45); }
+  /* Street along the plan's front; inside the zoomed layer so it moves with the plan. */
+  .calle {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: 3%;
+    height: 7%;
+    min-height: 20px;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    background:
+      repeating-linear-gradient(90deg, #fff 0 14px, transparent 14px 28px) center / 100% 2px no-repeat,
+      #9d9b95;
+    color: #fff;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+
+  .foto {
+    overflow: hidden;
+    border-radius: 12px;
+    background:
+      radial-gradient(circle at 75% 25%, rgba(255, 250, 235, 0.9), transparent 40%),
+      linear-gradient(160deg, #c9d6df, #e8ddc9 60%, #b8a587);
+  }
+  .foto .count {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 12px;
+  }
+  /* Round buttons over the photos: close the ficha, open fullscreen, leave fullscreen. */
+  .rb {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.35);
+  }
+  .rb svg { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* Fullscreen sits top-right, the same spot as the gallery's exit, so entering and leaving
+     happen under the same finger. Closing the ficha moves to the opposite corner. */
+  .foto .expand { top: 10px; right: 10px; }
+  .foto .x { top: 10px; left: 10px; }
+  .lbClose { width: 48px; height: 48px; }
+  .lbClose svg { width: 24px; height: 24px; }
+
+  .sheet {
+    border-radius: 18px;
+    background: #fbfaf7;
+    box-shadow: 0 -10px 40px -16px rgba(30, 25, 15, 0.45);
+  }
+  /* Grabber on the mobile bottom sheet. */
+  .sheet .grab {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: #cfcac0;
+    display: none;
+  }
+  .screen.is-phone[data-s='unit'] .sheet .grab { display: block; }
+  /* Without photos the sheet can't grow, so no grabber promising it can. */
+  .screen.no-photos .sheet .grab { display: none !important; }
+
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+  /* Back button: solid and heavy on purpose, so the eye finds it without looking for it. */
+  .topbar i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: var(--ink);
+    overflow: hidden;
+    transition:
+      width 0.4s var(--ease),
+      margin 0.4s var(--ease),
+      opacity 0.3s ease,
+      transform 0.4s var(--ease);
+  }
+  /* Nothing to go back to from the building: the button folds away (width to 0, so the
+     name slides left into its place) and grows back in once you enter a floor. */
+  /* margin-left keeps the name off the bar's edge when the button is gone (16px in total). */
+  .screen[data-s='building'] .topbar i {
+    width: 0;
+    margin-left: 10px;
+    margin-right: -10px;
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  .topbar i svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  /* Name and floor on one line: the floor is secondary, smaller and after a thin divider. */
+  .topbar div { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
+  .topbar strong { font: 600 18px 'Space Grotesk', sans-serif; }
+  .topbar small {
+    padding-left: 10px;
+    border-left: 1px solid rgba(0, 0, 0, 0.15);
+    color: var(--muted);
+    font-size: 12px;
+    transition:
+      opacity 0.3s ease,
+      transform 0.4s var(--ease);
+  }
+  /* On the building no floor is picked yet, so there's nothing to say about one. */
+  .screen[data-s='building'] .topbar small { opacity: 0; transform: translateX(-8px); }
+
+  .floors { display: flex; gap: 4px; padding: 8px; overflow: auto hidden; align-items: center; scrollbar-width: none; }
+  .floors::-webkit-scrollbar { display: none; }
+  .floors .fl {
+    flex: 0 0 52px;
+    display: grid;
+    place-items: center;
+    height: 100%;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.7);
+    font-size: 13px;
+    position: relative;
+    transition: background-color 0.15s, box-shadow 0.15s;
+  }
+  .floors .fl.on { background: var(--accent); color: #fff; }
+  /* Hover raises the pill (whiter, small shadow) instead of tinting it: a tint read as already
+     selected, a lift reads as something you can press. */
+  .floors .fl.hov:not(.on) { background: #fff; box-shadow: 0 1px 2px rgba(30, 25, 15, 0.14), 0 3px 8px -2px rgba(30, 25, 15, 0.26); }
+  .floors.v { flex-direction: column; align-items: stretch; overflow: hidden auto; }
+  .floors.v .fl { flex: 0 0 30px; height: auto; }
+  /* Desktop building view: no panel, one pill per facade band, same height as the band. */
+  .floors.at-facade {
+    padding: 0;
+    gap: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .floors.at-facade .fl {
+    flex: 1 1 0;
+    min-height: 0;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+  }
+  /* Next to the facade there's no panel behind the pills, so the hover skips the shadow. */
+  .floors.at-facade .fl.hov { background: rgba(255, 255, 255, 0.95); box-shadow: none; color: var(--ink); font-weight: 600; }
+  .floors.at-facade .tag { display: none; }
+  .floors .fl.free::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #3e9b5f;
+  }
+
+  .legend { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 12px; font-size: 12px; }
+  /* Stacked under the desktop rail, where it only has the rail's width. */
+  .legend.v { flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 10px; font-size: 11px; }
+  /* Dot and label on one line: at the rail's 88px "Disponible" used to wrap under its dot. */
+  .legend span { display: inline-flex; align-items: center; white-space: nowrap; }
+  .legend span::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .head strong { font: 600 22px 'Space Grotesk', sans-serif; }
+  .head small { display: block; color: var(--muted); font-size: 12px; }
+  .head em {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #dcefe2;
+    color: #2d6b43;
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-content: center; }
+  .chips span { padding: 6px 10px; border-radius: 8px; background: #efece5; font-size: 13px; font-weight: 500; }
+  .details { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; overflow: hidden; }
+  .details i { display: block; height: 10px; border-radius: 4px; background: #e8e4dc; }
+  .details i:nth-child(odd) { width: 70%; }
+
+  /* Ficha without photos: three labelled figures in one framed row, price first... */
+  .stats {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    border-radius: 12px;
+    background: #f1eee7;
+  }
+  .stats p, .specs p { margin: 0; } /* the default 1em margin made each spec row ~50px, not 36 */
+  .stats p { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 14px; }
+  .stats p + p { border-left: 1px solid #e0dbd0; }
+  .stats small { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .stats b { font: 600 18px 'Space Grotesk', sans-serif; white-space: nowrap; }
+  /* ...then label → value rows with hairlines, so the detail reads as data, not filler. */
+  .specs p {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 36px;
+    border-bottom: 1px solid #ebe7de;
+    font-size: 14px;
+  }
+  .specs p:last-child { border-bottom: none; }
+  .specs p span { color: var(--muted); }
+  .specs b { font-weight: 500; }
+  .cta {
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .lightbox { background: #0d0d0c; }
+  .lbPhoto { border-radius: 4px; }
+  .lbThumbs { display: flex; gap: 6px; justify-content: center; }
+  .lbThumbs i {
+    flex: 1 1 0;
+    max-width: 120px;
+    border-radius: 6px;
+    background: linear-gradient(160deg, #c9d6df, #b8a587);
+    opacity: 0.55;
+  }
+  .lbThumbs i:first-child { opacity: 1; outline: 2px solid #fff; }
+
+  /* ── Real device: the layout fills the screen, lab panel behind a tab ── */
+  body.real { display: block; }
+  body.real .stage { position: fixed; inset: 0; padding: 0; }
+  body.real .device__cap { display: none; }
+  body.real .screen { border-radius: 0; box-shadow: none; }
+  body.real .panel {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    border: 0;
+  }
+  body.real.panel-open .panel { display: flex; }
+  body.real .panel__close {
+    display: block;
+    align-self: flex-end;
+    padding: 6px 12px;
+    border: 1px solid #d6d3cc;
+    border-radius: 8px;
+    background: #fff;
+  }
+  /* Small tab on the left edge: out of the thumb zone and away from the top bar. */
+  body.real .labtab {
+    position: fixed;
+    top: 45%;
+    left: 0;
+    z-index: 10;
+    display: block;
+    padding: 10px 4px;
+    border: 0;
+    border-radius: 0 8px 8px 0;
+    background: rgba(20, 20, 20, 0.75);
+    color: #fff;
+    font-size: 10px;
+    writing-mode: vertical-rl;
+  }
+</style>
+</head>
+<body>
+  <aside class="panel" id="panel">
+    <button type="button" class="panel__close" id="panelClose">Cerrar</button>
+    <h1>Esqueleto del visor · A</h1>
+    <div class="group"><span>Estado</span><div class="seg" id="segS"></div></div>
+    <div class="group" id="groupD"><span>Pantalla</span><div class="seg" id="segD"></div></div>
+    <div class="group"><span>Fotos de la unidad</span><div class="seg" id="segFU"></div></div>
+    <div class="group"><span>Medidas</span><div class="seg" id="segT"></div></div>
+    <div class="notes" id="notes"></div>
+    <p class="hint">Teclas: ←/→ estado · M medidas. También podés tocar adentro de la pantalla:
+      fachada → piso, planta → unidad, foto o botón de pantalla completa → galería, flecha de arriba → atrás.</p>
+  </aside>
+  <main class="stage" id="stage"></main>
+  <button type="button" class="labtab" id="labTab">LAB</button>
+
+<script>
+// ── Catalog ──────────────────────────────────────────────────────────────
+
+const STATES = ['building', 'floor', 'unit', 'full', 'photos'];
+const STATE_LABEL = { building: 'Edificio', floor: 'Piso', unit: 'Unidad', full: 'Ficha completa', photos: 'Fotos' };
+
+const DEVICES = {
+  m: { W: 390, H: 844, label: 'Celular', phone: true },
+  s: { W: 375, H: 667, label: 'Celu chico', phone: true },
+  d: { W: 1440, H: 900, label: 'Desktop', phone: false },
+  // In-between widths, both on the desktop layout: where the side panel eats the most plan.
+  l: { W: 1280, H: 800, label: 'Notebook', phone: false },
+  t: { W: 1024, H: 768, label: 'Tablet', phone: false },
+};
+const VIEWS = { both: ['m', 'd'], m: ['m'], s: ['s'], d: ['d'], l: ['l'], t: ['t'] };
+const VIEW_LABEL = { both: 'Ambos', m: 'Celular', s: 'Celu chico', d: 'Desktop', l: 'Notebook', t: 'Tablet' };
+
+// Notes shown in the panel, one line per state and device.
+const NOTES = {
+  m: {
+    building: 'Fachada a pantalla; abajo, la tira de pisos (PB a la izquierda) que se desliza de costado.',
+    floor: 'Planta entre la barra de arriba y la tira de pisos; leyenda finita arriba.',
+    unit: 'Hoja hasta ~56% del alto: foto de borde a borde, datos clave y botón. Arriba, el plano hace zoom a la unidad elegida.',
+    full: 'Arrastrando la hoja hacia arriba: pantalla completa, foto 4:3 y todo el detalle.',
+    photos: 'Galería a pantalla completa; miniaturas abajo y botón para salir arriba a la derecha.',
+  },
+  d: {
+    building: 'Fachada al centro y, a su derecha, una pastilla por piso a la altura de ese piso: se toca el piso o su pastilla, y al pasar por uno se marcan los dos.',
+    floor: 'Las pastillas se juntan en la columna de la izquierda, con la leyenda debajo. La planta usa todo lo demás, hasta abajo.',
+    unit: 'Panel que entra desde el borde derecho (540 px, o el 42% del ancho en pantallas más chicas), foto 4:3. El plano hace zoom a la unidad, con más aire alrededor que en el celular.',
+    full: 'El panel crece a la mitad de la pantalla.',
+    photos: 'Galería a pantalla completa; miniaturas abajo y botón para salir arriba a la derecha.',
+  },
+};
+
+const FLOORS = ['PB', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+const FREE = new Set(['2', '4', '5', '9', '11']);
+
+const ICON = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>',
+  expand: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>',
+};
+
+// Units drawn around the picked one (.hl), as [left, top, width, height] in % of the plan.
+const NEIGHBOURS = [
+  [12, 22, 24, 30], [64, 22, 24, 30], [12, 54, 24, 28], [38, 54, 24, 28], [64, 54, 24, 28],
+];
+const PLAN_HTML =
+  '<div class="plan-in">' +
+  NEIGHBOURS.map(([l, t, w, h]) => `<i class="u" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></i>`).join('') +
+  '<div class="hl"></div><div class="calle">CALLE SAN MARTÍN</div></div>';
+
+// Every element of the layout. `slide` ones belong to the ficha: when hidden they leave
+// through the edge they enter from (bottom on the phone, right on desktop).
+const DEFS = {
+  fachada: {
+    name: 'Fachada',
+    cls: 'fachada',
+    go: 'floor',
+    html: [...FLOORS].reverse().map((f) => `<div class="band" data-floor="${f}" data-go="floor"></div>`).join(''),
+  },
+  planta: { name: 'Planta del piso', cls: 'planta', go: 'unit', html: PLAN_HTML },
+  legend: {
+    name: 'Leyenda',
+    cls: 'ui legend',
+    html: '<span style="--c:#3e9b5f">Disponible</span><span style="--c:#d9a441">Reservado</span><span style="--c:#9a9a9a">Vendido</span>',
+  },
+  floors: { name: 'Selector de pisos', cls: 'ui floors' },
+  sheet: { name: 'Ficha', cls: 'sheet', slide: true, html: '<span class="grab"></span>' },
+  foto: {
+    name: 'Foto de la unidad',
+    cls: 'foto',
+    slide: true,
+    go: 'photos',
+    html:
+      '<span class="count">1 / 6</span>' +
+      `<span class="rb x" data-go="back" title="Cerrar ficha">${ICON.close}</span>` +
+      `<span class="rb expand" data-go="photos" title="Pantalla completa">${ICON.expand}</span>`,
+  },
+  head: { name: 'Título + estado', cls: 'head', slide: true, go: 'full', html: '<div><small>Piso 4</small><strong>Unidad 4B</strong></div><em>Disponible</em>' },
+  chips: { name: 'Datos clave', cls: 'chips', slide: true, go: 'full', html: '<span>2 amb.</span><span>58 m²</span><span>USD 95.000</span>' },
+  details: { name: 'Detalle', cls: 'details', slide: true, html: '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>' },
+  cta: { name: 'Botón de contacto', cls: 'cta', slide: true, html: 'Consultar por WhatsApp' },
+  // Only used when the unit has no photos: the photo's own close button goes with it,
+  // and the key data and detail turn into labelled figures and a spec list.
+  closeX: { name: 'Cerrar', cls: 'rb closeX', slide: true, go: 'back', html: ICON.close },
+  stats: {
+    name: 'Datos clave',
+    cls: 'stats',
+    slide: true,
+    html: '<p><small>Precio</small><b>USD 95.000</b></p><p><small>Ambientes</small><b>2</b></p><p><small>Superficie</small><b>58 m²</b></p>',
+  },
+  specs: {
+    name: 'Detalle',
+    cls: 'specs',
+    slide: true,
+    html: [
+      ['Superficie cubierta', '52 m²'], ['Balcón', '6 m²'], ['Orientación', 'Norte'],
+      ['Dormitorios', '1'], ['Expensas', 'ARS 85.000'], ['Entrega', 'Dic. 2027'],
+    ].map(([k, v]) => `<p><span>${k}</span><b>${v}</b></p>`).join(''),
+  },
+  topbar: { name: 'Barra superior', cls: 'ui topbar', html: `<i data-go="back">${ICON.back}</i><div><strong>Citrino II</strong><small>Piso 4 · 3 disponibles</small></div>` },
+  // Inside the gallery only the close button leaves it: a tap on the photo is for swiping/zooming.
+  lightbox: { name: 'Galería', cls: 'lightbox' },
+  lbPhoto: { name: 'Foto ampliada', cls: 'foto lbPhoto' },
+  lbThumbs: { name: 'Miniaturas', cls: 'lbThumbs', html: '<i></i><i></i><i></i><i></i><i></i><i></i>' },
+  lbClose: { name: 'Salir', cls: 'rb lbClose', go: 'unit', html: ICON.close },
+};
+
+// ── Layout ───────────────────────────────────────────────────────────────
+
+const R = (x, y, w, h) => [x, y, w, h].map(Math.round);
+
+// Stacks the ficha content inside a box: photo on top, title, key data, then the detail
+// fills whatever is left above the button (dropped if less than 60px remain).
+function ficha(o, x, y, w, h, photoH, pad) {
+  o.foto = R(x + pad, y + pad, w - pad * 2, photoH);
+  let cy = y + pad + photoH + 12;
+  o.head = R(x + 16, cy, w - 32, 44);
+  cy += 52;
+  o.chips = R(x + 16, cy, w - 32, 36);
+  cy += 48;
+  o.cta = R(x + 16, y + h - 16 - 52, w - 32, 52);
+  const rest = o.cta[1] - 12 - cy;
+  if (rest > 60) o.details = R(x + 16, cy, w - 32, rest);
+}
+
+// Ficha for a unit without photos: a card sized to its content instead of a full-height
+// panel, so there is no empty tail. Title + close, key figures, a spec list, the button.
+const SPEC_ROW = 36;
+function bareH(rows, pad) {
+  return 20 + 44 + 16 + 64 + 16 + rows * SPEC_ROW + 20 + 52 + pad;
+}
+function fichaBare(o, x, y, w, rows, pad) {
+  let cy = y + 20;
+  o.closeX = R(x + w - pad - 38, cy + 3, 38, 38);
+  o.head = R(x + pad, cy, w - pad * 2 - 38 - 12, 44);
+  cy += 44 + 16;
+  o.stats = R(x + pad, cy, w - pad * 2, 64);
+  cy += 64 + 16;
+  o.specs = R(x + pad, cy, w - pad * 2, rows * SPEC_ROW);
+  cy += rows * SPEC_ROW + 20;
+  o.cta = R(x + pad, cy, w - pad * 2, 52);
+}
+
+function photos(o, W, H, phone) {
+  o.lightbox = R(0, 0, W, H);
+  o.lbClose = R(W - 16 - 48, 16, 48, 48);
+  if (phone) {
+    const ph = W * 0.75;
+    o.lbPhoto = R(0, H / 2 - ph / 2 - 40, W, ph);
+    o.lbThumbs = R(12, H - 12 - 64, W - 24, 64);
+  } else {
+    const thumbH = 84;
+    const pw = Math.min(W - 160, (H - 48 - thumbH - 32) * 16 / 9);
+    o.lbPhoto = R(W / 2 - pw / 2, 32, pw, (pw * 9) / 16);
+    o.lbThumbs = R(W / 2 - 300, H - 24 - thumbH, 600, thumbH);
+  }
+}
+
+// Returns { key: [x, y, w, h] } for every visible element. Anything missing is hidden.
+function layout(s, W, H, phone) {
+  // The gallery opens over the unit, so closing it lands back on the unit layout.
+  if (s === 'photos') {
+    const o = layout('unit', W, H, phone);
+    photos(o, W, H, phone);
+    return o;
+  }
+  const o = {};
+
+  if (phone) {
+    const g = 8, top2 = 64, dockH = 76;
+    o.topbar = R(g, g, W - g * 2, 48);
+    if (s === 'building') {
+      o.fachada = R(24, top2 + 8, W - 48, H - top2 - dockH - g - 24);
+      o.floors = R(g, H - g - dockH, W - g * 2, dockH);
+    } else if (s === 'floor') {
+      o.legend = R(g, top2, W - g * 2, 28);
+      o.planta = R(g, top2 + 36, W - g * 2, H - top2 - 36 - dockH - g - 8);
+      o.floors = R(g, H - g - dockH, W - g * 2, dockH);
+    } else if (s === 'unit' && !data.unitPhotos) {
+      // Four spec rows keep the sheet under ~half the screen, even on a small phone.
+      const sh = bareH(4, 16);
+      o.sheet = R(0, H - sh, W, sh + 20);
+      fichaBare(o, 0, H - sh, W, 4, 16);
+      o.planta = R(g, top2, W - g * 2, H - sh - top2 - 8);
+    } else if (s === 'unit') {
+      const photoH = ((W - 16) * 9) / 16;
+      // At least enough room for photo + title + data + button on short phones.
+      const sh = Math.max(H * 0.56, photoH + 188);
+      o.sheet = R(0, H - sh, W, sh + 20);
+      ficha(o, 0, H - sh, W, sh, photoH, 8);
+      o.planta = R(g, top2, W - g * 2, H - sh - top2 - 8);
+    } else {
+      o.sheet = R(0, 0, W, H);
+      ficha(o, 0, 0, W, H, W * 0.75, 0);
+    }
+    return o;
+  }
+
+  // Desktop: top bar up top, floor rail with the legend under it on the left, plan the rest.
+  const top2 = 84, railW = 88;
+  const railH = FLOORS.length * 34 + 12; // 30px pill + 4px gap each, plus padding
+  o.topbar = R(16, 16, 440, 52);
+  if (s === 'building') {
+    const fw = 440, fh = H - top2 - 24, fx = W / 2 - fw / 2;
+    o.fachada = R(fx, top2, fw, fh);
+    // Same top and height as the facade, so each pill lands on its own floor band.
+    o.floors = R(fx + fw + 12, top2, 64, fh);
+    return o;
+  }
+  o.floors = R(16, top2, railW, railH);
+  o.legend = R(16, top2 + railH + 8, railW, 76); // three one-line rows
+  // With the ficha open, the plan ends where the panel starts.
+  // 540px fits from ~1280 up; below that a fixed 540 would leave a tablet ~320px of plan.
+  const P = s === 'full' ? W * 0.5 : s === 'unit' ? Math.min(540, Math.round(W * 0.42)) : 0;
+  const left = 16 + railW + 16;
+  // The short no-photo card floats over the plan, which keeps going underneath it instead
+  // of leaving an empty strip below the card.
+  const right = P && data.unitPhotos ? W - 16 - P - 24 : W - 16;
+  o.planta = R(left, top2, right - left, H - 16 - top2);
+  if (P && !data.unitPhotos) {
+    // Same column as the photo panel, but only as tall as its content and centred in it.
+    const ch = Math.min(bareH(6, 24), H - 32);
+    const cy = 16 + (H - 32 - ch) / 2;
+    o.sheet = R(W - 16 - P, cy, P, ch);
+    fichaBare(o, W - 16 - P, cy, P, 6, 24);
+  } else if (P) {
+    o.sheet = R(W - 16 - P, 16, P, H - 32);
+    ficha(o, W - 16 - P, 16, P, H - 32, (P - 24) * 0.75, 12);
+  }
+  return o;
+}
+
+// ── State ────────────────────────────────────────────────────────────────
+
+const params = new URLSearchParams(location.search);
+const state = {
+  s: STATES.includes(params.get('s')) ? params.get('s') : 'floor',
+  view: VIEWS[params.get('d')] ? params.get('d') : 'both',
+  floor: '4', // the floor you're on; only marked in the selector outside the building view
+  tags: params.get('m') !== '0',
+};
+// What the building has loaded, to see the layouts with incomplete data.
+const data = {
+  unitPhotos: params.get('fu') !== '0', // the unit has photos (no photos = no gallery either)
+};
+// Narrow screens get the real layout full-screen (that's the point: try it on the phone).
+const isReal = () => window.innerWidth < 760;
+
+const frames = [];
+
+function back(s) {
+  return { photos: 'unit', full: 'unit', unit: 'floor', floor: 'building', building: 'building' }[s];
+}
+
+function go(target) {
+  // The plan only opens a unit from the floor state; elsewhere a tap on it does nothing.
+  if (target === 'unit' && state.s === 'building') return;
+  if (target === 'full' && state.s !== 'unit') return;
+  state.s = target === 'back' ? back(state.s) : target;
+  render();
+}
+
+// ── Frames ───────────────────────────────────────────────────────────────
+
+function makeFrame(devKey, W, H, phone) {
+  const box = document.createElement('div');
+  box.className = 'device';
+  box.innerHTML = '<div class="device__box"></div><div class="device__cap"></div>';
+  const screen = document.createElement('div');
+  screen.className = `screen ${phone ? 'is-phone' : 'is-desk'} instant`;
+  screen.style.width = `${W}px`;
+  screen.style.height = `${H}px`;
+  box.firstChild.appendChild(screen);
+
+  const els = {};
+  for (const [key, def] of Object.entries(DEFS)) {
+    const el = document.createElement('div');
+    el.className = `el ${def.cls} off`;
+    if (def.go) el.dataset.go = def.go;
+    el.innerHTML = `<span class="tag"></span>${def.html || ''}`;
+    screen.appendChild(el);
+    els[key] = el;
+  }
+  // Hovering a facade band or a floor pill lights both: they are the same floor.
+  screen.addEventListener('mouseover', (e) => {
+    const floor = e.target.closest('[data-floor]')?.dataset.floor;
+    screen.querySelectorAll('[data-floor]').forEach((n) => n.classList.toggle('hov', n.dataset.floor === floor));
+  });
+  // mouseover never fires once the pointer is out of the screen, so the last hover would stick.
+  screen.addEventListener('mouseleave', () => {
+    screen.querySelectorAll('.hov').forEach((n) => n.classList.remove('hov'));
+  });
+  screen.addEventListener('click', (e) => {
+    const hit = e.target.closest('[data-go]');
+    if (hit) {
+      e.stopPropagation();
+      if (hit.dataset.floor) state.floor = hit.dataset.floor;
+      go(hit.dataset.go);
+    }
+  });
+
+  const frame = { devKey, W, H, phone, box, screen, els, last: {} };
+  frames.push(frame);
+  return frame;
+}
+
+// Seeds where hidden elements start (so the ficha slides in from its own spot the first time).
+function seed(frame) {
+  for (const s of ['unit', 'full', 'photos', 'floor', 'building']) {
+    const o = layout(s, frame.W, frame.H, frame.phone);
+    for (const k in o) if (!frame.last[k]) frame.last[k] = o[k];
+  }
+}
+
+function place(el, [x, y, w, h]) {
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.style.width = `${w}px`;
+  el.style.height = `${h}px`;
+}
+
+// Floor chips go PB → 12 left to right in a horizontal strip, 12 on top in a vertical one.
+// Only rebuilt when the direction flips; the active floor is re-marked on every render and
+// scrolled to the middle. On the building no floor is picked yet, so none is marked.
+function fillFloors(el, r) {
+  const vertical = r[3] > r[2];
+  const dir = vertical ? 'v' : 'h';
+  if (el.dataset.dir !== dir) {
+    el.dataset.dir = dir;
+    const list = vertical ? [...FLOORS].reverse() : FLOORS;
+    el.innerHTML = '<span class="tag"></span>' + list
+      .map((f) => `<span class="fl${FREE.has(f) ? ' free' : ''}" data-floor="${f}" data-go="floor">${f}</span>`)
+      .join('');
+    el.classList.toggle('v', vertical);
+  }
+  const current = state.s === 'building' ? null : state.floor;
+  el.querySelectorAll('.fl').forEach((n) => n.classList.toggle('on', n.dataset.floor === current));
+  // Centre on the floor you're on; on the building, the last one you visited.
+  const mid = el.querySelector(`.fl[data-floor="${state.floor}"]`);
+  if (!vertical && mid) el.scrollLeft = mid.offsetLeft - (r[2] - mid.offsetWidth) / 2;
+}
+
+function apply(frame) {
+  const { W, H, phone, screen, els, last } = frame;
+  const o = layout(state.s, W, H, phone);
+  const zoomed = state.s !== 'building' && state.s !== 'floor';
+  screen.dataset.s = state.s;
+  screen.classList.toggle('no-photos', !data.unitPhotos);
+  // The top bar follows the floor picked in the selector or on the facade.
+  els.topbar.querySelector('small').textContent =
+    `${state.floor === 'PB' ? 'Planta baja' : `Piso ${state.floor}`} · 3 disponibles`;
+  for (const [key, def] of Object.entries(DEFS)) {
+    const el = els[key];
+    const r = o[key];
+    if (r) {
+      last[key] = r;
+      place(el, r);
+      el.classList.remove('off');
+      if (key === 'floors') {
+        fillFloors(el, r);
+        el.classList.toggle('at-facade', !phone && state.s === 'building');
+      }
+      // Stack the legend when the box is too narrow for one row (the desktop rail), not by aspect.
+      if (key === 'legend') el.classList.toggle('v', r[2] < 200);
+      if (key === 'planta') {
+        // Card over the plan (desktop, no photos): centre the zoom on the strip left of the card.
+        const over = !phone && o.sheet && o.sheet[0] < r[0] + r[2];
+        const dx = over ? (r[0] + o.sheet[0] - 24) / 2 - (r[0] + r[2] / 2) : 0;
+        el.style.setProperty('--dx', `${Math.round(dx)}px`);
+        el.style.setProperty('--fit', over ? ((o.sheet[0] - 24 - r[0]) / r[2]).toFixed(3) : 1);
+      }
+      const name = key === 'planta' && zoomed ? 'Unidad (zoom del plano)' : def.name;
+      el.querySelector('.tag').textContent = `${name} · ${r[2]}×${r[3]}`;
+    } else {
+      el.classList.add('off');
+      const p = last[key];
+      if (p && def.slide) place(el, phone ? [p[0], p[1] + H, p[2], p[3]] : [p[0] + W, p[1], p[2], p[3]]);
+    }
+  }
+  frame.photo = o.foto;
+}
+
+function scaleFrames() {
+  const stage = document.getElementById('stage');
+  if (isReal()) {
+    const f = frames[0];
+    f.screen.style.transform = 'none';
+    f.screen.style.setProperty('--scale', 1);
+    f.box.firstChild.style.width = `${f.W}px`;
+    f.box.firstChild.style.height = `${f.H}px`;
+    return;
+  }
+  const availW = stage.clientWidth - 48 - 32 * (frames.length - 1);
+  const availH = stage.clientHeight - 48 - 24;
+  // Phones first (fit by height), the desktop frame takes whatever width is left.
+  let used = 0;
+  for (const f of frames.filter((f) => f.phone)) {
+    f.scale = Math.min(availH / f.H, availW / f.W, 1);
+    used += f.W * f.scale;
+  }
+  for (const f of frames.filter((f) => !f.phone)) f.scale = Math.min((availW - used) / f.W, availH / f.H, 1);
+  for (const f of frames) {
+    f.screen.style.transform = `scale(${f.scale})`;
+    f.screen.style.setProperty('--scale', f.scale);
+    f.box.firstChild.style.width = `${f.W * f.scale}px`;
+    f.box.firstChild.style.height = `${f.H * f.scale}px`;
+    f.box.lastChild.textContent = `${DEVICES[f.devKey].label} ${f.W}×${f.H} · escala ${Math.round(f.scale * 100)}%`;
+  }
+}
+
+let builtFor = '';
+function build() {
+  const stage = document.getElementById('stage');
+  const real = isReal();
+  const key = real ? `real:${innerWidth}x${innerHeight}` : `lab:${state.view}`;
+  if (key === builtFor) return false;
+  builtFor = key;
+  stage.innerHTML = '';
+  frames.length = 0;
+  document.body.classList.toggle('real', real);
+  if (real) {
+    stage.appendChild(makeFrame('m', innerWidth, innerHeight, true).box);
+  } else {
+    for (const d of VIEWS[state.view]) {
+      const { W, H, phone } = DEVICES[d];
+      stage.appendChild(makeFrame(d, W, H, phone).box);
+    }
+  }
+  for (const f of frames) seed(f);
+  return true;
+}
+
+// ── Panel ────────────────────────────────────────────────────────────────
+
+function seg(id, entries, current, onPick) {
+  const host = document.getElementById(id);
+  host.innerHTML = '';
+  for (const [value, label] of entries) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.className = value === current ? 'on' : '';
+    b.onclick = () => onPick(value);
+    host.appendChild(b);
+  }
+}
+
+// What the unit photo measures today, for comparison: 372px panel minus 32px padding on
+// desktop; on the phone the panel spans the screen minus 16px, minus the same padding.
+function todayPhoto(f) {
+  const w = f.phone ? f.W - 16 - 32 : 340;
+  return `${w}×${Math.round((w * 9) / 16)}`;
+}
+
+function renderPanel() {
+  seg('segS', STATES.map((s) => [s, STATE_LABEL[s]]), state.s, (s) => { state.s = s; render(); });
+  seg('segD', Object.entries(VIEW_LABEL), state.view, (d) => { state.view = d; render(); });
+  seg('segFU', [[true, 'Con fotos'], [false, 'Sin fotos']], data.unitPhotos, (v) => { data.unitPhotos = v; render(); });
+  seg('segT', [[true, 'Mostrar'], [false, 'Ocultar']], state.tags, (t) => { state.tags = t; render(); });
+  document.getElementById('groupD').hidden = isReal();
+
+  document.getElementById('notes').innerHTML = frames.map((f) => {
+    const photo = f.photo
+      ? `<p class="size">Foto: <strong>${f.photo[2]}×${f.photo[3]}</strong> <em>(hoy ${todayPhoto(f)})</em></p>`
+      : '';
+    return `<div class="dev"><b>${isReal() ? 'Esta pantalla' : DEVICES[f.devKey].label}</b><p>${NOTES[f.phone ? 'm' : 'd'][state.s]}</p>${photo}</div>`;
+  }).join('');
+}
+
+function render() {
+  // No unit photos means no gallery and nothing more to expand: the card already shows it all,
+  // so whatever tried to open either (panel, arrow keys, a tap on the title) lands on the unit.
+  if ((state.s === 'photos' || state.s === 'full') && !data.unitPhotos) state.s = 'unit';
+  const rebuilt = build();
+  document.body.classList.toggle('no-tags', !state.tags);
+  scaleFrames();
+  for (const f of frames) apply(f);
+  if (rebuilt) {
+    // First paint without transitions, so nothing flies in from 0,0.
+    requestAnimationFrame(() => frames.forEach((f) => f.screen.classList.remove('instant')));
+  }
+  renderPanel();
+  const q = new URLSearchParams({ s: state.s, d: state.view });
+  if (!state.tags) q.set('m', '0');
+  if (!data.unitPhotos) q.set('fu', '0');
+  history.replaceState(null, '', `?${q}`);
+}
+
+// ── Input ────────────────────────────────────────────────────────────────
+
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') state.s = STATES[Math.min(STATES.indexOf(state.s) + 1, STATES.length - 1)];
+  else if (e.key === 'ArrowLeft') state.s = STATES[Math.max(STATES.indexOf(state.s) - 1, 0)];
+  else if (e.key === 'm' || e.key === 'M') state.tags = !state.tags;
+  else return;
+  render();
+});
+addEventListener('resize', render);
+document.getElementById('labTab').onclick = () => document.body.classList.add('panel-open');
+document.getElementById('panelClose').onclick = () => document.body.classList.remove('panel-open');
+
+render();
+</script>
+</body>
+</html>
