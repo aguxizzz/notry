@@ -554,10 +554,35 @@ ul {
     stroke-width var(--t-fast);
 }
 .plan-unit:hover .plan-unit__outline,
-.plan-unit:focus-visible .plan-unit__outline,
-.plan-unit.is-selected .plan-unit__outline {
+.plan-unit:focus-visible .plan-unit__outline {
   stroke: var(--accent);
   stroke-width: 9;
+}
+
+/* Once picked, the camera zooms in up to 4x and everything drawn on the plan
+   grows with it: the pin and the status tint covered the unit. They step aside
+   so the plan shows, leaving only a thin outline that doesn't scale with zoom. */
+.plan-unit.is-selected .plan-unit__fill,
+.plan-unit.is-selected:hover .plan-unit__fill {
+  fill: #eae9e5;
+}
+.plan-unit--image.is-selected .plan-unit__fill,
+.plan-unit--image.is-selected:hover .plan-unit__fill {
+  fill-opacity: 0;
+}
+.plan-unit.is-selected .plan-unit__outline {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  /* Width in screen px, not plan units, so it stays thin at any zoom. */
+  vector-effect: non-scaling-stroke;
+}
+.plan-pin {
+  transition: opacity 0.3s ease;
+}
+/* Opacity only: the pin is placed by its transform attribute, a CSS transform would override it. */
+.plan-unit.is-selected .plan-pin {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Pivots on the pin's point (the parent already translated there) and turns
