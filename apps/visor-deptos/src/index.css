@@ -654,7 +654,8 @@ ul {
     width 0.4s var(--ease),
     margin 0.4s var(--ease),
     opacity 0.3s ease,
-    transform 0.4s var(--ease);
+    transform 0.4s var(--ease),
+    background-color 0.2s ease;
 }
 .topbar__back svg {
   flex: none;
@@ -665,6 +666,23 @@ ul {
   stroke-width: 3.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: transform 0.25s var(--ease);
+}
+/* Hover only where there's a real pointer: on touch it would stick after the tap.
+   The arrow leans a couple of px the way it goes back. */
+@media (hover: hover) {
+  .topbar.is-in .topbar__back:hover {
+    background: color-mix(in srgb, var(--text-primary) 82%, #fff);
+  }
+  .topbar.is-in .topbar__back:hover svg {
+    transform: translateX(-2px);
+  }
+}
+/* Press: a quick small sink. The faster transition only applies going in; on
+   release the base 0.4s one brings it back softly. */
+.topbar.is-in .topbar__back:active {
+  transform: scale(0.9);
+  transition-duration: 0.1s;
 }
 .topbar__back:focus-visible {
   outline: 2px solid var(--accent);
