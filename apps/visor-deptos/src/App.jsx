@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Facade from './components/Facade.jsx';
 import FloorPlan, { PlanBase, planAngle } from './components/FloorPlan.jsx';
-import { useViewport } from './useViewport.js';
 import FloorRail from './components/FloorRail.jsx';
 import UnitPanel from './components/UnitPanel.jsx';
 import { BuildingContext, STATUS, fetchBuilding, mockBuilding, useBuilding } from './building.js';
-
-const NARROW_QUERY = '(max-width: 720px)';
+import { NARROW_QUERY, RAIL, railHeight } from './layout.js';
 
 function useIsNarrow() {
   return useSyncExternalStore(
@@ -24,7 +22,8 @@ function useIsNarrow() {
 // encuadre 2D.
 function floorScreenPoint(id) {
   const box = document.querySelector(`[data-front="${id}"]`).getBoundingClientRect();
-  return { left: box.left, centerY: box.top + box.height / 2 };
+  // The tip goes right of the tower, away from the floor rail on the left.
+  return { left: box.right, centerY: box.top + box.height / 2 };
 }
 
 function floorSummary(building, floor) {
@@ -88,12 +87,9 @@ export function Viewer() {
   const [quick, setQuick] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [hover, setHover] = useState(null);
-  // The plan comes in with the street at the bottom, like the facade you just
-  // left, and only then turns to fit the screen (planAngle). `turned` flips a
-  // bit before the zoom settles so it reads as one move, not two.
-  const [turned, setTurned] = useState(false);
-  const { w: vw, h: vh } = useViewport();
-  const angle = turned ? planAngle(building, isNarrow, vw, vh) : 0;
+  // The plan's turn on screen is fixed per building (planAngle): it comes in
+  // already lying horizontal, with no turn while it's drawn.
+  const angle = planAngle(building);
 
   const floor = FLOOR_BY_ID[floorId];
 
@@ -110,7 +106,6 @@ export function Viewer() {
         setEntry((n) => n + 1);
         setFloorId(id);
         setView('floor');
-        setTurned(false);
         return;
       }
       if (id === floorId) return;
@@ -130,18 +125,7 @@ export function Viewer() {
     setSelectedUnit(null);
     setQuick(true);
     setView('facade');
-    // Turns back while it fades, toward the facade's side.
-    setTurned(false);
   }, []);
-
-  // Turn once the plan is mostly in: it starts at --d-plan-in (0.18s) and
-  // zooms for --t-plan-in (0.7s); 0.65s overlaps the tail of that settle.
-  // Keyed on `entry`, so every way in from the facade turns again.
-  useEffect(() => {
-    if (view !== 'floor') return;
-    const t = setTimeout(() => setTurned(true), 650 * (quick ? 0.9 : 1));
-    return () => clearTimeout(t);
-  }, [view, entry, quick]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -204,33 +188,33 @@ export function Viewer() {
         </div>
       )}
 
-      <header className="topbar">
+      {/* One strip: back, building name and, inside a floor, which floor and what's left.
+          Size and place live in layout.js (TOPBAR), the plan camera frames around it. */}
+      <header className={`topbar glass${inFloor ? ' is-in' : ''}`}>
         <button
           type="button"
-          className={`icon-btn glass back-btn${inFloor ? ' is-visible' : ''}`}
+          className="topbar__back"
           aria-label="Volver a la fachada"
           tabIndex={inFloor ? 0 : -1}
           onClick={backToFacade}
         >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path d="M19 12H5M11 6l-6 6 6 6" />
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
-        <div className="brand glass">
-          <span className="brand__mark" />
-          <span>{building.name}</span>
-        </div>
-        {/* In the top-left cluster, not centered: the middle column stays free
-            top to bottom for the plan, which is often taller than wide. */}
-        <div className={`floor-title glass${inFloor ? ' is-visible' : ''}`} aria-live="polite">
-          <strong key={floorId}>{floor.name}</strong>
-          <span>{floorSummary(building, floor)}</span>
-        </div>
+        <strong className="topbar__name">{building.name}</strong>
+        {/* Keyed by floor so the text fades in again on every floor change. */}
+        <span className="topbar__floor" key={floorId} aria-live="polite">
+          {floor.name} · {floorSummary(building, floor)}
+        </span>
       </header>
 
       <FloorRail
+        isNarrow={isNarrow}
         activeId={inFloor ? floorId : null}
-        hoverId={hover?.id}
+        hoverId={inFloor ? null : hover?.id}
+        // On the phone the ficha takes the bottom of the screen, dock included.
+        hidden={isNarrow && !!selectedUnit}
         onHover={inFloor ? () => {} : handleHover}
         onPick={goToFloor}
       />
@@ -239,7 +223,12 @@ export function Viewer() {
 
       <div className={`hint glass${inFloor ? '' : ' is-visible'}`}>Elegí un piso para ver sus unidades</div>
 
-      <ul className={`legend glass${inFloor && building.unitsOfFloor(floorId).length > 0 ? ' is-visible' : ''}`}>
+      {/* Desktop: stacked right under the floor column, so it starts where the column ends.
+          Phone: a row under the top bar, gone while the ficha is open. */}
+      <ul
+        className={`legend glass${inFloor && building.unitsOfFloor(floorId).length > 0 && !(isNarrow && selectedUnit) ? ' is-visible' : ''}`}
+        style={{ '--legend-top': `${RAIL.top + railHeight(building.floors.length) + 8}px` }}
+      >
         {building.statuses.map((key) => (
           <li key={key}>
             <i style={{ background: STATUS[key].color }} />

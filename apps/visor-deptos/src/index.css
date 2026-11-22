@@ -349,7 +349,8 @@ ul {
   padding: 10px 14px;
   white-space: nowrap;
   pointer-events: none;
-  transform: translate(calc(-100% - 22px), -50%);
+  /* Right of the tower (the floor rail is on the left), line pointing back at it. */
+  transform: translate(22px, -50%);
   animation: tip-in 0.22s var(--ease-out) both;
   transition: top 0.26s var(--ease-out);
 }
@@ -357,7 +358,7 @@ ul {
   content: '';
   position: absolute;
   top: 50%;
-  left: 100%;
+  right: 100%;
   width: 16px;
   height: 2px;
   background: var(--accent);
@@ -373,7 +374,7 @@ ul {
 @keyframes tip-in {
   from {
     opacity: 0;
-    transform: translate(calc(-100% - 10px), -50%);
+    transform: translate(10px, -50%);
   }
 }
 
@@ -622,6 +623,7 @@ ul {
 /* =============================================
    UI FLOTANTE
    ============================================= */
+/* One glass strip with back, name and floor; geometry in layout.js (TOPBAR / PHONE_TOPBAR). */
 .topbar {
   position: absolute;
   z-index: 4;
@@ -629,7 +631,84 @@ ul {
   left: 16px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  width: 440px;
+  height: 52px;
+  padding: 0 6px;
+}
+
+/* Solid and heavy on purpose, so the eye finds it without looking for it. */
+.topbar__back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text-primary);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    width 0.4s var(--ease),
+    margin 0.4s var(--ease),
+    opacity 0.3s ease,
+    transform 0.4s var(--ease);
+}
+.topbar__back svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.topbar__back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Nothing to go back to from the facade: the button folds to zero width, so the name
+   slides left into its place. The margins keep the name 16px off the bar's edge. */
+.topbar:not(.is-in) .topbar__back {
+  width: 0;
+  margin: 0 -10px 0 10px;
+  opacity: 0;
+  transform: scale(0.4);
+  pointer-events: none;
+}
+
+.topbar__name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 18px var(--font-title);
+}
+
+/* Secondary: smaller, after a thin divider. min-width 0 lets it truncate before the name does. */
+.topbar__floor {
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-muted);
+  /* Replays on every floor change (keyed in App.jsx), after the plan swap has started. */
+  animation: tip-fade 0.4s ease var(--d-ui) both;
+  transition:
+    opacity 0.3s ease,
+    transform 0.4s var(--ease);
+}
+/* On the facade no floor is picked yet, so there's nothing to say about one. */
+.topbar:not(.is-in) .topbar__floor {
+  opacity: 0;
+  transform: translateX(-8px);
 }
 
 .icon-btn {
@@ -656,46 +735,12 @@ ul {
   background: rgba(255, 255, 255, 0.7);
 }
 .icon-btn:focus-visible,
-.rail__item:focus-visible,
 .cta:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Oculto ocupa cero ancho, así la marca no salta: se desliza. */
-.back-btn {
-  margin-left: -52px;
-  opacity: 0;
-  transform: scale(0.8);
-  pointer-events: none;
-}
-.back-btn.is-visible {
-  margin-left: 0;
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 16px 0 12px;
-  border-radius: var(--btn-radius);
-  font: 600 15px var(--font-title);
-  transition: transform 0.45s var(--ease);
-}
-.brand__mark {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: var(--accent);
-}
-
-.floor-title,
-.hint,
-.legend {
+.hint {
   position: absolute;
   z-index: 4;
   left: 50%;
@@ -705,39 +750,9 @@ ul {
     opacity 0.4s ease,
     transform 0.5s var(--ease-out);
 }
-.floor-title.is-visible,
-.hint.is-visible,
-.legend.is-visible {
+.hint.is-visible {
   opacity: 1;
   transform: translate(-50%, 0);
-}
-
-/* Lives inside .topbar, next to the brand (see App.jsx): it flows with the
-   cluster instead of floating at the top center. */
-.floor-title {
-  position: static;
-  display: flex;
-  /* center, not baseline: with a fixed height, baseline left the text stuck
-     to the top of the pill. */
-  align-items: center;
-  gap: 12px;
-  height: 44px;
-  padding: 0 18px;
-  border-radius: var(--btn-radius);
-  white-space: nowrap;
-  transform: translateX(-12px);
-}
-.floor-title.is-visible {
-  transform: none;
-  transition-delay: var(--d-ui);
-}
-.floor-title strong {
-  font: 600 18px/1.3 var(--font-title);
-  animation: tip-fade 0.4s ease both;
-}
-.floor-title span {
-  font-size: 13px;
-  color: var(--text-secondary);
 }
 
 @keyframes tip-fade {
@@ -763,54 +778,64 @@ ul {
   transform: translate(-50%, 16px);
 }
 
-/* Bottom-left corner, so the plan keeps the bottom center. */
+/* ── Leyenda ─────────────────────────────────── */
+/* Desktop: stacked right under the floor rail (App.jsx sets --legend-top from
+   the rail's height); left and min-width match RAIL in layout.js. */
 .legend {
-  bottom: 16px;
+  position: absolute;
+  z-index: 4;
+  top: var(--legend-top);
   left: 16px;
   display: flex;
-  gap: 16px;
-  padding: 10px 16px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 104px;
+  padding: 10px;
   list-style: none;
-  font-size: 13px;
+  font-size: 11px;
   white-space: nowrap;
-  transform: translate(0, 16px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.5s var(--ease-out);
 }
 .legend.is-visible {
+  opacity: 1;
   transform: none;
   transition-delay: var(--d-ui);
 }
+/* Dot and label on one line, even with the column's narrow width. */
 .legend li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .legend i {
-  width: 10px;
-  height: 10px;
+  flex: none;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   box-shadow: 0 0 0 2px #ffffff;
 }
 
 /* ── Selector de pisos ───────────────────────── */
+/* Desktop: glass rail on the left under the top bar. Its place and sizes come
+   inline from RAIL in layout.js (FloorRail.jsx), so the plan camera can avoid it. */
 .rail {
   position: absolute;
   z-index: 4;
-  top: 16px;
-  right: 16px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: 104px;
-  padding: 8px;
-  --rail-item-h: 34px;
 }
 .rail__list {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--rail-gap);
 }
-/* Fondo del piso activo: uno solo, que se desliza entre ítems. */
+/* Background of the active floor: just one, sliding between rows. */
 .rail__indicator {
   position: absolute;
   top: 0;
@@ -819,13 +844,16 @@ ul {
   height: var(--rail-item-h);
   border-radius: var(--btn-radius);
   background: var(--accent);
-  transform: translateY(calc(var(--i) * (var(--rail-item-h) + 2px)));
+  transform: translateY(calc(var(--i) * (var(--rail-item-h) + var(--rail-gap))));
   transition: transform 0.32s var(--ease-out);
   animation: tip-fade 0.3s ease both;
 }
+/* Fixed height so railHeight() in layout.js matches what's drawn. */
 .rail__title {
-  padding: 4px 0 8px;
-  text-align: center;
+  display: grid;
+  place-items: center;
+  height: var(--rail-title-h);
+  padding-bottom: 4px;
   font: 600 13px var(--font-title);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -843,6 +871,7 @@ ul {
   background: transparent;
   font-size: 14px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   transition:
     background var(--t-fast),
     color var(--t-fast);
@@ -851,11 +880,17 @@ ul {
 .rail__item.is-hover {
   background: rgba(255, 255, 255, 0.7);
 }
+/* The indicator behind it is the colored background. */
 .rail__item.is-active,
 .rail__item.is-active:hover {
   background: transparent;
   color: #ffffff;
 }
+.rail__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Floor with units still available. */
 .rail__dot {
   position: absolute;
   right: 10px;
@@ -868,19 +903,110 @@ ul {
   background: #ffffff;
 }
 
+/* Phone dock pills: the button is the hit area, the face carries the look. */
+.floor-pill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.floor-pill__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.7);
+  transition:
+    background var(--t-fast),
+    color var(--t-fast),
+    box-shadow var(--t-fast),
+    /* With the background: a weight that snapped while the white faded out read
+       as the pill you just left blinking. Needs the variable fonts (index.html). */
+    font-weight var(--t-fast);
+}
+/* Hover lifts the pill (whiter, small shadow) instead of tinting it: a tint read
+   as already selected, a lift reads as something you can press. */
+.floor-pill:hover .floor-pill__face {
+  background: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(30, 25, 15, 0.14),
+    0 3px 8px -2px rgba(30, 25, 15, 0.26);
+}
+.floor-pill.is-active .floor-pill__face {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: none;
+}
+/* Floor with units still available. */
+.floor-pill.has-free .floor-pill__face::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.floor-pill.is-active.has-free .floor-pill__face::after {
+  background: #ffffff;
+}
+.floor-pill:focus-visible {
+  outline: none;
+}
+.floor-pill:focus-visible .floor-pill__face {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Phone: strip along the bottom (DOCK in layout.js), scrolls sideways. */
+.dock {
+  position: absolute;
+  z-index: 4;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  gap: 4px;
+  height: 76px;
+  padding: 8px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  transition:
+    transform 0.5s var(--ease),
+    opacity 0.3s ease;
+}
+.dock::-webkit-scrollbar {
+  display: none;
+}
+.dock .floor-pill {
+  flex: 0 0 52px;
+}
+.dock.is-hidden {
+  opacity: 0;
+  transform: translateY(calc(100% + 16px));
+}
+
 /* ── Ficha de unidad ─────────────────────────── */
 .unit-panel {
   position: absolute;
   z-index: 5;
   top: 72px;
+  right: 16px;
   bottom: 16px;
-  left: 16px;
   display: flex;
   flex-direction: column;
   width: 372px;
   overflow: hidden;
   opacity: 0;
-  transform: translateX(calc(-100% - 24px));
+  transform: translateX(calc(100% + 24px));
   transition:
     transform 0.6s var(--ease),
     opacity 0.4s ease;
@@ -1105,36 +1231,21 @@ ul {
    MOBILE
    ============================================= */
 @media (max-width: 720px) {
-  .rail {
-    top: 72px;
-    right: 8px;
-    width: 76px;
-    padding: 6px;
-    --rail-item-h: 30px;
-  }
-  .rail__item {
-    font-size: 13px;
-  }
-  .rail__dot {
-    right: 6px;
-  }
+  /* Edge to edge, a bit shorter (PHONE_TOPBAR in layout.js). */
   .topbar {
     top: 8px;
+    right: 8px;
     left: 8px;
+    width: auto;
+    height: 48px;
   }
-  /* Same spot as desktop (in the topbar), stacked to stay narrow. */
-  .floor-title {
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    gap: 0;
-    padding: 0 12px;
+  /* The name gets less room so the floor still fits next to it on a narrow phone. */
+  .topbar__name {
+    max-width: 50%;
+    font-size: 17px;
   }
-  .floor-title strong {
-    font-size: 15px;
-  }
-  .floor-title span {
-    font-size: 11px;
+  .topbar__floor {
+    font-size: 12px;
   }
   .floor-tip {
     display: none;
@@ -1148,11 +1259,23 @@ ul {
     max-height: 56vh;
     transform: translateY(calc(100% + 16px));
   }
+  /* A thin row under the top bar (PHONE_LEGEND in layout.js). */
   .legend {
-    bottom: 8px;
+    top: 64px;
+    right: 8px;
     left: 8px;
-    gap: 10px;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    height: 28px;
+    min-width: 0;
+    padding: 0 12px;
     font-size: 12px;
+  }
+  /* Above the floor dock. */
+  .hint {
+    bottom: 100px;
   }
 }
 

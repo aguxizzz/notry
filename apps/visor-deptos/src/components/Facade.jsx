@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useBuilding } from '../building.js';
 import { useViewport } from '../useViewport.js';
+import { DOCK_SPACE, NARROW_MAX } from '../layout.js';
 
 // La fachada es una maqueta 3D en CSS (sin WebGL): cada piso es un frente (su
 // franja de la foto) más, en la maqueta sólida, sus paredes. Entrar a un piso
@@ -61,18 +62,20 @@ function cameraFor({ facade: FACADE, floorById, depth }, view, floorId, vw, vh) 
 // wider than the photo the excess height used to be cut from the top, i.e. from
 // the roof; now the photo first slides down (cutting the street instead) and only
 // if that's not enough it shrinks, which can leave the sky showing at the sides.
+// On the phone the floor dock covers the bottom, so the tower fits above it.
 function facadeFrame(FACADE, floorById, vw, vh) {
+  const avail = vw <= NARROW_MAX ? vh - DOCK_SPACE : vh;
   const towerTop = Math.min(...Object.values(floorById).map((f) => f.y));
   const span = FACADE.ground - towerTop;
   const margin = Math.min(24, vh * 0.03);
-  const scale = Math.min(Math.max(vw / FACADE.width, vh / FACADE.height), (vh - 2 * margin) / span);
+  const scale = Math.min(Math.max(vw / FACADE.width, vh / FACADE.height), (avail - 2 * margin) / span);
   let groundY = vh - (FACADE.height - FACADE.ground) * scale;
-  // Roof above the margin: move everything down until it fits (the ground can't
-  // go below vh - margin thanks to the cap on `scale`). But never past the photo's
-  // own top edge (ground · scale), or a strip of plain sky would show above it:
-  // with little sky in the photo the margin just ends up smaller.
+  // Roof above the margin: move everything down until it fits. But never past the
+  // photo's own top edge (ground · scale), or a strip of plain sky would show above
+  // it: with little sky in the photo the margin just ends up smaller.
   groundY = Math.max(groundY, Math.min(margin + span * scale, FACADE.ground * scale));
-  return { scale, groundY };
+  // And never under the dock. The cap on `scale` keeps the roof inside even then.
+  return { scale, groundY: Math.min(groundY, avail - margin) };
 }
 
 // Highlight of a floor on hover. With a facade outline it follows that outline

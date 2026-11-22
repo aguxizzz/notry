@@ -1,20 +1,20 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { STATUS, useBuilding } from '../building.js';
 import { useViewport } from '../useViewport.js';
+import { DOCK_SPACE, PHONE_LEGEND, PHONE_TOPBAR, RAIL, TOPBAR } from '../layout.js';
 
 // Screen rects (px) left free by the floating UI, for framing the whole floor.
 // Desktop gives two candidates and keeps whichever fits the plan bigger:
-//   tall: full height, but narrow enough to clear the top-left cluster (back,
-//         brand, floor title) and the bottom-left legend — suits tall plans;
-//   wide: between the side UI, but clear of the top and bottom rows.
-// Mobile: the rail on the right and the topbar/legend rows.
+//   wide: everything right of the floor column, under the top bar;
+//   tall: full height, but starting past the top bar's right end.
+// Mobile: between the legend row under the top bar and the floor dock.
+const PLAN_LEFT = RAIL.x + RAIL.w + 16;
+const PLAN_TOP = TOPBAR.bottom + 8;
 function homeRects(isNarrow, W, H) {
-  if (isNarrow) return [{ left: 8, right: W - 92, top: 60, bottom: H - 56 }];
-  // ~480px is how far right the top-left cluster reaches with a long title.
-  const half = Math.max(W / 2 - 480, 120);
+  if (isNarrow) return [{ left: 8, right: W - 8, top: PHONE_LEGEND.top + PHONE_LEGEND.h + 8, bottom: H - DOCK_SPACE }];
   return [
-    { left: W / 2 - half, right: W / 2 + half, top: 16, bottom: H - 16 },
-    { left: 136, right: W - 136, top: 76, bottom: H - 76 },
+    { left: PLAN_LEFT, right: W - 16, top: PLAN_TOP, bottom: H - 16 },
+    { left: TOPBAR.x + TOPBAR.w + 16, right: W - 16, top: 16, bottom: H - 16 },
   ];
 }
 
@@ -55,18 +55,16 @@ function withStreet(box, PLAN, street) {
   return street ? { ...box, h: box.h + PLAN.w * STREET_REACH } : box;
 }
 
-// How much the plan turns on screen once it's in. The data keeps the street at
-// the bottom (matching the facade you came from); if the building allows it
-// (`fitTurn`, ±90) and the turned plan fits clearly bigger in this screen, the
-// camera turns. Judged on all floors at once, so changing floors never re-turns.
-// 1.15: with similar sizes, keep the street at the bottom.
-export function planAngle(building, isNarrow, W, H) {
+// How much the plan is turned on screen. The data keeps the street at the bottom
+// (matching the facade); if the building allows it (`fitTurn`, ±90) and the plan
+// with its street is taller than wide, it's shown turned so it always lies
+// horizontal, on every screen. Judged on all floors at once, so changing floors
+// never re-turns. Fixed from the start: no turning animation once it's in.
+export function planAngle(building) {
   const { fitTurn, plan: PLAN, street } = building;
   if (!fitTurn) return 0;
   const box = withStreet(PLAN, PLAN, street);
-  const best = (angle) =>
-    Math.max(...homeRects(isNarrow, W, H).map((free) => fit(box, free, W, H, PLAN, 0.94, angle).scale));
-  return best(fitTurn) > best(0) * 1.15 ? fitTurn : 0;
+  return box.h > box.w ? fitTurn : 0;
 }
 
 // Camera of the 2D plan, as a transform over the viewBox.
@@ -76,7 +74,8 @@ export function planAngle(building, isNarrow, W, H) {
 // the box of all floors left shorter floors with empty bands above and below,
 // at the cost of floors of different length showing at slightly different sizes.
 // With a unit it frames that unit in the area the unit panel leaves free: it
-// covers the left (desktop) or the bottom half (mobile), the rail the right.
+// covers the right (desktop, with the floor column on the left) or the bottom
+// half (mobile, where it also hides the dock).
 // `angle`: the plan's turn on screen (see planAngle), kept while picking units.
 // `street`: the building's street, framed along with the floor (not with a unit).
 export function cameraFor(unit, isNarrow, PLAN, W, H, floor, { angle = 0, street = null } = {}) {
@@ -96,8 +95,9 @@ export function cameraFor(unit, isNarrow, PLAN, W, H, floor, { angle = 0, street
   box.h = Math.max(...ys) - box.y;
 
   const free = isNarrow
-    ? { left: 8, right: W - 92, top: 64, bottom: H * 0.44 - 8 }
-    : { left: 404, right: W - 136, top: 72, bottom: H - 72 };
+    ? { left: 8, right: W - 8, top: PHONE_TOPBAR.bottom + 8, bottom: H * 0.44 - 8 }
+    : // 372 is the unit panel's width (.unit-panel), 16 its margin, 24 of air.
+      { left: PLAN_LEFT, right: W - 16 - 372 - 24, top: PLAN_TOP, bottom: H - 16 };
   const unitFit = fit(box, free, W, H, PLAN, 0.82, angle);
   return toCss(box, { ...unitFit, scale: Math.min(Math.max(unitFit.scale, 1), 4) }, angle);
 }
