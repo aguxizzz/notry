@@ -1,0 +1,491 @@
+<!doctype html>
+<!--
+  Lab for the desktop top bar + floor selector of visor-deptos: three directions side by side
+  (A panel único, B panel con barras, C panel compacto) over a fake facade and a fake floor plan.
+  Standalone (no React, no app imports); open at localhost:5178/design-lab/selector-pisos.html.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lab · selector de pisos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Outfit:wght@400..700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --accent: #c5a059;
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --free: #22c55e;
+    --sold: rgba(26, 26, 26, 0.18);
+    --ease: cubic-bezier(0.65, 0, 0.2, 1);
+    --glass-bg: rgba(255, 255, 255, 0.4);
+    --glass-border: rgba(255, 255, 255, 0.65);
+    --glass-shadow: 0 12px 36px -14px rgba(30, 25, 15, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    overflow: hidden;
+    background: #e9e7e2;
+    color: var(--ink);
+    font: 14px/1.4 'Outfit', sans-serif;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+
+  /* ── Lab panel ─────────────────────────────────── */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px;
+    overflow-y: auto;
+    border-right: 1px solid #d6d3cc;
+    background: #f6f5f1;
+  }
+  .panel h1 { margin: 0; font: 600 18px 'Space Grotesk', sans-serif; }
+  .group { display: flex; flex-direction: column; gap: 6px; }
+  .group > span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { padding: 6px 10px; border: 1px solid #d6d3cc; border-radius: 8px; background: #fff; font-size: 13px; }
+  .seg button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .note { padding: 12px; border-radius: 10px; background: #fff; border: 1px solid #e3e0d9; font-size: 13px; }
+  .note b { display: block; margin-bottom: 4px; font: 600 14px 'Space Grotesk', sans-serif; }
+  .note p { margin: 0 0 6px; }
+  .note ul { margin: 0; padding-left: 16px; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  /* ── Stage: sky + tower on the facade, paper + plan inside a floor ── */
+  .stage {
+    position: relative;
+    overflow: hidden;
+    /* Clouds are just soft white blobs over a sky gradient; enough to judge glass legibility. */
+    background:
+      radial-gradient(120px 50px at 30% 20%, rgba(255,255,255,.8), transparent 70%),
+      radial-gradient(180px 60px at 70% 35%, rgba(255,255,255,.7), transparent 70%),
+      radial-gradient(140px 50px at 20% 60%, rgba(255,255,255,.6), transparent 70%),
+      radial-gradient(200px 70px at 85% 75%, rgba(255,255,255,.6), transparent 70%),
+      linear-gradient(#9fbde8, #d9e5f6);
+  }
+  .stage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #efede8;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+  .stage[data-view='floor']::after { opacity: 1; }
+
+  .tower {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 240px;
+    transform: translateX(-50%);
+    transition: opacity 0.35s ease, transform 0.5s var(--ease);
+  }
+  .stage[data-view='floor'] .tower { opacity: 0; transform: translateX(-50%) scale(1.15); pointer-events: none; }
+  .tower__floor {
+    display: block;
+    width: 100%;
+    height: 44px;
+    border-bottom: 1px solid rgba(255,255,255,.35);
+    background: linear-gradient(90deg, #8d929a, #b7bcc4 40%, #9a9fa8);
+    transition: background 0.15s;
+  }
+  .tower__floor:first-child { border-radius: 6px 6px 0 0; }
+  .tower__floor.is-hover { background: linear-gradient(90deg, #b99a5c, #e2c78f 40%, #c3a466); }
+
+  /* Fake plan: a slab with unit boxes, so the floor view isn't empty. */
+  .plan {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 54%;
+    display: grid;
+    grid-template-columns: repeat(2, 150px);
+    gap: 8px;
+    padding: 14px;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 20px 50px -20px rgba(0,0,0,.3);
+    transform: translate(-50%, -50%) translateY(24px);
+    opacity: 0;
+    transition: opacity 0.3s ease, transform 0.5s var(--ease);
+    pointer-events: none;
+  }
+  .stage[data-view='floor'] .plan { opacity: 1; transform: translate(-50%, -50%); }
+  .plan i { height: 110px; border-radius: 3px; background: #e7e4dd; display: grid; place-items: center; font-style: normal; font-size: 12px; color: var(--muted); }
+  .plan i.free { background: rgba(34,197,94,.18); color: #15803d; }
+
+  /* Tip next to the tower when hovering a floor on the facade. */
+  .tip {
+    position: absolute;
+    z-index: 3;
+    left: calc(50% + 136px);
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(26,26,26,.85);
+    color: #fff;
+    font-size: 13px;
+    white-space: nowrap;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(16px) saturate(1.3);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  }
+  .ui { position: absolute; z-index: 4; }
+
+  /* Back button shared by the three: dark, folds to zero width on the facade. */
+  .back {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: var(--ink);
+    overflow: hidden;
+    transition: width 0.3s var(--ease), margin 0.3s var(--ease), opacity 0.2s;
+  }
+  .back svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .stage[data-view='building'] .back { width: 0; margin-right: -10px; opacity: 0; }
+  .name strong { display: block; font: 600 18px/1.15 'Space Grotesk', sans-serif; }
+  .name small { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+  /* ── A · Panel único ───────────────────────────── */
+  .a-card { left: 16px; top: 16px; width: 232px; padding: 10px; }
+  .a-head { display: flex; align-items: center; gap: 10px; padding: 4px 4px 12px; border-bottom: 1px solid rgba(26,26,26,.08); }
+  .a-list { position: relative; display: flex; flex-direction: column; padding-top: 8px; }
+  .a-ind {
+    position: absolute;
+    top: 8px; left: 0; right: 0;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--accent);
+    transform: translateY(calc(var(--i, 0) * 34px));
+    transition: transform 0.35s var(--ease), opacity 0.2s;
+  }
+  .a-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 10px 0 6px;
+    border-radius: 8px;
+    text-align: left;
+  }
+  .a-row b { font: 600 14px 'Space Grotesk', sans-serif; text-align: center; }
+  .a-row:hover, .a-row.is-hover { background: rgba(255,255,255,.65); }
+  .a-row.is-active { background: transparent; color: #fff; }
+  /* One dot per unit: the floor's inventory at a glance, without opening it. */
+  .units { display: flex; gap: 3px; }
+  .units i { width: 7px; height: 7px; border-radius: 50%; background: var(--sold); }
+  .units i.free { background: var(--free); }
+  .a-row.is-active .units i { background: rgba(255,255,255,.4); }
+  .a-row.is-active .units i.free { background: #fff; }
+  .a-row em { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .a-row.is-active em { color: #fff; }
+  .a-foot { display: flex; gap: 14px; padding: 10px 6px 2px; margin-top: 6px; border-top: 1px solid rgba(26,26,26,.08); font-size: 12px; color: var(--muted); }
+  .a-foot span { display: flex; align-items: center; gap: 6px; }
+  .a-foot i { width: 7px; height: 7px; border-radius: 50%; background: var(--free); }
+  .a-foot i.s { background: var(--sold); }
+
+  /* ── B · Panel con barras (same card and list as A) ── */
+  .b-head { flex-wrap: wrap; }
+  .b-head .name { flex: 1; min-width: 0; }
+  .b-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px 1fr 30px;
+    align-items: center;
+    gap: 10px;
+    height: 34px;
+    padding: 0 10px 0 6px;
+    border-radius: 8px;
+    text-align: left;
+  }
+  .b-row b { font: 600 14px 'Space Grotesk', sans-serif; text-align: center; }
+  .b-row em { text-align: right; }
+  .b-row:hover, .b-row.is-hover { background: rgba(255,255,255,.65); }
+  .b-row.is-active { background: transparent; color: #fff; }
+  /* Bar filled by the share of units still free; easier to compare floors than counting dots. */
+  .bar { position: relative; height: 6px; border-radius: 3px; background: var(--sold); overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 3px; background: var(--free); }
+  .b-row.is-active .bar { background: rgba(255,255,255,.35); }
+  .b-row.is-active .bar i { background: #fff; }
+  .b-row em { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .b-row.is-active em { color: #fff; }
+  .b-total { flex-basis: 100%; margin-top: 4px; }
+
+  /* ── C · Panel compacto ────────────────────────── */
+  .c-card { left: 16px; top: 16px; width: 184px; padding: 10px; }
+  /* Back button and name on one line; the subtitle is shortened in JS so it fits at 184px. */
+  .c-card .name { min-width: 0; }
+  .c-label { display: block; padding: 10px 8px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .c-list { position: relative; display: flex; flex-direction: column; }
+  /* Active floor: the same sliding gold fill as A and B. */
+  .c-ind {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--accent);
+    transform: translateY(calc(var(--i, 0) * 32px));
+    transition: transform 0.35s var(--ease), opacity 0.2s;
+  }
+  .c-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 32px;
+    padding: 0 8px 0 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .c-row:hover, .c-row.is-hover { background: rgba(255,255,255,.65); }
+  /* The indicator behind it is the colored background. */
+  .c-row.is-active { background: transparent; color: #fff; font-weight: 600; }
+  .c-row.is-active .c-chip { background: rgba(255,255,255,.25); color: #fff; }
+  .c-chip {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(34,197,94,.16);
+    color: #15803d;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<aside class="panel">
+  <h1>Selector de pisos</h1>
+  <div class="group">
+    <span>Dirección</span>
+    <div class="seg" id="dirs">
+      <button data-dir="a">A · Panel único</button>
+      <button data-dir="b">B · Barras</button>
+      <button data-dir="c">C · Compacto</button>
+    </div>
+  </div>
+  <div class="group">
+    <span>Estado</span>
+    <div class="seg" id="views">
+      <button data-view="building">Fachada</button>
+      <button data-view="floor">Piso 5</button>
+    </div>
+  </div>
+  <div class="note" id="note"></div>
+  <p class="hint">Solo desktop. Pasá el mouse por la torre o por la lista: el hover está sincronizado entre los dos, como en el visor.</p>
+</aside>
+
+<main class="stage" id="stage" data-view="building">
+  <div class="tower" id="tower"></div>
+  <div class="plan" id="plan"></div>
+  <div id="ui"></div>
+</main>
+
+<script>
+  // Mock building: Citrino II, PB + 10 floors. `units` is the per-floor inventory (true = free).
+  const FLOORS = [
+    { id: 'pb', label: 'PB', units: [false, false] },
+    { id: '1', label: '1', units: [false, false, false, false] },
+    { id: '2', label: '2', units: [true, false, true, false] },
+    { id: '3', label: '3', units: [false, true, false, false] },
+    { id: '4', label: '4', units: [false, false, false, false] },
+    { id: '5', label: '5', units: [true, true, false, true] },
+    { id: '6', label: '6', units: [false, false, false, false] },
+    { id: '7', label: '7', units: [true, false, false, true] },
+    { id: '8', label: '8', units: [false, false, true, false] },
+    { id: '9', label: '9', units: [true, true, false, false] },
+    { id: '10', label: '10', units: [false, true] },
+  ];
+  const TOP_DOWN = [...FLOORS].reverse();
+  const free = (f) => f.units.filter(Boolean).length;
+  const TOTAL_FREE = FLOORS.reduce((n, f) => n + free(f), 0);
+  const TOTAL = FLOORS.reduce((n, f) => n + f.units.length, 0);
+  const longName = (f) => (f.id === 'pb' ? 'Planta baja' : `Piso ${f.label}`);
+  const byId = (id) => FLOORS.find((f) => f.id === id);
+
+  const NOTES = {
+    a: `<b>A · Panel único</b>
+      <p>Barra y riel se funden en una sola card: nombre arriba, pisos abajo. Cada piso muestra un punto por unidad (verde libre, gris vendida) y cuántas quedan.</p>
+      <ul><li>Se lee como una sola pieza en vez de dos cajas sueltas</li><li>El stock por piso se ve sin entrar</li><li>Más ancha (232px): le come lugar a la planta</li></ul>`,
+    b: `<b>B · Panel con barras</b>
+      <p>La misma card que A, pero en vez de un punto por unidad cada piso tiene una barrita que se llena según la proporción libre, y "libres/total" al lado. Arriba, bajo el nombre, la misma barra para todo el edificio.</p>
+      <ul><li>Se comparan pisos de un vistazo, aunque tengan distinta cantidad de unidades</li><li>No depende de cuántas unidades tenga el piso (con 8 los puntos de A se apretarían)</li><li>Sin leyenda: la barra se entiende sola</li></ul>`,
+    c: `<b>C · Panel compacto</b>
+      <p>A más angosta (184px) y más callada: "Piso 10" escrito, solo una pastilla verde con el número de libres (nada si no quedan); el piso activo con el mismo fondo dorado que se desliza en A y B.</p>
+      <ul><li>Le deja más lugar a la planta</li><li>Menos ruido: los pisos sin stock quedan limpios</li><li>Pierde el detalle de cuántas unidades tiene cada piso</li></ul>`,
+  };
+
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  };
+
+  const state = { dir: 'a', active: null, hover: null };
+  const stage = document.getElementById('stage');
+  const ui = document.getElementById('ui');
+
+  const nameBlock = () => `<div class="name"><strong>Citrino II</strong><small data-sub></small></div>`;
+  const backBtn = () => `<button class="back" data-go="back" aria-label="Volver">${ICON.back}</button>`;
+
+  // Each direction renders its markup once; update() only flips classes after that,
+  // so the sliding indicators keep their transitions.
+  const RENDER = {
+    a: () => `
+      <div class="ui glass a-card">
+        <header class="a-head">${backBtn()}${nameBlock()}</header>
+        <div class="a-list">
+          <span class="a-ind" data-ind></span>
+          ${TOP_DOWN.map((f) => `
+            <button class="a-row" data-floor="${f.id}">
+              <b>${f.label}</b>
+              <span class="units">${f.units.map((u) => `<i class="${u ? 'free' : ''}"></i>`).join('')}</span>
+              <em>${free(f) ? `${free(f)} disp.` : '—'}</em>
+            </button>`).join('')}
+        </div>
+        <footer class="a-foot"><span><i></i>Disponible</span><span><i class="s"></i>Vendida</span></footer>
+      </div>`,
+    // B reuses A's card, list and sliding indicator; only the row content changes.
+    b: () => `
+      <div class="ui glass a-card">
+        <header class="a-head b-head">${backBtn()}${nameBlock()}
+          <span class="bar b-total" style="--p:${(TOTAL_FREE / TOTAL) * 100}%"><i></i></span>
+        </header>
+        <div class="a-list">
+          <span class="a-ind" data-ind></span>
+          ${TOP_DOWN.map((f) => `
+            <button class="b-row" data-floor="${f.id}">
+              <b>${f.label}</b>
+              <span class="bar" style="--p:${(free(f) / f.units.length) * 100}%"><i></i></span>
+              <em>${free(f)}/${f.units.length}</em>
+            </button>`).join('')}
+        </div>
+      </div>`,
+    c: () => `
+      <div class="ui glass c-card">
+        <header class="a-head">${backBtn()}${nameBlock()}</header>
+        <span class="c-label">Pisos</span>
+        <div class="c-list">
+          <span class="c-ind" data-ind></span>
+          ${TOP_DOWN.map((f) => `
+            <button class="c-row" data-floor="${f.id}">
+              <span>${f.id === 'pb' ? 'Planta baja' : `Piso ${f.label}`}</span>
+              ${free(f) ? `<span class="c-chip">${free(f)}</span>` : ''}
+            </button>`).join('')}
+        </div>
+      </div>`,
+  };
+
+  function render() {
+    ui.innerHTML = RENDER[state.dir]();
+    document.getElementById('note').innerHTML = NOTES[state.dir];
+    document.querySelectorAll('#dirs button').forEach((b) => b.classList.toggle('on', b.dataset.dir === state.dir));
+    update();
+  }
+
+  function update() {
+    const active = state.active && byId(state.active);
+    stage.dataset.view = active ? 'floor' : 'building';
+    document.querySelectorAll('#views button').forEach((b) =>
+      b.classList.toggle('on', (b.dataset.view === 'floor') === Boolean(active)));
+
+    ui.querySelectorAll('[data-sub]').forEach((el) => {
+      // C is too narrow for "Piso 4 · 3 de 4 disponibles": it drops the floor (the gold row
+      // already says which one) and the total, so the subtitle fits on one line.
+      if (state.dir === 'c') {
+        const n = active ? free(active) : TOTAL_FREE;
+        el.textContent = n ? `${n} disponible${n === 1 ? '' : 's'}` : 'Sin disponibles';
+        return;
+      }
+      el.textContent = active
+        ? `${longName(active)} · ${free(active) ? `${free(active)} de ${active.units.length} disponibles` : 'sin disponibles'}`
+        : `${TOTAL_FREE} de ${TOTAL} disponibles`;
+    });
+    ui.querySelectorAll('[data-floor]').forEach((el) => {
+      el.classList.toggle('is-active', el.dataset.floor === state.active);
+      el.classList.toggle('is-hover', el.dataset.floor === state.hover);
+    });
+    const ind = ui.querySelector('[data-ind]');
+    if (ind) {
+      const i = TOP_DOWN.findIndex((f) => f.id === state.active);
+      ind.style.opacity = i < 0 ? 0 : 1;
+      if (i >= 0) ind.style.setProperty('--i', i);
+    }
+
+    // Tower bands follow the hover; the tip only shows on the facade.
+    document.querySelectorAll('.tower__floor').forEach((el) => el.classList.toggle('is-hover', el.dataset.floor === state.hover));
+    const tip = document.getElementById('tip');
+    const band = !active && state.hover && document.querySelector(`.tower__floor[data-floor="${state.hover}"]`);
+    tip.hidden = !band;
+    if (band) {
+      const f = byId(state.hover);
+      const r = band.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      tip.style.top = `${r.top - s.top + r.height / 2}px`;
+      tip.textContent = `${longName(f)} · ${free(f) ? `${free(f)} disponibles` : 'vendido'}`;
+    }
+
+    if (active) {
+      document.getElementById('plan').innerHTML = active.units
+        .map((u, i) => `<i class="${u ? 'free' : ''}">${active.label}${String.fromCharCode(65 + i)} · ${u ? 'Disponible' : 'Vendida'}</i>`).join('');
+    }
+  }
+
+  function pickFloor(id) {
+    state.active = id;
+    update();
+  }
+
+  // Static pieces: tower bands (top floor first) and the facade tip.
+  document.getElementById('tower').innerHTML = TOP_DOWN
+    .map((f) => `<button class="tower__floor" data-floor="${f.id}" aria-label="${longName(f)}"></button>`).join('');
+  stage.insertAdjacentHTML('beforeend', '<div class="tip" id="tip" hidden></div>');
+
+  stage.addEventListener('mouseover', (e) => {
+    const el = e.target.closest('[data-floor]');
+    const id = el ? el.dataset.floor : null;
+    if (id !== state.hover) { state.hover = id; update(); }
+  });
+  stage.addEventListener('mouseleave', () => { state.hover = null; update(); });
+  stage.addEventListener('click', (e) => {
+    const floor = e.target.closest('[data-floor]');
+    if (floor) return pickFloor(floor.dataset.floor);
+    if (e.target.closest('[data-go="back"]')) pickFloor(null);
+  });
+
+  document.getElementById('dirs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dir]');
+    if (!b) return;
+    state.dir = b.dataset.dir;
+    render();
+  });
+  document.getElementById('views').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]');
+    if (b) pickFloor(b.dataset.view === 'floor' ? '5' : null);
+  });
+
+  // ?dir=b opens straight on a direction.
+  const q = new URLSearchParams(location.search).get('dir');
+  if (RENDER[q]) state.dir = q;
+  render();
+</script>
+</body>
+</html>
