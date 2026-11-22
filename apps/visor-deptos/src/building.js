@@ -113,6 +113,40 @@ function grow(box, by) {
   return { x: box.x - by, y: box.y - by, w: box.w + 2 * by, h: box.h + 2 * by };
 }
 
+// Caja que cubre todas las cajas dadas.
+function union(boxes) {
+  return bbox(boxes.flatMap((b) => [[b.x, b.y], [b.x + b.w, b.y + b.h]]));
+}
+
+// Si `inner` cae dentro de `outer`, con `slack` de tolerancia por lado.
+function inside(inner, outer, slack) {
+  return (
+    inner.x >= outer.x - slack &&
+    inner.y >= outer.y - slack &&
+    inner.x + inner.w <= outer.x + outer.w + slack &&
+    inner.y + inner.h <= outer.y + outer.h + slack
+  );
+}
+
+// Un piso cuya huella supera en más de esto a la mediana no cuenta como piso tipo.
+const TYPICAL_AREA = 1.2;
+
+// Caja con la que la cámara encuadra cada piso (cameraFor en FloorPlan.jsx).
+// Con la unión de todos, un par de pisos mucho más grandes (PB y 1° con cocheras
+// hasta el fondo del lote) achicaban a todos los demás. Los pisos tipo se
+// encuadran con la unión de ellos solos y los que no entran ahí, con su propia
+// huella (la del edificio si no tienen): el zoom (y con él la calle) solo cambia
+// al entrar o salir de esos.
+function frameFloors(sized, levels, all) {
+  if (!sized.length) return;
+  const area = (l) => l.footprint.w * l.footprint.h;
+  const areas = sized.map(area).sort((a, b) => a - b);
+  const median = areas[Math.floor(areas.length / 2)];
+  const typical = union(sized.filter((l) => area(l) <= median * TYPICAL_AREA).map((l) => l.footprint));
+  const slack = Math.max(all.w, all.h) * 0.01;
+  for (const level of levels) level.frame = inside(level.footprint, typical, slack) ? typical : level.footprint;
+}
+
 // La misma alineación que el editor (editor-deptos/src/geometry.js,
 // alignmentTransform): escala y rotación alrededor del centro de la imagen y
 // después desplazamiento. Lleva imagen y polígonos al marco del plano original,
@@ -317,10 +351,9 @@ export function fromApi(data) {
   // Huella del edificio: la unión de las de cada piso. Los pisos sin unidades
   // (amenities, terraza) se recortan con ella.
   const footprints = sized.map((l) => l.footprint);
-  const all = footprints.length
-    ? bbox(footprints.flatMap((b) => [[b.x, b.y], [b.x + b.w, b.y + b.h]]))
-    : { x: 0, y: 0, w: frame.width, h: frame.height };
+  const all = footprints.length ? union(footprints) : { x: 0, y: 0, w: frame.width, h: frame.height };
   for (const level of levels) level.footprint ??= all;
+  frameFloors(sized, levels, all);
   const plan = { width: frame.width, height: frame.height, ...all };
 
   const fromPhoto = photoFacade(data, sorted);

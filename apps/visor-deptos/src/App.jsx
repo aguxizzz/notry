@@ -164,7 +164,7 @@ export function Viewer() {
         </defs>
       </svg>
 
-      <PlanBase selectedUnit={inFloor ? selectedUnit : null} isNarrow={isNarrow} angle={angle} sheetH={sheetH} />
+      <PlanBase selectedUnit={inFloor ? selectedUnit : null} isNarrow={isNarrow} angle={angle} sheetH={sheetH} frame={floor.frame} />
 
       <div className="layer layer--facade" inert={inFloor}>
         <Facade view={view} floorId={floorId} hoverId={hover?.id} onHover={handleHover} onEnter={goToFloor} />
@@ -184,6 +184,7 @@ export function Viewer() {
               isNarrow={isNarrow}
               angle={angle}
               sheetH={sheetH}
+              frame={floor.frame}
               onSelect={setSelectedUnit}
               onGone={() => dropPlan(id)}
             />
