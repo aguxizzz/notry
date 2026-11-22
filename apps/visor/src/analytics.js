@@ -2,7 +2,7 @@
 // whatsapp/formulario → envío de solicitud). Sin autenticación, best-effort:
 // una falla de red nunca debe afectar la experiencia del visitante.
 import { API_BASE } from './api/config.js';
-import { IS_SHOWCASE } from './urlParams.js';
+import { DRY_RUN } from './urlParams.js';
 
 const EVENTS_URL = `${API_BASE}/public/visor-events`;
 const LOT_CLICK_URL = `${API_BASE}/public/lots`;
@@ -59,7 +59,7 @@ export function detectOrigin() {
 const CHANNEL = detectOrigin();
 
 export function trackEvent(loteoId, eventType, target = {}) {
-  if (!loteoId || IS_SHOWCASE) return;
+  if (!loteoId || DRY_RUN) return;
   const body = {
     loteo_id: loteoId,
     session_id: getSessionId(),
@@ -78,7 +78,7 @@ export function trackEvent(loteoId, eventType, target = {}) {
 // Click en un lote (en la foto, el plano, la órbita o la lista): suma al
 // contador del lote y al embudo de la etapa.
 export function trackLotClick(loteoId, lotId) {
-  if (!IS_SHOWCASE) {
+  if (!DRY_RUN) {
     fetch(`${LOT_CLICK_URL}/${lotId}/click`, { method: 'POST' })
       .catch((err) => console.warn('POST lote click:', err));
   }

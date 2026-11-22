@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { trackEvent } from '../analytics.js';
 import { API_BASE } from '../api/config.js';
+import { DRY_RUN } from '../urlParams.js';
 import './Precalificacion.css';
 
 // Formulario de precalificación de la ficha del lote (LotPanel/LotFloat) y su
@@ -68,9 +69,9 @@ export function PrecalificacionForm({ lotDetail, onClose, origin, loteoId, submi
     setFormError('');
     setSubmitStatus('loading');
 
-    // Showcase: nunca pegarle al backend real — se simula el mismo timing
-    // (loading → success) para que la animación se vea igual en la grabación.
-    const submitPromise = showcase
+    // Showcase y vista previa del editor: nunca pegarle al backend real (crearía
+    // un prospecto de verdad); se simula el mismo timing (loading → success).
+    const submitPromise = showcase || DRY_RUN
       ? new Promise((resolve) => { timeoutRef.current = setTimeout(resolve, 900); })
       : fetch(PRE_CALIFICACION_URL, {
           method: 'POST',

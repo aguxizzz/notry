@@ -9,6 +9,13 @@ const params = new URLSearchParams(window.location.search);
 // visor para grabarlo acostado (ver main.jsx).
 export const IS_SHOWCASE = params.get('showcase') === '1';
 
+// ?preview=1 — vista previa desde el editor de lotes (VisorPreview.jsx): el
+// visor normal, pero sin sumar a la analítica ni crear prospectos reales.
+export const IS_EDITOR_PREVIEW = params.get('preview') === '1';
+
+// Visitas que no son de un comprador: no le pegan al back con nada que cuente.
+export const DRY_RUN = IS_SHOWCASE || IS_EDITOR_PREVIEW;
+
 // ?lote=slug|id — link directo a un lote (lo genera "Copiar link" de la ficha).
 export const DEEP_LINK_LOT = params.get('lote') || null;
 
