@@ -69,20 +69,19 @@ export function planAngle(building, isNarrow = false) {
 }
 
 // Camera of the 2D plan, as a transform over the viewBox.
-// Without a unit it fills the free area with this floor's own footprint,
-// instead of the whole canvas (where every floor's front is aligned to the
-// bottom edge, so it sat low and small). Each floor gets its own zoom: framing
-// the box of all floors left shorter floors with empty bands above and below,
-// at the cost of floors of different length showing at slightly different sizes.
+// Without a unit it fills the free area with the building's footprint (the union
+// of every floor, PLAN's box), not the whole canvas. Same framing on every floor:
+// the street rides this camera, so a per-floor zoom made it slide and resize on
+// each floor change. Shallower floors just leave some empty space at the back.
 // With a unit it frames that unit in the area the unit ficha leaves free: it
 // covers the right (desktop, with the floor column on the left) or the bottom
 // (mobile, a sheet over the dock).
 // `angle`: the plan's turn on screen (see planAngle), kept while picking units.
 // `street`: the building's street, framed along with the floor (not with a unit).
 // `sheetH`: the phone sheet's measured height (it follows its content); 0 until known.
-export function cameraFor(unit, isNarrow, PLAN, W, H, floor, { angle = 0, street = null, sheetH = 0 } = {}) {
+export function cameraFor(unit, isNarrow, PLAN, W, H, { angle = 0, street = null, sheetH = 0 } = {}) {
   if (!unit) {
-    const box = withStreet(floor?.footprint || PLAN, PLAN, street);
+    const box = withStreet(PLAN, PLAN, street);
     const best = homeRects(isNarrow, W, H)
       .map((free) => fit(box, free, W, H, PLAN, 0.94, angle))
       .reduce((a, b) => (b.scale > a.scale ? b : a));
@@ -287,8 +286,8 @@ function Street({ plan, name }) {
   );
 }
 
-// `floor` is the active one: the base follows the same camera as its plan.
-export function PlanBase({ floor, selectedUnit, isNarrow, angle = 0, sheetH = 0 }) {
+// The base follows the same camera as the active plan.
+export function PlanBase({ selectedUnit, isNarrow, angle = 0, sheetH = 0 }) {
   const { plan: PLAN, demo, street } = useBuilding();
   const { w, h } = useViewport();
   return (
@@ -298,7 +297,7 @@ export function PlanBase({ floor, selectedUnit, isNarrow, angle = 0, sheetH = 0 
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
-      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street, sheetH }) }}>
+      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN, w, h, { angle, street, sheetH }) }}>
         {street && <Street plan={PLAN} name={street} />}
         {demo && (
           <>
@@ -354,7 +353,7 @@ export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, an
       <g
         className="plan-camera"
         style={{
-          transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street, sheetH }),
+          transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN, w, h, { angle, street, sheetH }),
           '--upright': `${-angle}deg`,
         }}
       >
