@@ -623,22 +623,24 @@ ul {
 /* =============================================
    UI FLOTANTE
    ============================================= */
-/* One glass strip with back, name and floor; geometry in layout.js (TOPBAR / PHONE_TOPBAR). */
+/* Phone only (App.jsx renders it under 720px): one glass strip edge to edge with back,
+   name and floor; geometry in layout.js (PHONE_TOPBAR). */
 .topbar {
   position: absolute;
   z-index: 4;
-  top: 16px;
-  left: 16px;
+  top: 8px;
+  right: 8px;
+  left: 8px;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 440px;
-  height: 52px;
+  height: 48px;
   padding: 0 6px;
 }
 
-/* Solid and heavy on purpose, so the eye finds it without looking for it. */
-.topbar__back {
+/* Back button (BackButton.jsx), in the phone top bar and the desktop floor card.
+   Solid and heavy on purpose, so the eye finds it without looking for it. */
+.back-btn {
   flex: none;
   display: grid;
   place-items: center;
@@ -657,7 +659,7 @@ ul {
     transform 0.4s var(--ease),
     background-color 0.2s ease;
 }
-.topbar__back svg {
+.back-btn svg {
   flex: none;
   width: 22px;
   height: 22px;
@@ -671,26 +673,27 @@ ul {
 /* Hover only where there's a real pointer: on touch it would stick after the tap.
    The arrow leans a couple of px the way it goes back. */
 @media (hover: hover) {
-  .topbar.is-in .topbar__back:hover {
+  .back-btn.is-in:hover {
     background: color-mix(in srgb, var(--text-primary) 82%, #fff);
   }
-  .topbar.is-in .topbar__back:hover svg {
+  .back-btn.is-in:hover svg {
     transform: translateX(-2px);
   }
 }
 /* Press: a quick small sink. The faster transition only applies going in; on
    release the base 0.4s one brings it back softly. */
-.topbar.is-in .topbar__back:active {
+.back-btn.is-in:active {
   transform: scale(0.9);
   transition-duration: 0.1s;
 }
-.topbar__back:focus-visible {
+.back-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 /* Nothing to go back to from the facade: the button folds to zero width, so the name
-   slides left into its place. The margins keep the name 16px off the bar's edge. */
-.topbar:not(.is-in) .topbar__back {
+   slides left into its place. -10px cancels the gap after it; the left margin sets
+   where the name lands (16px off the phone bar's edge, see .rail__head for desktop). */
+.back-btn:not(.is-in) {
   width: 0;
   margin: 0 -10px 0 10px;
   opacity: 0;
@@ -698,13 +701,14 @@ ul {
   pointer-events: none;
 }
 
+/* Less room than the floor text needs on a narrow phone, so both can fit. */
 .topbar__name {
   flex: none;
-  max-width: 60%;
+  max-width: 50%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 18px var(--font-title);
+  font: 600 17px var(--font-title);
 }
 
 /* Secondary: smaller, after a thin divider. min-width 0 lets it truncate before the name does. */
@@ -715,7 +719,7 @@ ul {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-muted);
   /* Replays on every floor change (keyed in App.jsx), after the plan swap has started. */
   animation: tip-fade 0.4s ease var(--d-ui) both;
@@ -797,8 +801,8 @@ ul {
 }
 
 /* ── Leyenda ─────────────────────────────────── */
-/* Desktop: stacked right under the floor rail (App.jsx sets --legend-top from
-   the rail's height); left and min-width match RAIL in layout.js. */
+/* Desktop: stacked right under the floor card (App.jsx sets --legend-top from
+   the card's height); left and width match RAIL in layout.js. */
 .legend {
   position: absolute;
   z-index: 4;
@@ -807,7 +811,7 @@ ul {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 104px;
+  width: 184px;
   padding: 10px;
   list-style: none;
   font-size: 11px;
@@ -839,13 +843,55 @@ ul {
 }
 
 /* ── Selector de pisos ───────────────────────── */
-/* Desktop: glass rail on the left under the top bar. Its place and sizes come
-   inline from RAIL in layout.js (FloorRail.jsx), so the plan camera can avoid it. */
+/* Desktop: one glass card in the top-left corner (head + "Pisos" + rows). Its place
+   and sizes come inline from RAIL in layout.js (FloorRail.jsx), so the plan camera
+   and the legend can avoid it. Every block has a fixed height for the same reason. */
 .rail {
   position: absolute;
   z-index: 4;
   display: flex;
   flex-direction: column;
+}
+/* Back button + name; the divider under it is inside the fixed height. */
+.rail__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--rail-head-h);
+  padding: 0 4px 6px;
+  border-bottom: 1px solid rgba(26, 26, 26, 0.08);
+}
+/* Folded on the facade, the name lands at 22px from the card's edge, the same as the
+   floor names in the rows (10 padding + 12 row padding). */
+.rail__head .back-btn:not(.is-in) {
+  margin-left: 8px;
+}
+.rail__name {
+  min-width: 0;
+}
+.rail__name strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 18px/1.15 var(--font-title);
+}
+.rail__name small {
+  display: block;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-muted);
+  animation: tip-fade 0.4s ease both;
+}
+.rail__label {
+  display: flex;
+  align-items: flex-end;
+  height: var(--rail-label-h);
+  padding: 0 12px 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 .rail__list {
   position: relative;
@@ -866,59 +912,81 @@ ul {
   transition: transform 0.32s var(--ease-out);
   animation: tip-fade 0.3s ease both;
 }
-/* Fixed height so railHeight() in layout.js matches what's drawn. */
-.rail__title {
-  display: grid;
-  place-items: center;
-  height: var(--rail-title-h);
-  padding-bottom: 4px;
-  font: 600 13px var(--font-title);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
+/* Floor name on the left, chip with what's left on the right. */
 .rail__item {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 8px;
   height: var(--rail-item-h);
-  padding: 0;
+  padding: 0 8px 0 12px;
   border: 0;
   border-radius: var(--btn-radius);
   background: transparent;
   font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  transition:
-    background var(--t-fast),
-    color var(--t-fast);
+  text-align: left;
+  transition: color var(--t-fast);
 }
-.rail__item:hover,
-.rail__item.is-hover {
+/* Hover background: one for the whole list that slides to the row under the pointer
+   (FloorRail.jsx), never a background per row, so two rows are never lit at once. */
+.rail__hover {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--rail-item-h);
+  border-radius: var(--btn-radius);
   background: rgba(255, 255, 255, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(var(--i) * (var(--rail-item-h) + var(--rail-gap))));
+  transition:
+    transform 0.16s var(--ease-out),
+    opacity 0.14s ease;
+}
+.rail__hover.is-on {
+  opacity: 1;
+}
+/* Coming on from nothing: appear on the row, don't slide in from the last one. */
+.rail__hover.is-jump {
+  transition: opacity 0.14s ease;
+}
+.rail__floor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The indicator behind it is the colored background. */
-.rail__item.is-active,
-.rail__item.is-active:hover {
-  background: transparent;
+.rail__item.is-active {
   color: #ffffff;
+  font-weight: 600;
 }
 .rail__item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* Floor with units still available. */
-.rail__dot {
-  position: absolute;
-  right: 10px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #22c55e;
+/* How many units are still available on the floor (only when there's at least one). */
+.rail__chip {
+  flex: none;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast);
 }
-.rail__item.is-active .rail__dot {
-  background: #ffffff;
+.rail__item.is-active .rail__chip {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
 }
 
 /* Phone dock pills: the button is the hit area, the face carries the look. */
@@ -1510,22 +1578,6 @@ ul {
    MOBILE
    ============================================= */
 @media (max-width: 720px) {
-  /* Edge to edge, a bit shorter (PHONE_TOPBAR in layout.js). */
-  .topbar {
-    top: 8px;
-    right: 8px;
-    left: 8px;
-    width: auto;
-    height: 48px;
-  }
-  /* The name gets less room so the floor still fits next to it on a narrow phone. */
-  .topbar__name {
-    max-width: 50%;
-    font-size: 17px;
-  }
-  .topbar__floor {
-    font-size: 12px;
-  }
   .floor-tip {
     display: none;
   }

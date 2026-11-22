@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Facade from './components/Facade.jsx';
 import FloorPlan, { PlanBase, planAngle } from './components/FloorPlan.jsx';
 import FloorRail from './components/FloorRail.jsx';
+import BackButton from './components/BackButton.jsx';
 import UnitPanel from './components/UnitPanel.jsx';
 import { BuildingContext, STATUS, fetchBuilding, mockBuilding, useBuilding } from './building.js';
 import { NARROW_QUERY, RAIL, railHeight } from './layout.js';
@@ -146,6 +147,7 @@ export function Viewer() {
 
   const inFloor = view === 'floor';
   const hoverFloor = hover && FLOOR_BY_ID[hover.id];
+  const backLabel = selectedUnit ? 'Volver al piso' : 'Volver a la fachada';
 
   return (
     <div
@@ -196,26 +198,19 @@ export function Viewer() {
         </div>
       )}
 
-      {/* One strip: back, building name and, inside a floor, which floor and what's left.
-          Size and place live in layout.js (TOPBAR), the plan camera frames around it. */}
-      <header className={`topbar glass${inFloor ? ' is-in' : ''}`}>
-        <button
-          type="button"
-          className="topbar__back"
-          aria-label={selectedUnit ? 'Volver al piso' : 'Volver a la fachada'}
-          tabIndex={inFloor ? 0 : -1}
-          onClick={goBack}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
-        <strong className="topbar__name">{building.name}</strong>
-        {/* Keyed by floor so the text fades in again on every floor change. */}
-        <span className="topbar__floor" key={floorId} aria-live="polite">
-          {floor.name} · {floorSummary(building, floor)}
-        </span>
-      </header>
+      {/* Phone only: one strip with back, building name and, inside a floor, which floor
+          and what's left (PHONE_TOPBAR in layout.js). On desktop all of it lives at the
+          head of the floor card (FloorRail). */}
+      {isNarrow && (
+        <header className={`topbar glass${inFloor ? ' is-in' : ''}`}>
+          <BackButton shown={inFloor} label={backLabel} onClick={goBack} />
+          <strong className="topbar__name">{building.name}</strong>
+          {/* Keyed by floor so the text fades in again on every floor change. */}
+          <span className="topbar__floor" key={floorId} aria-live="polite">
+            {floor.name} · {floorSummary(building, floor)}
+          </span>
+        </header>
+      )}
 
       <FloorRail
         isNarrow={isNarrow}
@@ -223,6 +218,8 @@ export function Viewer() {
         hoverId={inFloor ? null : hover?.id}
         // On the phone the ficha takes the bottom of the screen, dock included.
         hidden={isNarrow && !!selectedUnit}
+        backLabel={backLabel}
+        onBack={goBack}
         onHover={inFloor ? () => {} : handleHover}
         onPick={goToFloor}
       />
@@ -231,7 +228,7 @@ export function Viewer() {
 
       <div className={`hint glass${inFloor ? '' : ' is-visible'}`}>Elegí un piso para ver sus unidades</div>
 
-      {/* Desktop: stacked right under the floor column, so it starts where the column ends.
+      {/* Desktop: stacked right under the floor card, so it starts where the card ends.
           Phone: a row under the top bar, gone while the ficha is open. */}
       <ul
         className={`legend glass${inFloor && building.unitsOfFloor(floorId).length > 0 && !(isNarrow && selectedUnit) ? ' is-visible' : ''}`}

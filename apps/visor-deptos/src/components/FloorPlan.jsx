@@ -1,21 +1,17 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { STATUS, useBuilding } from '../building.js';
 import { useViewport } from '../useViewport.js';
-import { DOCK_SPACE, PANEL, PHONE_LEGEND, PHONE_TOPBAR, RAIL, TOPBAR, panelBox } from '../layout.js';
+import { DOCK_SPACE, PANEL, PHONE_LEGEND, PHONE_TOPBAR, RAIL, panelBox } from '../layout.js';
 
 // Screen rects (px) left free by the floating UI, for framing the whole floor.
-// Desktop gives two candidates and keeps whichever fits the plan bigger:
-//   wide: everything right of the floor column, under the top bar;
-//   tall: full height, but starting past the top bar's right end.
+// Desktop: full height, everything right of the floor card (the legend sits under it).
 // Mobile: between the legend row under the top bar and the floor dock.
+// Kept as a list so a layout can offer more than one candidate (the biggest fit wins).
 const PLAN_LEFT = RAIL.x + RAIL.w + 16;
-const PLAN_TOP = TOPBAR.bottom + 8;
+const PLAN_TOP = 16;
 function homeRects(isNarrow, W, H) {
   if (isNarrow) return [{ left: 8, right: W - 8, top: PHONE_LEGEND.top + PHONE_LEGEND.h + 8, bottom: H - DOCK_SPACE }];
-  return [
-    { left: PLAN_LEFT, right: W - 16, top: PLAN_TOP, bottom: H - 16 },
-    { left: TOPBAR.x + TOPBAR.w + 16, right: W - 16, top: 16, bottom: H - 16 },
-  ];
+  return [{ left: PLAN_LEFT, right: W - 16, top: PLAN_TOP, bottom: H - 16 }];
 }
 
 // Scale and target center (in viewBox units, relative to the "meet" mapping)
