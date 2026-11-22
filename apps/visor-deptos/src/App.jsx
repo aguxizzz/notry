@@ -87,6 +87,8 @@ export function Viewer() {
   const [quick, setQuick] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [hover, setHover] = useState(null);
+  // Phone sheet height, measured by UnitPanel: the plan frames the unit above it.
+  const [sheetH, setSheetH] = useState(0);
   // The plan's turn on screen is fixed per building (planAngle): it comes in
   // already lying horizontal, with no turn while it's drawn.
   const angle = planAngle(building);
@@ -155,7 +157,7 @@ export function Viewer() {
         </defs>
       </svg>
 
-      <PlanBase floor={floor} selectedUnit={inFloor ? selectedUnit : null} isNarrow={isNarrow} angle={angle} />
+      <PlanBase floor={floor} selectedUnit={inFloor ? selectedUnit : null} isNarrow={isNarrow} angle={angle} sheetH={sheetH} />
 
       <div className="layer layer--facade" inert={inFloor}>
         <Facade view={view} floorId={floorId} hoverId={hover?.id} onHover={handleHover} onEnter={goToFloor} />
@@ -174,6 +176,7 @@ export function Viewer() {
               selectedUnit={active ? selectedUnit : null}
               isNarrow={isNarrow}
               angle={angle}
+              sheetH={sheetH}
               onSelect={setSelectedUnit}
               onGone={() => dropPlan(id)}
             />
@@ -219,7 +222,7 @@ export function Viewer() {
         onPick={goToFloor}
       />
 
-      <UnitPanel unit={selectedUnit} onClose={() => setSelectedUnit(null)} />
+      <UnitPanel unit={selectedUnit} onClose={() => setSelectedUnit(null)} onHeight={setSheetH} />
 
       <div className={`hint glass${inFloor ? '' : ' is-visible'}`}>Elegí un piso para ver sus unidades</div>
 

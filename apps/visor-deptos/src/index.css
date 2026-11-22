@@ -995,48 +995,136 @@ ul {
 }
 
 /* ── Ficha de unidad ─────────────────────────── */
+/* Solid paper instead of glass: it's text to read, and the plan behind it was busy.
+   Width and top come inline from panelBox (layout.js), which the plan camera uses too.
+   With photos it runs full height; without, `height: fit-content` + auto margins
+   center a card as tall as its content in that same column. */
 .unit-panel {
   position: absolute;
   z-index: 5;
-  top: 72px;
+  top: var(--panel-top);
   right: 16px;
   bottom: 16px;
+  width: var(--panel-w);
+  height: fit-content;
+  max-height: calc(100% - var(--panel-top) - 16px);
+  margin-block: auto;
+  /* A column, so the inner part can shrink to max-height and its body scroll. */
   display: flex;
   flex-direction: column;
-  width: 372px;
   overflow: hidden;
+  border-radius: 18px;
+  background: #fbfaf7;
+  box-shadow: 0 18px 50px -20px rgba(30, 25, 15, 0.45);
   opacity: 0;
   transform: translateX(calc(100% + 24px));
   transition:
     transform 0.6s var(--ease),
     opacity 0.4s ease;
 }
+.unit-panel.has-photos {
+  height: auto;
+  max-height: none;
+}
 .unit-panel.is-open {
   opacity: 1;
   transform: none;
 }
 
-.unit-panel__header {
+/* Photo, then a scrolling body, then the button pinned at the bottom. */
+.unit-panel__inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.unit-panel__inner > * {
+  animation: card-in 0.5s var(--ease-out) both;
+}
+.unit-panel__inner > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.unit-panel__inner > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.unit-panel__media {
+  position: relative;
+  flex: none;
+  padding: 12px 12px 0;
+}
+.unit-panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 4px;
+  overflow-y: auto;
+}
+.unit-panel.has-photos .unit-panel__body {
+  padding-top: 16px;
+}
+.unit-panel__foot {
+  flex: none;
+  padding: 16px 24px 24px;
+}
+
+/* Round white buttons over the photo (and flat, by the title, without one). */
+.round-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.35);
+  transition: background var(--t-fast);
+}
+.round-btn:hover {
+  background: #ffffff;
+}
+.round-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.round-btn.is-flat {
+  flex: none;
+  background: transparent;
+  box-shadow: none;
+}
+.round-btn.is-flat:hover {
+  background: #efece5;
+}
+.round-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Top-left: top-right is kept for the gallery's fullscreen button (step 4). */
+.unit-panel__close {
+  position: absolute;
+  z-index: 1;
+  top: 22px;
+  left: 22px;
+}
+
+.unit-panel__head {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 10px 14px 18px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
 }
-.unit-panel__header > div {
+.unit-panel__head > div {
   margin-right: auto;
+  min-width: 0;
 }
-.unit-panel__header h2 {
+.unit-panel__head h2 {
   font: 600 22px/1.2 var(--font-title);
-}
-.unit-panel__header .icon-btn {
-  width: 40px;
-  height: 40px;
-  border: 0;
-  background: transparent;
-}
-.unit-panel__header .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.6);
 }
 .unit-panel__eyebrow {
   font-size: 12px;
@@ -1055,30 +1143,6 @@ ul {
   white-space: nowrap;
 }
 
-.unit-panel__body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  overflow-y: auto;
-}
-.unit-panel__body > * {
-  flex-shrink: 0;
-  animation: card-in 0.5s var(--ease-out) both;
-}
-.unit-panel__body > :nth-child(2) {
-  animation-delay: 60ms;
-}
-.unit-panel__body > :nth-child(3) {
-  animation-delay: 120ms;
-}
-.unit-panel__body > :nth-child(4) {
-  animation-delay: 180ms;
-}
-.unit-panel__body > :nth-child(5) {
-  animation-delay: 240ms;
-}
-
 @keyframes card-in {
   from {
     opacity: 0;
@@ -1086,10 +1150,11 @@ ul {
   }
 }
 
-/* Galería de fotos de la unidad (UnitGallery). 16:9 porque así vienen los renders. */
+/* Galería de fotos de la unidad (UnitGallery). 4:3 en el panel de desktop, que tiene
+   ancho de sobra; en la hoja del celular baja a 16:9 para dejarle alto al plano. */
 .unit-gallery {
   position: relative;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 4 / 3;
   border-radius: 10px;
   overflow: hidden;
   background: #d9d9d5;
@@ -1165,26 +1230,73 @@ ul {
   }
 }
 
-/* Precio arriba del botón de contacto: es lo primero que se busca en la ficha. */
-.unit-price {
+/* The key figures in one framed row, each with its name; price first and a bit wider
+   because it's the longest value and the first thing people look for. */
+.unit-figures {
   display: flex;
-  align-items: baseline;
+  margin: 0;
+  border-radius: 12px;
+  background: #f1eee7;
+}
+.unit-figures > div {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 14px;
+}
+.unit-figures > .is-price {
+  flex-grow: 1.4;
+}
+.unit-figures > div + div {
+  border-left: 1px solid #e0dbd0;
+}
+.unit-figures dt {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.unit-figures dd {
+  margin: 0;
+  font: 600 18px var(--font-title);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Then name → value rows with hairlines, so the detail reads as data and not as cards. */
+.unit-specs {
+  margin: 0;
+}
+.unit-specs > div {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 2px;
+  height: 36px;
+  border-bottom: 1px solid #ebe7de;
   font-size: 14px;
-  color: var(--text-secondary);
 }
-.unit-price strong {
-  color: var(--text-primary);
-  font: 600 22px var(--font-title);
+.unit-specs > div:last-child {
+  border-bottom: 0;
+}
+.unit-specs dt {
+  color: var(--text-muted);
+}
+.unit-specs dd {
+  margin: 0;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .cta {
-  height: 46px;
+  width: 100%;
+  height: 52px;
   border: 0;
-  border-radius: var(--btn-radius);
+  /* Rounder than the 8px buttons elsewhere, to match the 18px card around it. */
+  border-radius: 12px;
   background: var(--accent);
   color: #ffffff;
   font-weight: 600;
@@ -1193,38 +1305,6 @@ ul {
 }
 .cta:hover {
   background: var(--accent-hover);
-}
-
-.unit-card {
-  padding: 14px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.45);
-}
-.unit-card h3 {
-  margin-bottom: 4px;
-  font: 600 14px var(--font-title);
-}
-.unit-card p {
-  color: var(--text-secondary);
-}
-.unit-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-.unit-row:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.unit-row strong {
-  color: var(--text-primary);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 /* =============================================
@@ -1250,14 +1330,48 @@ ul {
   .floor-tip {
     display: none;
   }
-  .unit-panel {
+  /* Edge-to-edge sheet over the dock, as tall as its content up to 56% of the screen
+     (then the body scrolls). Its height goes back to the plan camera (sheetH in App). */
+  .unit-panel,
+  .unit-panel.has-photos {
     top: auto;
-    right: 8px;
-    bottom: 8px;
-    left: 8px;
+    right: 0;
+    bottom: 0;
+    left: 0;
     width: auto;
+    height: auto;
     max-height: 56vh;
+    margin: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -10px 40px -16px rgba(30, 25, 15, 0.45);
     transform: translateY(calc(100% + 16px));
+  }
+  .unit-panel__media {
+    padding: 8px 8px 0;
+  }
+  .unit-gallery {
+    aspect-ratio: 16 / 9;
+  }
+  .unit-panel__close {
+    top: 18px;
+    left: 18px;
+  }
+  .unit-panel__body {
+    gap: 14px;
+    padding: 18px 16px 4px;
+  }
+  .unit-panel.has-photos .unit-panel__body {
+    padding-top: 12px;
+  }
+  /* Bottom inset for phones with a home bar. */
+  .unit-panel__foot {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .unit-figures > div {
+    padding: 10px 12px;
+  }
+  .unit-figures dd {
+    font-size: 16px;
   }
   /* A thin row under the top bar (PHONE_LEGEND in layout.js). */
   .legend {

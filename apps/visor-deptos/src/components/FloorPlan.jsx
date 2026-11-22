@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { STATUS, useBuilding } from '../building.js';
 import { useViewport } from '../useViewport.js';
-import { DOCK_SPACE, PHONE_LEGEND, PHONE_TOPBAR, RAIL, TOPBAR } from '../layout.js';
+import { DOCK_SPACE, PANEL, PHONE_LEGEND, PHONE_TOPBAR, RAIL, TOPBAR, panelBox } from '../layout.js';
 
 // Screen rects (px) left free by the floating UI, for framing the whole floor.
 // Desktop gives two candidates and keeps whichever fits the plan bigger:
@@ -73,12 +73,13 @@ export function planAngle(building) {
 // bottom edge, so it sat low and small). Each floor gets its own zoom: framing
 // the box of all floors left shorter floors with empty bands above and below,
 // at the cost of floors of different length showing at slightly different sizes.
-// With a unit it frames that unit in the area the unit panel leaves free: it
+// With a unit it frames that unit in the area the unit ficha leaves free: it
 // covers the right (desktop, with the floor column on the left) or the bottom
-// half (mobile, where it also hides the dock).
+// (mobile, a sheet over the dock).
 // `angle`: the plan's turn on screen (see planAngle), kept while picking units.
 // `street`: the building's street, framed along with the floor (not with a unit).
-export function cameraFor(unit, isNarrow, PLAN, W, H, floor, { angle = 0, street = null } = {}) {
+// `sheetH`: the phone sheet's measured height (it follows its content); 0 until known.
+export function cameraFor(unit, isNarrow, PLAN, W, H, floor, { angle = 0, street = null, sheetH = 0 } = {}) {
   if (!unit) {
     const box = withStreet(floor?.footprint || PLAN, PLAN, street);
     const best = homeRects(isNarrow, W, H)
@@ -94,10 +95,11 @@ export function cameraFor(unit, isNarrow, PLAN, W, H, floor, { angle = 0, street
   box.w = Math.max(...xs) - box.x;
   box.h = Math.max(...ys) - box.y;
 
+  // Desktop: same strip with or without photos. The photo-less card floats over the plan
+  // instead of cutting it, but the unit still has to sit clear of it.
   const free = isNarrow
-    ? { left: 8, right: W - 8, top: PHONE_TOPBAR.bottom + 8, bottom: H * 0.44 - 8 }
-    : // 372 is the unit panel's width (.unit-panel), 16 its margin, 24 of air.
-      { left: PLAN_LEFT, right: W - 16 - 372 - 24, top: PLAN_TOP, bottom: H - 16 };
+    ? { left: 8, right: W - 8, top: PHONE_TOPBAR.bottom + 8, bottom: H - (sheetH || H * 0.56) - 8 }
+    : { left: PLAN_LEFT, right: W - PANEL.margin - panelBox(W).w - PANEL.air, top: PLAN_TOP, bottom: H - 16 };
   const unitFit = fit(box, free, W, H, PLAN, 0.82, angle);
   return toCss(box, { ...unitFit, scale: Math.min(Math.max(unitFit.scale, 1), 4) }, angle);
 }
@@ -285,7 +287,7 @@ function Street({ plan, name }) {
 }
 
 // `floor` is the active one: the base follows the same camera as its plan.
-export function PlanBase({ floor, selectedUnit, isNarrow, angle = 0 }) {
+export function PlanBase({ floor, selectedUnit, isNarrow, angle = 0, sheetH = 0 }) {
   const { plan: PLAN, demo, street } = useBuilding();
   const { w, h } = useViewport();
   return (
@@ -295,7 +297,7 @@ export function PlanBase({ floor, selectedUnit, isNarrow, angle = 0 }) {
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
     >
-      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street }) }}>
+      <g className="plan-camera" style={{ transform: cameraFor(selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street, sheetH }) }}>
         {street && <Street plan={PLAN} name={street} />}
         {demo && (
           <>
@@ -314,7 +316,7 @@ export function PlanBase({ floor, selectedUnit, isNarrow, angle = 0 }) {
 // 'up' o 'down' (fuera de cuadro). Al ser una transición y no un keyframe, se
 // puede cambiar de piso a mitad de camino. `from` es desde dónde entra al
 // montarse ('up' | 'down'), o null si se llegó desde la fachada.
-export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, angle = 0, onSelect, onGone }) {
+export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, angle = 0, sheetH = 0, onSelect, onGone }) {
   const { plan: PLAN, street } = useBuilding();
   const { w, h } = useViewport();
   const exiting = pos !== 'in';
@@ -351,7 +353,7 @@ export default function FloorPlan({ floor, pos, from, selectedUnit, isNarrow, an
       <g
         className="plan-camera"
         style={{
-          transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street }),
+          transform: cameraFor(exiting ? null : selectedUnit, isNarrow, PLAN, w, h, floor, { angle, street, sheetH }),
           '--upright': `${-angle}deg`,
         }}
       >
