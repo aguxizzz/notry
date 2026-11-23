@@ -9,8 +9,9 @@ const DATA_URL_PARAM = 'data';
 // Slugs en el path — URL amigable alternativa a ?data=:
 //   /paseoberlin           → [projectSlug]
 //   /paseoberlin/mitte     → [projectSlug, loteoSlug] (loteo puntual dentro del proyecto)
+// Un archivo .html no es un slug: la vista previa del editor sirve el visor en /preview.html.
 function getSlugPartsFromPath() {
-  return window.location.pathname.split('/').filter(Boolean);
+  return window.location.pathname.split('/').filter((part) => part && !part.endsWith('.html'));
 }
 
 // Resuelve de dónde sacar el JSON del visor: ?data=<url> explícito tiene
