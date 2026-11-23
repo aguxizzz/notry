@@ -43,6 +43,7 @@ import ProjectPanel from './components/ProjectPanel';
 import CalibrationOverlay from './components/CalibrationOverlay';
 import GeoCalibrationOverlay from './components/GeoCalibrationOverlay';
 import SatelliteView from './components/SatelliteView';
+import VisorPreview from './components/VisorPreview';
 import './App.css';
 
 function App() {
@@ -210,6 +211,7 @@ function App() {
   });
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [projectPanelOpen, setProjectPanelOpen] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [projectPanelTab, setProjectPanelTab] = useState('project');
   // Capas ocultas desde el panel de Contenido ({ polygon, poi, text }) y el
   // elemento con el mouse encima en ese panel, que se resalta en la vista.
@@ -550,6 +552,10 @@ function App() {
       }
 
       if (isInput) return;
+      // Con la vista previa abierta las teclas no tocan el editor de abajo (Esc la cierra, lo
+      // maneja VisorPreview). Se mira el DOM y no el foco: un click en el fondo lo manda al body.
+      // Ctrl+S sí pasa, arriba.
+      if (document.querySelector('.visor-preview')) return;
 
       if (e.key === 'Escape') {
         if (keyboardStateRef.current?.activeTool === 'calibrate') {
@@ -975,6 +981,7 @@ function App() {
         hasUnsavedChanges={isDirty}
         isSaving={isSavingAll}
         onSave={handleSaveAll}
+        onPreview={loteoId ? () => setPreviewOpen(true) : undefined}
         onBack={fromList
           ? () => { window.location.href = window.location.origin + window.location.pathname; }
           : () => { window.opener?.focus(); window.close(); }
@@ -1221,6 +1228,16 @@ function App() {
         </>
         )}
       </div>
+
+      {previewOpen && loteoId && (
+        <VisorPreview
+          loteoId={loteoId}
+          dirty={isDirty}
+          saving={isSavingAll}
+          onSave={handleSaveAll}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
     </div>
   );
 }

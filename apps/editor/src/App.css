@@ -1016,6 +1016,61 @@ div[onClick]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
   .toast { animation: none; }
 }
 
+/* Vista previa del visor (VisorPreview.jsx): ocupa casi toda la ventana, con el visor real en un iframe. */
+.visor-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--space-lg);
+  background: color-mix(in srgb, var(--panel-deep) 78%, transparent);
+  backdrop-filter: blur(3px);
+}
+.visor-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  outline: none;
+}
+.visor-preview__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.visor-preview__title { margin-right: var(--space-xs); font-size: var(--text-md); }
+.visor-preview__devices { display: flex; gap: var(--space-2xs); }
+.visor-preview__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: var(--space-sm);
+  padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-sm);
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+.visor-preview__spacer { flex: 1; }
+.visor-preview__stage { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--panel-deep); }
+.visor-preview__stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+/* Celular: un iPhone de tamaño medio (390×844), achicado si la ventana no da de alto. */
+.visor-preview__stage--phone iframe {
+  width: 390px;
+  height: min(844px, calc(100% - 32px));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
 .calibration-inspector { display: flex; flex-direction: column; gap: var(--space-sm); }
 .calibration-guide { padding-bottom: var(--space-sm); display: flex; flex-direction: column; gap: var(--space-xs); border-bottom: 1px solid var(--border-subtle); }
 .calibration-guide__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); }

@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Download,
+  Eye,
   LogOut,
   PanelLeft,
   PanelRight,
@@ -11,6 +12,7 @@ export default function DocumentBar({
   hasUnsavedChanges,
   isSaving,
   onSave,
+  onPreview,
   onBack,
   backTitle,
   onLogout,
@@ -65,6 +67,19 @@ export default function DocumentBar({
           <span className="save-state__dot" aria-hidden="true" />
           {isSaving ? 'Guardando cambios' : hasUnsavedChanges ? 'Cambios sin guardar' : 'Todo guardado'}
         </span>
+
+        {/* Sin loteo cargado no hay qué mostrar: App no pasa onPreview. */}
+        {onPreview && (
+          <button
+            type="button"
+            className="editor-icon-btn"
+            onClick={onPreview}
+            title="Vista previa del visor"
+            aria-label="Vista previa del visor"
+          >
+            <Eye size={18} />
+          </button>
+        )}
 
         <button
           type="button"
