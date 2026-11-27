@@ -1820,6 +1820,11 @@ ul {
     box-shadow: 0 -10px 40px -16px rgba(30, 25, 15, 0.45);
     transform: translateY(calc(100% + 16px));
   }
+  /* Repeated here because `.unit-panel.has-photos` above has the same specificity as the
+     desktop `.is-open` rule and comes later: without this, a unit with photos never slides in. */
+  .unit-panel.is-open {
+    transform: none;
+  }
   /* The sheet has its own height cap (56vh) and scrolls: the photo goes back to a fixed
      16:9 and the body to a plain scroller, undoing the desktop elastic photo. */
   .unit-panel__media,
