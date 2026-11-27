@@ -1842,8 +1842,20 @@ ul {
     position: static;
     height: 100%;
   }
+  /* On the phone the whole sheet scrolls as one (photo included), not just the body under a
+     fixed photo: the scroller moves up to the inner wrapper and the body just takes its height. */
+  .unit-panel__inner {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .unit-panel__inner::-webkit-scrollbar {
+    display: none;
+  }
+  .unit-panel__body,
   .unit-panel.has-photos .unit-panel__body {
-    flex: 1 1 auto;
+    flex: none;
+    overflow: visible;
   }
   .unit-panel__close {
     top: 18px;
@@ -1856,8 +1868,13 @@ ul {
   .unit-panel.has-photos .unit-panel__body {
     padding-top: 12px;
   }
-  /* Bottom inset for phones with a home bar. */
+  /* Sticky so the button stays in reach while the sheet scrolls under it; the paper
+     background hides the text passing behind. Bottom inset for phones with a home bar. */
   .unit-panel__foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: #fbfaf7;
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   }
   .unit-price strong {
