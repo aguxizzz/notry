@@ -1169,15 +1169,46 @@ ul {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px 24px 4px;
+  padding: 24px 24px 4px;
   overflow-y: auto;
+  /* Still scrolls (wheel, touch) when it doesn't fit, but without a bar along the card's
+     edge: the content cut off above the button already says there's more. */
+  scrollbar-width: none;
+}
+.unit-panel__body::-webkit-scrollbar {
+  display: none;
 }
 .unit-panel.has-photos .unit-panel__body {
-  padding-top: 16px;
+  padding-top: 20px;
+  /* The photo gives up height before the text does: with a near-zero shrink the body keeps
+     its full height while the photo shrinks, and only once the photo hits its min-height
+     does the body shrink (and scroll) too. Grow 1 still fills a tall screen. */
+  flex: 1 0.001 auto;
+}
+/* Elastic photo: 4:3 of the panel width when there's room (the basis is that height plus
+   the 12px top padding), cropped down to 180px on shorter screens instead of pushing the
+   detail below the fold. The fullscreen gallery still shows it whole. */
+.unit-panel.has-photos .unit-panel__media {
+  flex: 0 1 calc((var(--panel-w) - 24px) * 0.75 + 12px);
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+}
+.unit-panel.has-photos .unit-gallery {
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+/* Pinned to the gallery's box rather than height: 100%, which a flexed height doesn't
+   always resolve against. */
+.unit-panel.has-photos .unit-gallery__track {
+  position: absolute;
+  inset: 0;
+  height: auto;
 }
 .unit-panel__foot {
   flex: none;
-  padding: 16px 24px 24px;
+  padding: 14px 24px 20px;
 }
 
 /* Round white buttons over the photo (and flat, by the title, without one). */
@@ -1225,22 +1256,35 @@ ul {
   left: 22px;
 }
 
+/* Name on its own row (with the close button when there's no photo), then floor + status.
+   The extra bottom margin separates the heading from the price, which is just as bold. */
 .unit-panel__head {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 6px;
 }
-.unit-panel__head > div {
-  margin-right: auto;
-  min-width: 0;
+.unit-panel__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* The 38px close button would push the row taller than the title; this keeps it at the
+     title's height and lets the button overhang into the padding. */
+  height: 28px;
 }
 .unit-panel__head h2 {
-  font: 600 22px/1.2 var(--font-title);
+  margin: 0;
+  font: 600 24px/1.15 var(--font-title);
 }
-.unit-panel__eyebrow {
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.unit-panel__title .round-btn {
+  margin-right: -8px;
+}
+.unit-panel__sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -1261,8 +1305,8 @@ ul {
   }
 }
 
-/* Galería de fotos de la unidad (UnitGallery). 4:3 en el panel de desktop, que tiene
-   ancho de sobra; en la hoja del celular baja a 16:9 para dejarle alto al plano. */
+/* Galería de fotos de la unidad (UnitGallery). 4:3 de base; en el panel de desktop la
+   achica la foto elástica (.unit-panel.has-photos) y en la hoja del celular baja a 16:9. */
 .unit-gallery {
   position: relative;
   aspect-ratio: 4 / 3;
@@ -1522,43 +1566,145 @@ ul {
   }
 }
 
-/* The key figures in one framed row, each with its name; price first and a bit wider
-   because it's the longest value and the first thing people look for. */
-.unit-figures {
-  display: flex;
-  margin: 0;
-  border-radius: 12px;
-  background: #f1eee7;
-}
-.unit-figures > div {
-  flex: 1 1 0;
-  min-width: 0;
+/* Price alone and big at the top, the per-m² value under it. */
+.unit-price {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 2px;
-  padding: 12px 14px;
 }
-.unit-figures > .is-price {
-  flex-grow: 1.4;
-}
-.unit-figures > div + div {
-  border-left: 1px solid #e0dbd0;
-}
-.unit-figures dt {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.unit-figures dd {
-  margin: 0;
-  font: 600 18px var(--font-title);
+.unit-price strong {
+  font: 600 30px/1.05 var(--font-title);
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+}
+.unit-price span {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Then name → value rows with hairlines, so the detail reads as data and not as cards. */
+/* In the price's place on a sold or reserved unit. */
+.unit-closed {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f1eee7;
+  font-size: 14px;
+}
+.unit-closed span {
+  color: var(--text-muted);
+}
+
+/* Typology as icon cells, all on one line (icon, number, name): stacked they were twice as
+   tall, and height is what the ficha is short of. */
+.unit-cells {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.unit-cells > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 6px;
+  border: 1px solid #ebe7de;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.unit-cells svg {
+  flex: none;
+}
+.unit-cells svg,
+.unit-surface__top svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.unit-cells b {
+  font: 600 17px var(--font-title);
+}
+.unit-cells span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Surface total, then the covered (ink) / semi-covered (hatched gold) split. */
+.unit-surface {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.unit-surface__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.unit-surface__top span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.unit-surface__top svg {
+  width: 16px;
+  height: 16px;
+}
+.unit-surface__top b {
+  font: 600 18px var(--font-title);
+  font-variant-numeric: tabular-nums;
+}
+.unit-surface__bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+/* Covered in ink, semi-covered hatched gold, uncovered (patio, terrace) a pale sand. */
+.unit-surface__bar .is-cubierta {
+  background: var(--text-primary);
+}
+.unit-surface__bar .is-semi {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 3px, #e6d5b2 3px 6px);
+}
+.unit-surface__bar .is-descubierta {
+  background: #d9d2c2;
+}
+.unit-surface__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.unit-surface__legend span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--text-primary);
+}
+.unit-surface__legend .is-semi::before {
+  background: var(--accent);
+}
+.unit-surface__legend .is-descubierta::before {
+  background: #d9d2c2;
+}
+
+/* Name → value rows with hairlines (the sale terms), so the detail reads as data and not as cards. */
 .unit-specs {
   margin: 0;
 }
@@ -1581,6 +1727,58 @@ ul {
   margin: 0;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+/* Sale terms under the unit's own data: a small label, then the same hairline rows,
+   then the payment sentence on its own. */
+.unit-sale {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.unit-sale__title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+/* Under the last hairline row, as plain text: the shaded box around it cost ~30px of
+   padding that the ficha needs to fit without scrolling. */
+.unit-sale__pay {
+  padding-top: 8px;
+  border-top: 1px solid #ebe7de;
+  font-size: 14px;
+}
+.unit-sale__pay span {
+  color: var(--text-muted);
+}
+.unit-sale__pay p {
+  margin: 2px 0 0;
+  line-height: 1.4;
+}
+
+/* "Valores de ejemplo" while a ficha with made-up terms is open. Bottom left on desktop:
+   the ficha is on the right and the hint (bottom center) only shows on the facade. */
+.sample-note {
+  position: absolute;
+  z-index: 4;
+  left: 16px;
+  bottom: 16px;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.5s var(--ease-out);
+}
+.sample-note.is-visible {
+  opacity: 1;
+  transform: none;
 }
 
 .cta {
@@ -1622,11 +1820,25 @@ ul {
     box-shadow: 0 -10px 40px -16px rgba(30, 25, 15, 0.45);
     transform: translateY(calc(100% + 16px));
   }
-  .unit-panel__media {
+  /* The sheet has its own height cap (56vh) and scrolls: the photo goes back to a fixed
+     16:9 and the body to a plain scroller, undoing the desktop elastic photo. */
+  .unit-panel__media,
+  .unit-panel.has-photos .unit-panel__media {
+    flex: none;
+    min-height: 0;
+    display: block;
     padding: 8px 8px 0;
   }
-  .unit-gallery {
+  .unit-gallery,
+  .unit-panel.has-photos .unit-gallery {
     aspect-ratio: 16 / 9;
+  }
+  .unit-panel.has-photos .unit-gallery__track {
+    position: static;
+    height: 100%;
+  }
+  .unit-panel.has-photos .unit-panel__body {
+    flex: 1 1 auto;
   }
   .unit-panel__close {
     top: 18px;
@@ -1643,11 +1855,8 @@ ul {
   .unit-panel__foot {
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   }
-  .unit-figures > div {
-    padding: 10px 12px;
-  }
-  .unit-figures dd {
-    font-size: 16px;
+  .unit-price strong {
+    font-size: 26px;
   }
   /* A thin row under the top bar (PHONE_LEGEND in layout.js). */
   .legend {
@@ -1666,6 +1875,16 @@ ul {
   /* Above the floor dock. */
   .hint {
     bottom: 100px;
+  }
+  /* The sheet takes the bottom, so it goes to the legend's row, which hides with a ficha open. */
+  .sample-note {
+    top: 64px;
+    bottom: auto;
+    left: 50%;
+    transform: translate(-50%, -8px);
+  }
+  .sample-note.is-visible {
+    transform: translate(-50%, 0);
   }
 }
 

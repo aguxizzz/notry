@@ -5,6 +5,7 @@ import FloorRail from './components/FloorRail.jsx';
 import BackButton from './components/BackButton.jsx';
 import UnitPanel from './components/UnitPanel.jsx';
 import { BuildingContext, STATUS, fetchBuilding, mockBuilding, useBuilding } from './building.js';
+import { saleFor } from './demoExtras.js';
 import { NARROW_QUERY, RAIL, railHeight } from './layout.js';
 
 function useIsNarrow() {
@@ -37,16 +38,20 @@ function floorSummary(building, floor) {
 // Sin `?edificio=` se abre la demo (data.js); con `?edificio=<slug o id>`, el
 // edificio real de la API.
 const BUILDING_ID = new URLSearchParams(window.location.search).get('edificio');
+// Sale terms for the ficha: none for now unless `?ejemplo=1` asks for the made-up ones.
+const SALE = saleFor();
 
 export default function App() {
-  const [state, setState] = useState(() => (BUILDING_ID ? { loading: true } : { building: mockBuilding }));
+  const [state, setState] = useState(() =>
+    BUILDING_ID ? { loading: true } : { building: { ...mockBuilding, sale: SALE } }
+  );
 
   useEffect(() => {
     if (!BUILDING_ID) return;
     fetchBuilding(BUILDING_ID)
       .then((building) => {
         document.title = building.name;
-        setState({ building });
+        setState({ building: { ...building, sale: SALE } });
       })
       .catch((error) => setState({ error: error.message }));
   }, []);
@@ -228,6 +233,14 @@ export function Viewer() {
       <UnitPanel unit={selectedUnit} onClose={() => setSelectedUnit(null)} onHeight={setSheetH} />
 
       <div className={`hint glass${inFloor ? '' : ' is-visible'}`}>Elegí un piso para ver sus unidades</div>
+
+      {/* Made-up sale terms (?ejemplo=1) are flagged for as long as a ficha shows them:
+          bottom left on desktop, away from the ficha; on the phone, where the legend was. */}
+      {building.sale?.example && (
+        <div className={`sample-note glass${selectedUnit ? ' is-visible' : ''}`} aria-hidden={!selectedUnit}>
+          Valores de ejemplo
+        </div>
+      )}
 
       {/* Desktop: stacked right under the floor card, so it starts where the card ends.
           Phone: a row under the top bar, gone while the ficha is open. */}
