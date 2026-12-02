@@ -4,6 +4,8 @@ import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
 import { createLotOrbit } from '../lotOrbit.js';
+import { createPanoramaLotLayer, isPanoramaBackdrop, isPanoramaLotShape } from '../panoramaLotLayer.js';
+import { USE_WEBGL_LOTS } from '../urlParams.js';
 
 const NO_MARKERS = [];
 const TRANSITION = { speed: 600, rotation: true, effect: 'black' };
@@ -78,7 +80,9 @@ export function useViewerHandles() {
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
   const orbitRef = useRef(null);
-  return useMemo(() => ({ containerRef, viewerRef, orbitRef }), []);
+  // El foco desde una fila o un enlace también funciona con la capa WebGL.
+  const lotLayerRef = useRef(null);
+  return useMemo(() => ({ containerRef, viewerRef, orbitRef, lotLayerRef }), []);
 }
 
 /**
@@ -95,7 +99,7 @@ export function useViewerHandles() {
  *   getOrbitInsets (lo que tapa la interfaz, para encuadrar en órbita).
  */
 export function useViewer(handles, viewerData, { preloadCandidates = [], homePosition = null, ...callbacks } = {}) {
-  const { containerRef, viewerRef, orbitRef } = handles;
+  const { containerRef, viewerRef, orbitRef, lotLayerRef } = handles;
   const sessionRef = useRef(0);
   const requestRef = useRef(0);
   const visibleStageRef = useRef(null);
@@ -109,6 +113,19 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
   const stageId = viewerData?.stageId ?? viewerData?.panoramaUrl ?? null;
   const panoramaUrl = viewerData?.panoramaUrl ?? null;
   const markers = viewerData?.markers ?? NO_MARKERS;
+  // Las superficies de fondo comparten el canvas para quedar debajo de los lotes.
+  const panoramaLayers = useMemo(() => {
+    if (!USE_WEBGL_LOTS) return { dom: markers };
+    const dom = [];
+    const lots = [];
+    const backdrop = [];
+    for (const marker of markers) {
+      if (isPanoramaLotShape(marker)) lots.push(marker);
+      else if (isPanoramaBackdrop(marker)) backdrop.push(marker);
+      else dom.push(marker);
+    }
+    return { dom, lots, backdrop };
+  }, [markers]);
   const orbitLots = viewerData?.orbitLots ?? null;
   const orbitFocus = viewerData?.orbitFocus ?? null;
   const orbitSurfaces = viewerData?.orbitSurfaces ?? null;
@@ -121,7 +138,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
   // pasar por setPanorama.
   const contentRef = useRef(null);
   useLayoutEffect(() => {
-    contentRef.current = { markers, orbitLots, orbitFocus, orbitSurfaces, orbitPins };
+    contentRef.current = { panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins };
   });
   const appliedRef = useRef({});
   const applyContent = (viewer) => {
@@ -129,8 +146,10 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     const applied = appliedRef.current;
     const orbit = orbitRef.current;
     let markersOk = applied.markersOk ?? true;
-    if (next.markers !== applied.markers) {
-      markersOk = syncMarkers(viewer.getPlugin(MarkersPlugin), applied.markers, next.markers);
+    if (next.panoramaLayers !== applied.panoramaLayers) {
+      const { dom, lots, backdrop } = next.panoramaLayers;
+      markersOk = syncMarkers(viewer.getPlugin(MarkersPlugin), applied.panoramaLayers?.dom, dom);
+      lotLayerRef.current?.setMarkers(lots, backdrop);
     }
     if (next.orbitLots !== applied.orbitLots || next.orbitSurfaces !== applied.orbitSurfaces) {
       orbit?.setLots(next.orbitLots, next.orbitSurfaces);
@@ -159,6 +178,8 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     viewerRef.current = viewer;
     capTextureWidth();
 
+    const lotLayer = USE_WEBGL_LOTS ? createPanoramaLotLayer(viewer, { lite: isLite() }) : null;
+    lotLayerRef.current = lotLayer;
     const orbit = createLotOrbit(viewer, {
       onPick: (id) => callbacksRef.current.onLotPick?.(id, orbit),
       getInsets: () => callbacksRef.current.getOrbitInsets?.() ?? null,
@@ -185,10 +206,12 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
       visiblePanoramaRef.current = null;
       appliedRef.current = {};
       if (orbitRef.current === orbit) orbitRef.current = null;
+      if (lotLayerRef.current === lotLayer) lotLayerRef.current = null;
       try { orbit.destroy(); } catch (_) { /* cleanup idempotente */ }
+      lotLayer?.destroy();
       try { viewer.destroy(); } catch (_) { /* cleanup idempotente */ }
     };
-  }, [active, containerRef, viewerRef, orbitRef]);
+  }, [active, containerRef, viewerRef, orbitRef, lotLayerRef]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -214,6 +237,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
         // en package-lock y es la misma que usa destroy/setPanorama.
         viewer.textureLoader?.abortLoading?.();
         viewer.hideError();
+        lotLayerRef.current?.setVisible(true);
         callbacksRef.current.onStageError?.({
           stageId,
           code: 'stalled',
@@ -238,6 +262,8 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     // cambia, se corta sin animacion antes de tocar el panorama.
     if (!samePanorama || !sameStage) orbitRef.current?.exit({ immediate: true });
     if (samePanorama && !sameStage && homePosition) viewer.rotate(homePosition);
+    // Durante el cambio, la geometría todavía corresponde a la foto anterior.
+    if (!samePanorama) lotLayerRef.current?.setVisible(false);
     const load = samePanorama
       ? Promise.resolve(true)
       : viewer.setPanorama(panoramaUrl, {
@@ -248,13 +274,13 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
 
     load.then((loaded) => {
       if (!isCurrent() || settled || loaded === false) return;
+      // Un panorama nuevo cambia la proyección aunque conserve los mismos markers.
+      if (!sameStage || !samePanorama) appliedRef.current = {};
+      const markersOk = applyContent(viewer);
+      lotLayerRef.current?.setVisible(true);
       settled = true;
       clearTimeout(stallTimer);
       viewer.removeEventListener('load-progress', handleProgress);
-
-      // Etapa nueva: no se diffea contra lo de la anterior.
-      if (!sameStage) appliedRef.current = {};
-      const markersOk = applyContent(viewer);
       visiblePanoramaRef.current = panoramaUrl;
       visibleStageRef.current = stageId;
       callbacksRef.current.onStageProgress?.({ stageId, progress: 100 });
@@ -265,6 +291,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
       clearTimeout(stallTimer);
       viewer.removeEventListener('load-progress', handleProgress);
       viewer.hideError();
+      lotLayerRef.current?.setVisible(true);
       callbacksRef.current.onStageError?.({
         stageId,
         code: 'load_failed',
@@ -280,7 +307,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     };
     // applyContent lee refs: no hace falta recargar cuando cambia.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stageId, panoramaUrl, homePosition, requestNonce, viewerRef, orbitRef]);
+  }, [stageId, panoramaUrl, homePosition, requestNonce, viewerRef, orbitRef, lotLayerRef]);
 
   // Cambios de contenido con la etapa ya visible (filtros, recomendados).
   // Mientras carga no se toca nada: la carga aplica lo último al terminar.
@@ -289,7 +316,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     if (!viewer || !stageId || visibleStageRef.current !== stageId) return;
     applyContent(viewer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stageId, markers, orbitLots, orbitFocus, orbitSurfaces, orbitPins, viewerRef]);
+  }, [stageId, panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins, viewerRef]);
 
   // Precarga conservadora: una sola candidata pequena, durante idle y nunca
   // en conexiones lentas. El browser/CDN sigue siendo el cache principal.

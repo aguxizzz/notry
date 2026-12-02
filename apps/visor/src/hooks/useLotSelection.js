@@ -29,7 +29,7 @@ const isSyntheticMarker = (id) => id.includes('__border__') || id.includes('__ic
  * @param {object} handles - useViewerHandles()
  */
 export function useLotSelection(handles, { annotationsById, stageId, stageNameById, viewMode }) {
-  const { viewerRef, orbitRef } = handles;
+  const { viewerRef, orbitRef, lotLayerRef } = handles;
   const [panel, setPanel] = useState(PANEL_CLOSED);
   const closePanel = useCallback(() => setPanel(PANEL_CLOSED), []);
 
@@ -85,10 +85,15 @@ export function useLotSelection(handles, { annotationsById, stageId, stageNameBy
     const viewer = viewerRef.current;
     if (viewMode === 'panorama' && viewer) {
       orbiting = Boolean(orbitRef.current?.select(id));
-      if (!orbiting) focusMarkerById(viewer, id, getLotPanelInsets());
+      if (!orbiting) {
+        // Con WebGL, la capa conserva el contorno que usa la cámara al encuadrar.
+        const focus = lotLayerRef.current?.getFocus(id);
+        if (focus) focusMarker(viewer, focus, getLotPanelInsets());
+        else focusMarkerById(viewer, id, getLotPanelInsets());
+      }
     }
     setPanel(lotPanel(id, orbiting));
-  }, [annotationsById, stageId, viewMode, viewerRef, orbitRef]);
+  }, [annotationsById, stageId, viewMode, viewerRef, orbitRef, lotLayerRef]);
 
   // "Cerca": lleva la cámara al lugar, sin abrir nada encima.
   const flyToPoi = useCallback((id) => {

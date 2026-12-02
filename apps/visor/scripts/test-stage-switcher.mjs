@@ -48,29 +48,47 @@ async function waitForCommitted(page, name) {
 }
 
 async function testLatestSelectionWins(browser, images) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
   const runtimeErrors = [];
   page.on('pageerror', (error) => runtimeErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('THREE.')) runtimeErrors.push(message.text());
+  });
   const dataUrl = `${BASE_URL}/__tests/latest.json`;
   const stages = [
     stage('a', 'Etapa A', `${BASE_URL}/__tests/a.jpg`, 'general'),
     stage('b', 'Etapa B', `${BASE_URL}/__tests/b.jpg`),
     stage('c', 'Etapa C', `${BASE_URL}/__tests/c.jpg`),
   ];
+  // El relleno recomendado se dibuja en WebGL mientras el número sigue en PSV.
+  // El panorama fixture es de 612×306 y el lote queda cerca del centro.
+  for (const { id, visor } of stages) {
+    visor.annotations = [{
+      id: `lote-${id}`, type: 'polygon', status: 'available', tooltip: `Lote ${id}`,
+      panorama_coordinates: [[288, 162], [324, 162], [324, 184], [288, 184]],
+    }];
+  }
   await fulfillGroup(page, dataUrl, stages);
   for (const [name, body] of Object.entries(images)) {
     await page.route(`${BASE_URL}/__tests/${name}.jpg`, (route) => route.fulfill({
       status: 200, contentType: 'image/jpeg', headers: { 'Access-Control-Allow-Origin': '*' }, body,
     }));
   }
-  await page.goto(`${BASE_URL}/?data=${encodeURIComponent(dataUrl)}`);
+  await page.goto(`${BASE_URL}/?data=${encodeURIComponent(dataUrl)}&lots=gl&lote=lote-a&recommended=lote-a&preview=1`);
   await waitForCommitted(page, 'Etapa A');
+  // El enlace abre la ficha aun con movimiento reducido (vuelo sin órbita).
+  await page.locator('.lp-ficha').waitFor({ state: 'visible' });
+  await page.locator('.lp-ficha-back').click();
+  assert.equal(await page.locator('.psv-marker--lot').count(), 0);
+  assert.equal(await page.locator('.psv-marker--lot-badge').count(), 1);
 
   // Mientras una etapa carga los botones se deshabilitan: cada click espera a
   // que vuelvan a estar habilitados, así que la secuencia es la del usuario.
   for (const name of ['Etapa B', 'Etapa C', 'Etapa A', 'Etapa B']) {
     await stageButton(page, name).click();
     await waitForCommitted(page, name);
+    assert.equal(await page.locator('.psv-marker--lot').count(), 0);
+    assert.equal(await page.locator('.psv-marker--lot-badge').count(), 1);
   }
   assert.equal(await page.locator('[aria-label="Etapa"] button:disabled').count(), 0);
   assert.equal(await page.locator('.stage-transition-error').count(), 0);
