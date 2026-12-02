@@ -981,7 +981,8 @@ export function createMapScene({
       textLayer?.update(camera); // and so do the texts without a fixed angle (amenity names too)
       renderer.render(scene, camera);
       poiLayer.update(); // HTML overlay follows the frame just drawn
-      amenityLayer.update(); // and so do the floating amenity labels, if that's the mode      needsRender = false;
+      amenityLayer.update(); // and so do the floating amenity labels, if that's the mode
+      needsRender = false;
     }
     frame = requestAnimationFrame(tick);
   }
