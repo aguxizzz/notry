@@ -5,6 +5,7 @@ import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
 import { createLotOrbit } from '../lotOrbit.js';
 import { createPanoramaLotLayer, isPanoramaBackdrop, isPanoramaLotShape } from '../panoramaLotLayer.js';
+import { isPanoramaBadge } from '../panoramaBadgeLayer.js';
 import { USE_WEBGL_LOTS } from '../urlParams.js';
 
 const NO_MARKERS = [];
@@ -114,17 +115,20 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
   const panoramaUrl = viewerData?.panoramaUrl ?? null;
   const markers = viewerData?.markers ?? NO_MARKERS;
   // Las superficies de fondo comparten el canvas para quedar debajo de los lotes.
+  // Solo migran los números del panorama: la órbita recibe sus pins aparte.
   const panoramaLayers = useMemo(() => {
     if (!USE_WEBGL_LOTS) return { dom: markers };
     const dom = [];
     const lots = [];
     const backdrop = [];
+    const badges = [];
     for (const marker of markers) {
       if (isPanoramaLotShape(marker)) lots.push(marker);
       else if (isPanoramaBackdrop(marker)) backdrop.push(marker);
+      else if (isPanoramaBadge(marker)) badges.push(marker);
       else dom.push(marker);
     }
-    return { dom, lots, backdrop };
+    return { dom, lots, backdrop, badges };
   }, [markers]);
   const orbitLots = viewerData?.orbitLots ?? null;
   const orbitFocus = viewerData?.orbitFocus ?? null;
@@ -147,9 +151,9 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     const orbit = orbitRef.current;
     let markersOk = applied.markersOk ?? true;
     if (next.panoramaLayers !== applied.panoramaLayers) {
-      const { dom, lots, backdrop } = next.panoramaLayers;
+      const { dom, lots, backdrop, badges } = next.panoramaLayers;
       markersOk = syncMarkers(viewer.getPlugin(MarkersPlugin), applied.panoramaLayers?.dom, dom);
-      lotLayerRef.current?.setMarkers(lots, backdrop);
+      lotLayerRef.current?.setMarkers(lots, backdrop, badges);
     }
     if (next.orbitLots !== applied.orbitLots || next.orbitSurfaces !== applied.orbitSurfaces) {
       orbit?.setLots(next.orbitLots, next.orbitSurfaces);

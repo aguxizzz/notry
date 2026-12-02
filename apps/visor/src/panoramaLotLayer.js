@@ -1,9 +1,10 @@
-// Draws the panorama's lot fills and normalized border chains in PSV's scene.
+// Draws the panorama's lot fills, normalized borders and badges in PSV's scene.
 // Keep projected geometry and focus targets stable while marker paint changes.
 import * as THREE from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { createPanoramaBadgeLayer } from './panoramaBadgeLayer.js';
 
 // PSV's camera is inside the sphere. Subdivide long arcs so large polygons
 // stay near the shell, including when the camera looks across the horizon.
@@ -12,7 +13,7 @@ const MIN_EDGE_DOT = Math.cos(THREE.MathUtils.degToRad(10));
 const OVERLAY = { transparent: true, depthTest: false, depthWrite: false };
 const BORDER_ID_SEPARATOR = '__border__';
 const classes = (marker) => marker.className?.split(/\s+/) ?? [];
-// Only lot fills and borders share this class. Badges still use PSV markers.
+// Only lot fills and borders share this class. Badges use their own batch.
 export const isPanoramaLotShape = (marker) => classes(marker).includes('psv-marker--lot');
 
 /** Put consecutive vertices on the same side of the panorama seam for Earcut. */
@@ -149,7 +150,7 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
     return entry;
   });
 
-  // Keep the existing layer order: backdrop, lots, then HTML badges/POIs.
+  // Keep the existing layer order: backdrop, lots, then badges and POIs.
   const order = backdrop ? 1 : 3;
   const meshes = [];
   let fillMesh;
@@ -252,6 +253,7 @@ export function isPanoramaBackdrop(marker) {
 /** Owned by the viewer session. Orbit renders a separate scene in the same canvas. */
 export function createPanoramaLotLayer(viewer, { lite }) {
   const group = new THREE.Group();
+  const badgeLayer = createPanoramaBadgeLayer(viewer, group);
   let prevTexture = null;
   let prevBackdrop = [];
   let prevLots = [];
@@ -281,7 +283,7 @@ export function createPanoramaLotLayer(viewer, { lite }) {
   }
 
   return {
-    setMarkers(lots, backdrop) {
+    setMarkers(lots, backdrop, badges = []) {
       // Texture changes invalidate PSV's pixel projection, even for identical coordinates.
       const texture = viewer.state.textureData;
       const textureChanged = prevTexture !== texture;
@@ -308,6 +310,7 @@ export function createPanoramaLotLayer(viewer, { lite }) {
         entry.marker = lots[i];
         lotBatch.paintEntry(entry, hovered, selected, selectedAccent);
       });
+      badgeLayer.setMarkers(badges, textureChanged);
       prevLots = lots;
       prevTexture = texture;
       viewer.needsUpdate();
@@ -332,6 +335,7 @@ export function createPanoramaLotLayer(viewer, { lite }) {
       viewer.needsUpdate();
     },
     destroy() {
+      badgeLayer.destroy();
       if (lotBatch) disposeMeshes(lotBatch.meshes);
       disposeMeshes(backdropMeshes);
       viewer.renderer.removeObject(group);

@@ -49,6 +49,20 @@ async function waitForCommitted(page, name) {
 
 async function testLatestSelectionWins(browser, images) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  // Verifica que la GPU reciba el dibujo de las insignias, además de revisar el DOM.
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const draw = gl.drawElementsInstanced;
+    gl.drawElementsInstanced = function (mode, count, type, offset, instances) {
+      if (count === 6 && instances > 1) {
+        const program = this.getParameter(this.CURRENT_PROGRAM);
+        if (program && this.getUniformLocation(program, 'uViewport') && this.getUniformLocation(program, 'uAtlas')) {
+          window.drewLotBadges = true;
+        }
+      }
+      return draw.call(this, mode, count, type, offset, instances);
+    };
+  });
   const runtimeErrors = [];
   page.on('pageerror', (error) => runtimeErrors.push(error.message));
   page.on('console', (message) => {
@@ -60,7 +74,7 @@ async function testLatestSelectionWins(browser, images) {
     stage('b', 'Etapa B', `${BASE_URL}/__tests/b.jpg`),
     stage('c', 'Etapa C', `${BASE_URL}/__tests/c.jpg`),
   ];
-  // El relleno recomendado se dibuja en WebGL mientras el número sigue en PSV.
+  // El relleno recomendado y el número se dibujan en WebGL.
   // El panorama fixture es de 612×306 y el lote queda cerca del centro.
   for (const { id, visor } of stages) {
     visor.annotations = [{
@@ -79,8 +93,9 @@ async function testLatestSelectionWins(browser, images) {
   // El enlace abre la ficha aun con movimiento reducido (vuelo sin órbita).
   await page.locator('.lp-ficha').waitFor({ state: 'visible' });
   await page.locator('.lp-ficha-back').click();
+  await page.waitForFunction(() => window.drewLotBadges);
   assert.equal(await page.locator('.psv-marker--lot').count(), 0);
-  assert.equal(await page.locator('.psv-marker--lot-badge').count(), 1);
+  assert.equal(await page.locator('.psv-marker--lot-badge').count(), 0);
 
   // Mientras una etapa carga los botones se deshabilitan: cada click espera a
   // que vuelvan a estar habilitados, así que la secuencia es la del usuario.
@@ -88,11 +103,16 @@ async function testLatestSelectionWins(browser, images) {
     await stageButton(page, name).click();
     await waitForCommitted(page, name);
     assert.equal(await page.locator('.psv-marker--lot').count(), 0);
-    assert.equal(await page.locator('.psv-marker--lot-badge').count(), 1);
+    assert.equal(await page.locator('.psv-marker--lot-badge').count(), 0);
   }
   assert.equal(await page.locator('[aria-label="Etapa"] button:disabled').count(), 0);
   assert.equal(await page.locator('.stage-transition-error').count(), 0);
   assert.deepEqual(runtimeErrors, []);
+
+  // La ruta sin el flag debe seguir montando los mismos números en PSV.
+  await page.goto(`${BASE_URL}/?data=${encodeURIComponent(dataUrl)}&preview=1`);
+  await waitForCommitted(page, 'Etapa A');
+  assert.equal(await page.locator('.psv-marker--lot-badge').count(), 1);
   await page.close();
 }
 

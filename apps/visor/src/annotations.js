@@ -68,6 +68,11 @@ const BADGE_STATUS_FILL_COLORS = {
   unavailable: '#8a5a35',
 };
 
+// PSV, la órbita y WebGL comparten las medidas y los colores del badge.
+const BADGE_HEIGHT = 72;
+export const BADGE_FONT_SIZE = 25;
+export const BADGE_FONT_FAMILY = 'Oswald, sans-serif';
+
 /**
  * Builds an HTML string for a lote badge overlay: a short code/number
  * centered on a white circle. Si el texto tiene más de 2 caracteres, el
@@ -84,25 +89,31 @@ const BADGE_STATUS_FILL_COLORS = {
  * solo cuando `useStatusColors` está activo (branding.lote_badge_colors).
  */
 export function getLoteBadgeSvg(label, style = 'default', statusKey = null, useStatusColors = false) {
-  const safeLabel = String(label).slice(0, 4).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-  const height = 72;
+  const text = String(label).slice(0, 4);
+  const safeLabel = escapeHtml(text);
+  const height = BADGE_HEIGHT;
   const width = safeLabel.length > 2 ? height + (safeLabel.length - 2) * 20 : height;
-  const fontSize = 25;
+  const fontSize = BADGE_FONT_SIZE;
   const isPill = width !== height;
 
   if (style === 'ghost') {
+    const textColor = '#ffffff';
+    const shapePaint = { inset: isPill ? 3 : 9, fill: textColor, fillAlpha: 0, stroke: textColor, strokeWidth: 4, strokeAlpha: 1 };
     const shape = isPill
-      ? `<rect x="3" y="3" width="${width - 6}" height="${height - 6}" rx="${(height - 6) / 2}" fill="none" stroke="#ffffff" stroke-width="4"/>`
-      : `<circle cx="${width / 2}" cy="${height / 2}" r="27" fill="none" stroke="#ffffff" stroke-width="4"/>`;
+      ? `<rect x="3" y="3" width="${width - 6}" height="${height - 6}" rx="${(height - 6) / 2}" fill="none" stroke="${shapePaint.stroke}" stroke-width="${shapePaint.strokeWidth}"/>`
+      : `<circle cx="${width / 2}" cy="${height / 2}" r="${height / 2 - shapePaint.inset}" fill="none" stroke="${shapePaint.stroke}" stroke-width="${shapePaint.strokeWidth}"/>`;
     const html = `<svg viewBox="0 0 ${width} ${height}" style="overflow:visible;filter:drop-shadow(0 2px 4px rgba(0,0,0,.65))" xmlns="http://www.w3.org/2000/svg">
       ${shape}
-      <text x="${width / 2}" y="${height / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-family="Oswald, sans-serif" font-weight="700" font-size="${fontSize}" fill="#ffffff" style="paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:5px;stroke-linejoin:round">${safeLabel}</text>
+      <text x="${width / 2}" y="${height / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-family="${BADGE_FONT_FAMILY}" font-weight="700" font-size="${fontSize}" fill="${textColor}" style="paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:5px;stroke-linejoin:round">${safeLabel}</text>
     </svg>`;
-    return { html, width, height };
+    return { html, width, height, paint: { text, textColor, shape: shapePaint, ghost: true } };
   }
 
   if (style === 'status_ring') {
     const ringColor = STATUS_COLORS[statusKey] ?? '#9ca3af';
+    const textColor = '#1f2937';
+    // El anillo exterior ocupa todo el borde: la línea WebGL va por dentro.
+    const shapePaint = { inset: isPill ? 0 : 6, fill: '#ffffff', fillAlpha: 1, stroke: ringColor, strokeWidth: 5, strokeAlpha: 1, innerStroke: true };
     const shape = isPill
       ? `<rect x="0" y="0" width="${width}" height="${height}" rx="${height / 2}" fill="${ringColor}"/>
          <rect x="5" y="5" width="${width - 10}" height="${height - 10}" rx="${(height - 10) / 2}" fill="white"/>`
@@ -110,15 +121,16 @@ export function getLoteBadgeSvg(label, style = 'default', statusKey = null, useS
          <circle cx="${width / 2}" cy="${height / 2}" r="25" fill="white"/>`;
     const html = `<svg viewBox="0 0 ${width} ${height}" style="overflow:visible" xmlns="http://www.w3.org/2000/svg">
       ${shape}
-      <text x="${width / 2}" y="${height / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-family="Oswald, sans-serif" font-weight="700" font-size="${fontSize}" fill="#1f2937">${safeLabel}</text>
+      <text x="${width / 2}" y="${height / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-family="${BADGE_FONT_FAMILY}" font-weight="700" font-size="${fontSize}" fill="${textColor}">${safeLabel}</text>
     </svg>`;
-    return { html, width, height };
+    return { html, width, height, paint: { text, textColor, shape: shapePaint } };
   }
 
   const fillColor = (useStatusColors && BADGE_STATUS_FILL_COLORS[statusKey]) || 'white';
   const isColored = fillColor !== 'white';
   const textColor = isColored ? '#ffffff' : '#1f2937';
-  const strokeColor = isColored ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.2)';
+  const shapePaint = { inset: isPill ? 1.5 : 7, fill: fillColor, fillAlpha: 0.94, stroke: '#000000', strokeWidth: 2, strokeAlpha: isColored ? 0.25 : 0.2 };
+  const strokeColor = `rgba(0,0,0,${shapePaint.strokeAlpha})`;
   const shape = width === height
     ? `<circle cx="${width / 2}" cy="${height / 2}" r="29" fill="${fillColor}" opacity="0.94"/>
        <circle cx="${width / 2}" cy="${height / 2}" r="29" fill="none" stroke="${strokeColor}" stroke-width="2"/>`
@@ -126,9 +138,9 @@ export function getLoteBadgeSvg(label, style = 'default', statusKey = null, useS
        <rect x="1.5" y="1.5" width="${width - 3}" height="${height - 3}" rx="${(height - 3) / 2}" fill="none" stroke="${strokeColor}" stroke-width="2"/>`;
   const html = `<svg viewBox="0 0 ${width} ${height}" style="overflow:visible" xmlns="http://www.w3.org/2000/svg">
     ${shape}
-    <text x="${width / 2}" y="${height / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-family="Oswald, sans-serif" font-weight="700" font-size="${fontSize}" fill="${textColor}">${safeLabel}</text>
+    <text x="${width / 2}" y="${height / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-family="${BADGE_FONT_FAMILY}" font-weight="700" font-size="${fontSize}" fill="${textColor}">${safeLabel}</text>
   </svg>`;
-  return { html, width, height };
+  return { html, width, height, paint: { text, textColor, shape: shapePaint } };
 }
 
 /**
@@ -383,6 +395,8 @@ export function annotationsToMarkers(annotations, snapThreshold = 5, loteLabels 
             tooltip: null,
             scale: [0.5, 1.5],
             className: 'psv-marker--lot-badge',
+            // Datos de la insignia para WebGL, sin volver a leer el SVG.
+            data: { lotBadge: { ...badge.paint, width: badge.width, height: badge.height } },
             // opacity explícita: PSV mezcla el style nuevo sobre el viejo al
             // actualizar, y sin esto el badge quedaría apagado al quitar el filtro.
             style: { pointerEvents: 'none', opacity: 1 },
