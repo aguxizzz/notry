@@ -264,8 +264,12 @@ export function createAmenityLayer(items, { pixelRatio = 1, labels: labelMode = 
     const wc = walls.geom.getAttribute('color');
     walls.top.forEach((top, i) => { const s = top ? 1 : WALL_FOOT_SHADE; wc.setXYZ(i, s, s, s); });
     roofs.geom.getAttribute('color').array.fill(1);
-    const wallMat = new THREE.MeshLambertMaterial({ color: WALL_COLOR, vertexColors: true });
-    const roofMat = new THREE.MeshLambertMaterial({ color: AMENITY_ROOF_COLOR, vertexColors: true });
+    // Opaque but flagged transparent, like buildingLayer and lotBlock: three
+    // draws all opaque meshes before any transparent one, so as opaque the
+    // verdes and manzanas (transparent, no depth test) painted over them.
+    const solid = { vertexColors: true, transparent: true, opacity: 1, depthWrite: true };
+    const wallMat = new THREE.MeshLambertMaterial({ color: WALL_COLOR, ...solid });
+    const roofMat = new THREE.MeshLambertMaterial({ color: AMENITY_ROOF_COLOR, ...solid });
     for (const mesh of [new THREE.Mesh(walls.geom, wallMat), new THREE.Mesh(roofs.geom, roofMat)]) {
       mesh.renderOrder = ORDER.building;
       group.add(mesh);
