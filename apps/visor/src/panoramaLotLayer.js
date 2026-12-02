@@ -1,5 +1,5 @@
 // Draws the panorama's lot fills and normalized border chains in PSV's scene.
-// Marker configs are the source of truth for geometry, visibility and paint.
+// Keep projected geometry and focus targets stable while marker paint changes.
 import * as THREE from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -10,6 +10,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 const RADIUS = 10;
 const MIN_EDGE_DOT = Math.cos(THREE.MathUtils.degToRad(10));
 const OVERLAY = { transparent: true, depthTest: false, depthWrite: false };
+const BORDER_ID_SEPARATOR = '__border__';
 const classes = (marker) => marker.className?.split(/\s+/) ?? [];
 // Only lot fills and borders share this class. Badges still use PSV markers.
 export const isPanoramaLotShape = (marker) => classes(marker).includes('psv-marker--lot');
@@ -29,7 +30,7 @@ function midpoint(a, b) {
 }
 
 /** Split the longest edge first. Neighbors bisect shared edges the same way. */
-function appendTriangle(a, b, c, positions, colors, rgba) {
+function appendTriangle(a, b, c, positions) {
   const ab = a.dot(b);
   const bc = b.dot(c);
   const ca = c.dot(a);
@@ -37,18 +38,17 @@ function appendTriangle(a, b, c, positions, colors, rgba) {
   if (shortestDot >= MIN_EDGE_DOT) {
     for (const p of [a, b, c]) {
       positions.push(p.x * RADIUS, p.y * RADIUS, p.z * RADIUS);
-      colors.push(...rgba);
     }
     return;
   }
   if (shortestDot < ab) {
-    if (shortestDot === bc) return appendTriangle(b, c, a, positions, colors, rgba);
-    return appendTriangle(c, a, b, positions, colors, rgba);
+    if (shortestDot === bc) return appendTriangle(b, c, a, positions);
+    return appendTriangle(c, a, b, positions);
   }
   const mid = midpoint(a, b);
   if (!mid.lengthSq()) return; // Antipodal points have no unique connecting arc.
-  appendTriangle(a, mid, c, positions, colors, rgba);
-  appendTriangle(mid, b, c, positions, colors, rgba);
+  appendTriangle(a, mid, c, positions);
+  appendTriangle(mid, b, c, positions);
 }
 
 function appendSegment(a, b, positions) {
@@ -72,22 +72,43 @@ function readPaint(paint, opacity = 1) {
   return [color.r, color.g, color.b, opacity * (rgba ? Number(rgba[2]) : 1)];
 }
 
-/** Build a batch of fills and a line batch per stroke style. */
-function buildMeshes(viewer, markers, focus, { backdrop, lite }) {
+/** Keep Three's screen-space line projection and give each segment its own paint. */
+function createStrokeMaterial() {
+  const material = new LineMaterial(OVERLAY);
+  // LineMaterial uses uniform color, opacity and width. Per-segment attributes
+  // let filtered and highlighted borders stay in one draw call as paint changes.
+  material.vertexShader = material.vertexShader
+    .replace('uniform float linewidth;', 'attribute float instanceWidth;\n#define linewidth instanceWidth\nattribute vec4 instancePaint;\nvarying vec4 vPaint;')
+    .replace('void main() {', 'void main() {\nvPaint = instancePaint;');
+  material.fragmentShader = material.fragmentShader
+    .replace('uniform vec3 diffuse;', 'varying vec4 vPaint;')
+    .replace('float alpha = opacity;', 'float alpha = vPaint.a;')
+    .replace('vec4 diffuseColor = vec4( diffuse, alpha );', 'vec4 diffuseColor = vPaint;');
+  return material;
+}
+
+function dynamicPaint(attribute) {
+  // Three uploads the full buffer once. Clear pending ranges after that upload, too.
+  return attribute.setUsage(THREE.DynamicDrawUsage).onUpload(() => attribute.clearUpdateRanges());
+}
+
+/** Project shapes once and index the paint ranges belonging to each lot. */
+function buildBatch(viewer, markers, { backdrop, lite }) {
   const { dataHelper } = viewer;
   const pano = viewer.state.textureData.panoData;
-  const positions = [];
-  const colors = [];
-  const strokes = new Map();
-  for (const marker of markers) {
+  const fillPositions = [];
+  const strokePositions = [];
+  const focus = new Map();
+  const byLot = new Map();
+  const entries = markers.map((marker) => {
     const points = marker.polygonPixels ?? marker.polylinePixels;
-    if (!points?.length || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) continue;
+    if (!points?.length || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return null;
 
     // PSV accounts for cropped textures and panorama pose before projecting.
     const angles = points.map(([textureX, textureY]) => dataHelper.textureCoordsToSphericalCoords({ textureX, textureY }));
     const directions = angles.map((position) => dataHelper.sphericalCoordsToVector3(position).normalize());
-    const paint = marker.svgStyle ?? {};
-    const recommended = classes(marker).includes('psv-marker--lot-recommended');
+    const fillStart = fillPositions.length / 3;
+    const strokeStart = strokePositions.length / 6;
 
     if (marker.polygonPixels) {
       if (!backdrop) {
@@ -98,49 +119,63 @@ function buildMeshes(viewer, markers, focus, { backdrop, lite }) {
           state: { position: dataHelper.vector3ToSphericalCoords(center.normalize()) },
         });
       }
-      const rgba = readPaint(recommended ? 'rgba(197,160,89,0.42)' : paint.fill, paint.fillOpacity);
-      if (marker.visible !== false && rgba[3] > 0) {
-        // Partial panoramas have no visible seam to unwrap.
-        const ring = pano.croppedWidth === pano.fullWidth
-          ? unwrapRing(points, pano.fullWidth)
-          : points.map(([x, y]) => new THREE.Vector2(x, y));
-        for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(ring, [])) {
-          appendTriangle(directions[a], directions[b], directions[c], positions, colors, rgba);
-        }
+      // Even transparent fills need triangles for filters and highlights.
+      const ring = pano.croppedWidth === pano.fullWidth
+        ? unwrapRing(points, pano.fullWidth)
+        : points.map(([x, y]) => new THREE.Vector2(x, y));
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(ring, [])) {
+        appendTriangle(directions[a], directions[b], directions[c], fillPositions);
       }
     }
 
-    const stroke = recommended && lite ? 'rgba(197,160,89,0.95)' : paint.stroke;
-    if (marker.visible === false || !stroke || stroke === 'none') continue;
-    const linewidth = Number(paint.strokeWidth ?? 1);
-    const key = `${linewidth}:${stroke}`;
-    if (!strokes.has(key)) strokes.set(key, { stroke, linewidth, positions: [] });
-    const segments = strokes.get(key).positions;
-    for (let i = 1; i < directions.length; i += 1) appendSegment(directions[i - 1], directions[i], segments);
-    if (marker.polygonPixels) appendSegment(directions.at(-1), directions[0], segments);
-  }
+    // Lot borders come from the normalized chains, with shared edges drawn once.
+    const stroke = marker.svgStyle?.stroke;
+    if (marker.polylinePixels || (backdrop && stroke && stroke !== 'none')) {
+      for (let i = 1; i < directions.length; i += 1) appendSegment(directions[i - 1], directions[i], strokePositions);
+      if (marker.polygonPixels) appendSegment(directions.at(-1), directions[0], strokePositions);
+    }
+
+    const entry = {
+      fillStart, fillEnd: fillPositions.length / 3,
+      strokeStart, strokeEnd: strokePositions.length / 6,
+    };
+    if (!backdrop) {
+      const markerId = String(marker.id);
+      const borderIndex = markerId.lastIndexOf(BORDER_ID_SEPARATOR);
+      entry.lotId = marker.polylinePixels && borderIndex !== -1 ? markerId.slice(0, borderIndex) : markerId;
+      if (!byLot.has(entry.lotId)) byLot.set(entry.lotId, []);
+      byLot.get(entry.lotId).push(entry);
+    }
+    return entry;
+  });
 
   // Keep the existing layer order: backdrop, lots, then HTML badges/POIs.
   const order = backdrop ? 1 : 3;
   const meshes = [];
-  if (positions.length) {
+  let fillMesh;
+  let visibleFills = 0;
+  let fillPaint;
+  let strokePaint;
+  let strokeWidth;
+  if (fillPositions.length) {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
-    const fill = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    fillPaint = dynamicPaint(new THREE.BufferAttribute(new Float32Array(fillPositions.length / 3 * 4), 4));
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(fillPositions, 3));
+    geometry.setAttribute('color', fillPaint);
+    fillMesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       ...OVERLAY, vertexColors: true, side: THREE.DoubleSide, forceSinglePass: true,
     }));
-    fill.renderOrder = order;
-    meshes.push(fill);
+    fillMesh.renderOrder = order;
+    meshes.push(fillMesh);
   }
-  for (const batch of strokes.values()) {
-    if (!batch.positions.length) continue;
-    const [r, g, b, opacity] = readPaint(batch.stroke);
-    const geometry = new LineSegmentsGeometry().setPositions(batch.positions);
-    const material = new LineMaterial({
-      ...OVERLAY, color: new THREE.Color(r, g, b), opacity, linewidth: batch.linewidth,
-    });
-    const lines = new LineSegments2(geometry, material);
+  if (strokePositions.length) {
+    const count = strokePositions.length / 6;
+    strokePaint = dynamicPaint(new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
+    strokeWidth = dynamicPaint(new THREE.InstancedBufferAttribute(new Float32Array(count), 1));
+    const geometry = new LineSegmentsGeometry().setPositions(strokePositions);
+    geometry.setAttribute('instancePaint', strokePaint);
+    geometry.setAttribute('instanceWidth', strokeWidth);
+    const lines = new LineSegments2(geometry, createStrokeMaterial());
     // Screen-space line width can extend outside the geometry's world bounds.
     lines.frustumCulled = false;
     lines.renderOrder = order + 1;
@@ -148,7 +183,65 @@ function buildMeshes(viewer, markers, focus, { backdrop, lite }) {
   }
   // PSV's click raycaster should still hit the panorama and its own objects.
   for (const mesh of meshes) mesh.raycast = () => {};
-  return meshes;
+
+  function paintEntry(entry, hovered, selected, accent) {
+    const marker = entry.marker;
+    const paint = marker.svgStyle ?? {};
+    const classNames = classes(marker);
+    const recommended = classNames.includes('psv-marker--lot-recommended');
+    const dimmed = classNames.includes('psv-marker--lot-dimmed');
+    const isSelected = entry.lotId != null && entry.lotId === selected;
+    const isHovered = entry.lotId != null && entry.lotId === hovered;
+    const visible = marker.visible !== false;
+
+    if (entry.fillEnd > entry.fillStart) {
+      const hoverFill = recommended ? 'rgba(197,160,89,0.58)' : 'rgba(255,255,255,0.3)';
+      const highlightedFill = isHovered ? hoverFill : paint.fill;
+      const fill = isSelected ? accent : highlightedFill;
+      const opacity = visible ? (isSelected ? 0.3 : paint.fillOpacity ?? 1) : 0;
+      const painted = writePaint(fillPaint, entry.fillStart, entry.fillEnd, entry.fill, fill, opacity);
+      // Default lots are transparent. Skip the entire fill draw until one needs paint.
+      visibleFills += Number(painted.alpha > 0) - Number(entry.fill?.alpha > 0);
+      fillMesh.visible = visibleFills > 0;
+      entry.fill = painted;
+    }
+    if (entry.strokeEnd > entry.strokeStart) {
+      // Low-end devices use a gold stroke in place of the SVG glow.
+      const goldStroke = recommended && lite && !dimmed;
+      const hoverStroke = isHovered ? '#fff' : paint.stroke;
+      const highlightedStroke = goldStroke ? 'rgba(197,160,89,0.95)' : hoverStroke;
+      const stroke = isSelected ? accent : highlightedStroke;
+      entry.stroke = writePaint(strokePaint, entry.strokeStart, entry.strokeEnd, entry.stroke, stroke, visible ? 1 : 0);
+      const width = Number(paint.strokeWidth ?? 1);
+      if (width !== entry.width) {
+        strokeWidth.array.fill(width, entry.strokeStart, entry.strokeEnd);
+        strokeWidth.addUpdateRange(entry.strokeStart, entry.strokeEnd - entry.strokeStart);
+        strokeWidth.needsUpdate = true;
+        entry.width = width;
+      }
+    }
+  }
+
+  return { meshes, focus, byLot, entries, paintEntry };
+}
+
+/** Send only the changed portion of the paint buffer back to the GPU. */
+function writePaint(attribute, start, end, previous, color, opacity) {
+  if (previous?.color === color && previous?.opacity === opacity) return previous;
+  const rgba = readPaint(color, opacity);
+  for (let i = start * 4; i < end * 4; i += 4) attribute.array.set(rgba, i);
+  attribute.addUpdateRange(start * 4, (end - start) * 4);
+  attribute.needsUpdate = true;
+  return { color, opacity, alpha: rgba[3] };
+}
+
+/** Styled marker copies retain the original coordinate arrays. */
+function sameGeometry(previous, next) {
+  return previous.length === next.length && previous.every((marker, i) => (
+    marker.id === next[i].id
+    && marker.polygonPixels === next[i].polygonPixels
+    && marker.polylinePixels === next[i].polylinePixels
+  ));
 }
 
 export function isPanoramaBackdrop(marker) {
@@ -159,11 +252,14 @@ export function isPanoramaBackdrop(marker) {
 /** Owned by the viewer session. Orbit renders a separate scene in the same canvas. */
 export function createPanoramaLotLayer(viewer, { lite }) {
   const group = new THREE.Group();
-  const focus = new Map();
   let prevTexture = null;
   let prevBackdrop = [];
+  let prevLots = [];
   let backdropMeshes = [];
-  let lotMeshes = [];
+  let lotBatch = null;
+  let hovered = null;
+  let selected = null;
+  let selectedAccent = '#c5a059';
   viewer.renderer.addObject(group);
 
   function disposeMeshes(meshes) {
@@ -174,31 +270,69 @@ export function createPanoramaLotLayer(viewer, { lite }) {
     }
   }
 
+  // Highlight only the previous and next lot, including their border chains.
+  function repaintLots(previous, next) {
+    for (const id of new Set([previous, next])) {
+      for (const entry of lotBatch?.byLot.get(id) ?? []) {
+        lotBatch.paintEntry(entry, hovered, selected, selectedAccent);
+      }
+    }
+    viewer.needsUpdate();
+  }
+
   return {
     setMarkers(lots, backdrop) {
-      // The backdrop is stable across filtering and has its own batches.
+      // Texture changes invalidate PSV's pixel projection, even for identical coordinates.
       const texture = viewer.state.textureData;
-      if (prevTexture !== texture || prevBackdrop.length !== backdrop.length
+      const textureChanged = prevTexture !== texture;
+      if (textureChanged || prevBackdrop.length !== backdrop.length
         || prevBackdrop.some((marker, i) => marker !== backdrop[i])) {
         disposeMeshes(backdropMeshes);
-        backdropMeshes = buildMeshes(viewer, backdrop, focus, { backdrop: true, lite });
+        const batch = buildBatch(viewer, backdrop, { backdrop: true, lite });
+        batch.entries.forEach((entry, i) => {
+          if (!entry) return;
+          entry.marker = backdrop[i];
+          batch.paintEntry(entry);
+        });
+        backdropMeshes = batch.meshes;
         for (const mesh of backdropMeshes) group.add(mesh);
         prevBackdrop = backdrop;
-        prevTexture = texture;
       }
-      disposeMeshes(lotMeshes);
-      focus.clear();
-      lotMeshes = buildMeshes(viewer, lots, focus, { backdrop: false, lite });
-      for (const mesh of lotMeshes) group.add(mesh);
+      if (!lotBatch || textureChanged || !sameGeometry(prevLots, lots)) {
+        if (lotBatch) disposeMeshes(lotBatch.meshes);
+        lotBatch = buildBatch(viewer, lots, { backdrop: false, lite });
+        for (const mesh of lotBatch.meshes) group.add(mesh);
+      }
+      lotBatch.entries.forEach((entry, i) => {
+        if (!entry || entry.marker === lots[i]) return;
+        entry.marker = lots[i];
+        lotBatch.paintEntry(entry, hovered, selected, selectedAccent);
+      });
+      prevLots = lots;
+      prevTexture = texture;
       viewer.needsUpdate();
     },
-    getFocus: (id) => focus.get(id),
+    getFocus: (id) => lotBatch?.focus.get(id),
+    setHovered(id) {
+      if (id === hovered) return;
+      const previous = hovered;
+      hovered = id;
+      repaintLots(previous, id);
+    },
+    setSelected(id, accent = '#c5a059') {
+      if (id === selected && accent === selectedAccent) return;
+      const previous = selected;
+      selected = id;
+      selectedAccent = accent;
+      repaintLots(previous, id);
+    },
     setVisible(visible) {
+      if (group.visible === visible) return;
       group.visible = visible;
       viewer.needsUpdate();
     },
     destroy() {
-      disposeMeshes(lotMeshes);
+      if (lotBatch) disposeMeshes(lotBatch.meshes);
       disposeMeshes(backdropMeshes);
       viewer.renderer.removeObject(group);
     },

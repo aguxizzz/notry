@@ -104,13 +104,16 @@ export function useLotSelection(handles, { annotationsById, stageId, stageNameBy
   }, [viewMode, viewerRef]);
 
   // Hover en una fila de la lista (escritorio): resalta el lote en la foto sin
-  // mover la cámara. Va directo al DOM de PSV (y a la órbita) en vez de pasar
-  // por los markers: cambiarlos re-aplica la etapa entera.
+  // mover la cámara. La órbita y WebGL actualizan el resaltado de su capa.
   const hoveredLotRef = useRef(null);
   const hoverLot = useCallback((id) => {
     if (hoveredLotRef.current === id) return;
     hoveredLotRef.current = id;
     orbitRef.current?.highlight(id);
+    if (lotLayerRef.current) {
+      lotLayerRef.current.setHovered(id);
+      return;
+    }
     const viewer = viewerRef.current;
     if (!viewer) return;
     viewer.container.querySelectorAll('.is-row-hover').forEach((el) => el.classList.remove('is-row-hover'));
@@ -121,7 +124,7 @@ export function useLotSelection(handles, { annotationsById, stageId, stageNameBy
         if (mid === id || mid.startsWith(`${id}__border__`)) marker.domElement?.classList.add('is-row-hover');
       }
     } catch (_) { /* sin markers todavía */ }
-  }, [orbitRef, viewerRef]);
+  }, [orbitRef, viewerRef, lotLayerRef]);
 
   // Cerrar la ficha (X, Esc, envío del form, cambio de etapa) vuelve al dron.
   useEffect(() => {

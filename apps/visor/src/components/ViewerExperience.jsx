@@ -128,6 +128,8 @@ export default function ViewerExperience() {
   useViewer(handles, viewerData, {
     preloadCandidates,
     homePosition,
+    // Si la ficha abre sin órbita, el lote elegido se resalta en el panorama.
+    selectedLotId: selection.selectedLotId,
     onMarkerSelect: selection.handleMarkerSelect,
     onMarkerUnselect: closePanel,
     onPositionChange,
@@ -140,9 +142,11 @@ export default function ViewerExperience() {
 
   const { goToStage: showStage } = nav;
   const goToStage = useCallback((stageId) => {
+    // El resaltado de la fila pertenece a la etapa que se está dejando.
+    hoverLot(null);
     closePanel();
     showStage(stageId);
-  }, [closePanel, showStage]);
+  }, [hoverLot, closePanel, showStage]);
 
   // Desde la lista (o el link directo) la ficha tiene que quedar a la vista.
   const openLotFromList = useCallback((id) => {

@@ -93,12 +93,12 @@ export function useViewerHandles() {
  * @param {ReturnType<typeof useViewerHandles>} handles
  * @param {object|null} viewerData - etapa a mostrar (null = sin panorama)
  * @param {object} options
- *   preloadCandidates, homePosition y los callbacks onMarkerSelect,
+ *   preloadCandidates, homePosition, selectedLotId y los callbacks onMarkerSelect,
  *   onMarkerUnselect, onPositionChange, onStageReady, onStageError,
  *   onStageProgress, onLotPick (click en otro lote en órbita) y
  *   getOrbitInsets (lo que tapa la interfaz, para encuadrar en órbita).
  */
-export function useViewer(handles, viewerData, { preloadCandidates = [], homePosition = null, ...callbacks } = {}) {
+export function useViewer(handles, viewerData, { preloadCandidates = [], homePosition = null, selectedLotId = null, ...callbacks } = {}) {
   const { containerRef, viewerRef, orbitRef, lotLayerRef } = handles;
   const sessionRef = useRef(0);
   const requestRef = useRef(0);
@@ -138,7 +138,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
   // pasar por setPanorama.
   const contentRef = useRef(null);
   useLayoutEffect(() => {
-    contentRef.current = { panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins };
+    contentRef.current = { panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins, selectedLotId };
   });
   const appliedRef = useRef({});
   const applyContent = (viewer) => {
@@ -156,6 +156,13 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     }
     if (next.orbitFocus !== applied.orbitFocus) orbit?.setFocus(next.orbitFocus);
     if (next.orbitPins !== applied.orbitPins) orbit?.setPins(next.orbitPins);
+    // La ficha usa el mismo color de selección que la órbita cuando hay vuelo simple.
+    if (lotLayerRef.current && next.selectedLotId !== applied.selectedLotId) {
+      const accent = next.selectedLotId
+        ? getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
+        : '';
+      lotLayerRef.current.setSelected(next.selectedLotId, accent || undefined);
+    }
     appliedRef.current = { ...next, markersOk };
     return markersOk;
   };
@@ -309,14 +316,14 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stageId, panoramaUrl, homePosition, requestNonce, viewerRef, orbitRef, lotLayerRef]);
 
-  // Cambios de contenido con la etapa ya visible (filtros, recomendados).
+  // Cambios de contenido con la etapa ya visible (filtros, recomendados, ficha).
   // Mientras carga no se toca nada: la carga aplica lo último al terminar.
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer || !stageId || visibleStageRef.current !== stageId) return;
     applyContent(viewer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stageId, panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins, viewerRef]);
+  }, [stageId, panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins, selectedLotId, viewerRef]);
 
   // Precarga conservadora: una sola candidata pequena, durante idle y nunca
   // en conexiones lentas. El browser/CDN sigue siendo el cache principal.

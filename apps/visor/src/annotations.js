@@ -503,7 +503,9 @@ export function styleLotMarkers(markers, { lotIds, recommendedIds = null, focusM
 
     if (kind === 'badge') return isDimmed ? { ...m, style: { ...m.style, opacity: 0.28 } } : m;
     if (!isRecommended && !isMuted && !isDimmed) return m;
-    const className = `${m.className}${isRecommended ? ' psv-marker--lot-recommended' : isMuted ? ' psv-marker--lot-muted' : ''}`;
+    // WebGL needs the filter state when choosing the low-end recommended stroke.
+    const focusClass = isRecommended ? ' psv-marker--lot-recommended' : isMuted ? ' psv-marker--lot-muted' : '';
+    const className = `${m.className}${focusClass}${isDimmed ? ' psv-marker--lot-dimmed' : ''}`;
     if (!kind) {
       const fill = isDimmed ? DIM_FILL : isRecommended ? 'rgba(197,160,89,0.42)' : 'rgba(160,160,160,0.20)';
       return { ...m, className, svgStyle: { ...m.svgStyle, fill } };
