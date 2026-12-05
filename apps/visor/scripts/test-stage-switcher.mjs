@@ -77,9 +77,10 @@ async function testLatestSelectionWins(browser, images) {
   // El relleno recomendado y el número se dibujan en WebGL.
   // El panorama fixture es de 612×306 y el lote queda cerca del centro.
   for (const { id, visor } of stages) {
+    visor.homeYaw = 0;
     visor.annotations = [{
       id: `lote-${id}`, type: 'polygon', status: 'available', tooltip: `Lote ${id}`,
-      panorama_coordinates: [[288, 162], [324, 162], [324, 184], [288, 184]],
+      panorama_coordinates: [[288, 142], [324, 142], [324, 164], [288, 164]],
     }];
   }
   await fulfillGroup(page, dataUrl, stages);
@@ -105,6 +106,19 @@ async function testLatestSelectionWins(browser, images) {
     assert.equal(await page.locator('.psv-marker--lot').count(), 0);
     assert.equal(await page.locator('.psv-marker--lot-badge').count(), 0);
   }
+  // La cámara vuelve al centro en cada etapa. La ficha debe abrir al tocar
+  // el lote de la foto nueva y cerrar al tocar el fondo.
+  const panorama = await page.locator('.psv-canvas-container').boundingBox();
+  const centerX = panorama.x + panorama.width / 2;
+  const centerY = panorama.y + panorama.height / 2;
+  await page.mouse.move(centerX, centerY);
+  await page.locator('.psv-webgl-lot-hover').waitFor({ state: 'attached' });
+  await page.mouse.click(centerX, centerY);
+  await page.locator('.lp-ficha').waitFor({ state: 'visible' });
+  // PSV agrupa los clics separados por menos de 300 ms como un doble clic.
+  await page.waitForTimeout(350);
+  await page.mouse.click(panorama.x + panorama.width * 0.75, panorama.y + panorama.height * 0.25);
+  await page.locator('.lp-ficha').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('[aria-label="Etapa"] button:disabled').count(), 0);
   assert.equal(await page.locator('.stage-transition-error').count(), 0);
   assert.deepEqual(runtimeErrors, []);

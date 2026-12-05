@@ -216,6 +216,11 @@
   filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.5));
 }
 
+/* En WebGL el canvas comparte el cursor con todo el panorama. */
+.psv-webgl-lot-hover .psv-canvas-container {
+  cursor: pointer;
+}
+
 /* Hover en una fila de la lista del panel (.is-row-hover lo pone JS): el
    mismo resaltado que el hover del mouse en la foto, un poco más marcado
    porque la vista no está ahí. */

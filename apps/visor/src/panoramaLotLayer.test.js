@@ -9,6 +9,7 @@ function setup() {
   let group;
   const project = vi.fn(({ textureX, textureY }) => ({ yaw: textureX / 100, pitch: textureY / 100 }));
   const viewer = {
+    container: { classList: { toggle: vi.fn() } },
     state: { textureData: { panoData: { croppedWidth: 600, fullWidth: 600 } } },
     dataHelper: {
       textureCoordsToSphericalCoords: project,
@@ -103,6 +104,27 @@ describe('panorama lot paint', () => {
 
     layer.setMarkers([{ ...lots[0], polygonPixels: [[20, 0], [24, 0], [24, 4]] }, ...lots.slice(1)], []);
     expect(group.children[0]).not.toBe(reprojected);
+    layer.destroy();
+  });
+
+  it('picks the top visible fill across the seam and ignores inactive batches', () => {
+    const { layer, viewer, lots } = setup();
+    const seam = { ...lots[0], polygonPixels: [[597, 1], [3, 1], [3, 5], [597, 5]] };
+    const overlap = { ...seam, id: 'overlap' };
+    layer.setMarkers([seam, lots[1], overlap], []);
+    expect(layer.pick({ textureX: 0, textureY: 3 })).toBe(layer.getFocus('overlap'));
+    expect(layer.pick({ textureX: 599, textureY: 3 })?.id).toBe('overlap');
+    expect(layer.pick({ textureX: 300, textureY: 3 })).toBeNull();
+    expect(layer.pick({ textureX: 0, textureY: 0 })).toBeNull();
+
+    // Filter paint and visibility have different effects on the hit area.
+    layer.setMarkers([{ ...seam, className: 'psv-marker--lot-dimmed' }, { ...overlap, visible: false }], []);
+    expect(layer.pick({ textureX: 0, textureY: 3 })?.id).toBe('a');
+    layer.setVisible(false);
+    expect(layer.pick({ textureX: 0, textureY: 3 })).toBeNull();
+    layer.setVisible(true);
+    viewer.state.textureData = { ...viewer.state.textureData };
+    expect(layer.pick({ textureX: 0, textureY: 3 })).toBeNull();
     layer.destroy();
   });
 });

@@ -209,7 +209,37 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     mp.addEventListener('unselect-marker', handleUnselect);
     viewer.addEventListener('position-updated', handlePosition);
 
+    const pointerListeners = new AbortController();
+    if (lotLayer) {
+      const canvas = viewer.renderer.container;
+      const { signal } = pointerListeners;
+      const clearPointer = () => lotLayer.setPointerHovered(null);
+      // PSV ya distingue un tap de un arrastre y proyecta el clic a la foto.
+      // El plugin escucha primero y se queda con los clics en sus propios POIs.
+      viewer.addEventListener('click', ({ data }) => {
+        if (orbit.active || !lotLayer.canPick() || data.rightclick) return;
+        const marker = lotLayer.pick(data);
+        const previous = appliedRef.current.selectedLotId;
+        if (previous && previous !== marker?.id) handleUnselect();
+        if (marker) handleSelect({ marker });
+      });
+      // Solo el mouse tiene hover. La órbita usa su propia capa de interacción.
+      canvas.addEventListener('pointermove', (event) => {
+        if (event.pointerType !== 'mouse' || event.buttons || orbit.active || !lotLayer.canPick()) return;
+        const rect = viewer.container.getBoundingClientRect();
+        const point = viewer.dataHelper.viewerCoordsToSphericalCoords({
+          x: event.clientX - rect.left, y: event.clientY - rect.top,
+        });
+        const marker = point && lotLayer.pick(viewer.dataHelper.sphericalCoordsToTextureCoords(point));
+        lotLayer.setPointerHovered(marker?.id ?? null);
+      }, { signal });
+      canvas.addEventListener('pointerleave', clearPointer, { signal });
+      canvas.addEventListener('pointerdown', clearPointer, { signal });
+      canvas.addEventListener('wheel', clearPointer, { signal, passive: true });
+    }
+
     return () => {
+      pointerListeners.abort();
       sessionRef.current += 1;
       requestRef.current += 1;
       if (viewerRef.current === viewer) viewerRef.current = null;

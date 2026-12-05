@@ -25,6 +25,29 @@ function unwrapRing(points, width) {
   });
 }
 
+/** Cache pixel bounds so most lots can be skipped before testing their edges. */
+function buildPickArea(ring, width) {
+  const xs = ring.map(({ x }) => x);
+  const ys = ring.map(({ y }) => y);
+  return { ring, width, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+function containsPixel(area, x, y) {
+  const { ring, width, left, right, top, bottom } = area;
+  if (y < top || y > bottom) return false;
+  // Match the copy of the pixel closest to the unwrapped ring at the seam.
+  if (width) x += Math.round(((left + right) / 2 - x) / width) * width;
+  if (x < left || x > right) return false;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[j];
+    const b = ring[i];
+    // Count each crossing once, even when the scanline passes through a vertex.
+    if ((a.y > y) !== (b.y > y) && x < a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)) inside = !inside;
+  }
+  return inside;
+}
+
 function midpoint(a, b) {
   // A point on the great-circle arc projects onto the same screen line as PSV.
   return a.clone().add(b).normalize();
@@ -101,6 +124,7 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
   const strokePositions = [];
   const focus = new Map();
   const byLot = new Map();
+  const pickEntries = [];
   const entries = markers.map((marker) => {
     const points = marker.polygonPixels ?? marker.polylinePixels;
     if (!points?.length || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return null;
@@ -111,22 +135,26 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
     const fillStart = fillPositions.length / 3;
     const strokeStart = strokePositions.length / 6;
 
+    let pickArea;
     if (marker.polygonPixels) {
       if (!backdrop) {
         // The camera fallback uses the same spherical center and outline as PSV.
         const center = directions.reduce((sum, p) => sum.add(p), new THREE.Vector3());
         focus.set(marker.id, {
+          id: marker.id, // Match the marker shape expected by selection and camera.
           definition: [angles.map(({ yaw, pitch }) => [yaw, pitch])],
           state: { position: dataHelper.vector3ToSphericalCoords(center.normalize()) },
         });
       }
       // Even transparent fills need triangles for filters and highlights.
-      const ring = pano.croppedWidth === pano.fullWidth
-        ? unwrapRing(points, pano.fullWidth)
+      const wrapWidth = pano.croppedWidth === pano.fullWidth ? pano.fullWidth : 0;
+      const ring = wrapWidth
+        ? unwrapRing(points, wrapWidth)
         : points.map(([x, y]) => new THREE.Vector2(x, y));
       for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(ring, [])) {
         appendTriangle(directions[a], directions[b], directions[c], fillPositions);
       }
+      if (!backdrop && fillPositions.length / 3 > fillStart) pickArea = buildPickArea(ring, wrapWidth);
     }
 
     // Lot borders come from the normalized chains, with shared edges drawn once.
@@ -146,6 +174,7 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
       entry.lotId = marker.polylinePixels && borderIndex !== -1 ? markerId.slice(0, borderIndex) : markerId;
       if (!byLot.has(entry.lotId)) byLot.set(entry.lotId, []);
       byLot.get(entry.lotId).push(entry);
+      if (pickArea) pickEntries.push({ entry, area: pickArea });
     }
     return entry;
   });
@@ -223,7 +252,7 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
     }
   }
 
-  return { meshes, focus, byLot, entries, paintEntry };
+  return { meshes, focus, byLot, entries, pickEntries, paintEntry };
 }
 
 /** Send only the changed portion of the paint buffer back to the GPU. */
@@ -260,6 +289,7 @@ export function createPanoramaLotLayer(viewer, { lite }) {
   let backdropMeshes = [];
   let lotBatch = null;
   let hovered = null;
+  let pointerHovered = null;
   let selected = null;
   let selectedAccent = '#c5a059';
   viewer.renderer.addObject(group);
@@ -276,11 +306,22 @@ export function createPanoramaLotLayer(viewer, { lite }) {
   function repaintLots(previous, next) {
     for (const id of new Set([previous, next])) {
       for (const entry of lotBatch?.byLot.get(id) ?? []) {
-        lotBatch.paintEntry(entry, hovered, selected, selectedAccent);
+        lotBatch.paintEntry(entry, pointerHovered ?? hovered, selected, selectedAccent);
       }
     }
     viewer.needsUpdate();
   }
+
+  function setPointerHovered(id) {
+    if (id === pointerHovered) return;
+    const previous = pointerHovered ?? hovered;
+    pointerHovered = id;
+    viewer.container.classList.toggle('psv-webgl-lot-hover', id != null);
+    repaintLots(previous, pointerHovered ?? hovered);
+  }
+
+  // The batch and the pixel conversion must use the same panorama texture.
+  const canPick = () => group.visible && Boolean(lotBatch) && prevTexture === viewer.state.textureData;
 
   return {
     setMarkers(lots, backdrop, badges = []) {
@@ -301,6 +342,7 @@ export function createPanoramaLotLayer(viewer, { lite }) {
         prevBackdrop = backdrop;
       }
       if (!lotBatch || textureChanged || !sameGeometry(prevLots, lots)) {
+        setPointerHovered(null);
         if (lotBatch) disposeMeshes(lotBatch.meshes);
         lotBatch = buildBatch(viewer, lots, { backdrop: false, lite });
         for (const mesh of lotBatch.meshes) group.add(mesh);
@@ -308,19 +350,36 @@ export function createPanoramaLotLayer(viewer, { lite }) {
       lotBatch.entries.forEach((entry, i) => {
         if (!entry || entry.marker === lots[i]) return;
         entry.marker = lots[i];
-        lotBatch.paintEntry(entry, hovered, selected, selectedAccent);
+        lotBatch.paintEntry(entry, pointerHovered ?? hovered, selected, selectedAccent);
       });
+      if (pointerHovered != null && !lotBatch.byLot.get(pointerHovered)?.some(
+        ({ marker }) => marker.polygonPixels && marker.visible !== false,
+      )) setPointerHovered(null);
       badgeLayer.setMarkers(badges, textureChanged);
       prevLots = lots;
       prevTexture = texture;
       viewer.needsUpdate();
     },
     getFocus: (id) => lotBatch?.focus.get(id),
+    canPick,
+    pick({ textureX, textureY }) {
+      if (!canPick() || !Number.isFinite(textureX) || !Number.isFinite(textureY)) return null;
+      // Later fills cover earlier ones in both the SVG and WebGL paths.
+      for (let i = lotBatch.pickEntries.length - 1; i >= 0; i -= 1) {
+        const { entry, area } = lotBatch.pickEntries[i];
+        if (entry.marker.visible !== false && containsPixel(area, textureX, textureY)) {
+          return lotBatch.focus.get(entry.lotId);
+        }
+      }
+      return null;
+    },
+    setPointerHovered,
     setHovered(id) {
       if (id === hovered) return;
       const previous = hovered;
       hovered = id;
-      repaintLots(previous, id);
+      // The list keeps its highlight when the pointer leaves the panorama.
+      if (pointerHovered == null) repaintLots(previous, id);
     },
     setSelected(id, accent = '#c5a059') {
       if (id === selected && accent === selectedAccent) return;
@@ -332,9 +391,11 @@ export function createPanoramaLotLayer(viewer, { lite }) {
     setVisible(visible) {
       if (group.visible === visible) return;
       group.visible = visible;
+      if (!visible) setPointerHovered(null);
       viewer.needsUpdate();
     },
     destroy() {
+      setPointerHovered(null);
       badgeLayer.destroy();
       if (lotBatch) disposeMeshes(lotBatch.meshes);
       disposeMeshes(backdropMeshes);
