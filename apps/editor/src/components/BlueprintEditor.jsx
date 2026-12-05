@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { HIGHLIGHT_SVG_STYLE, getLotSvgStyle } from '../utils/lotStyles';
 import { FIRST_TEMP_POINT_ID } from '../utils/markerIds';
+import { isShape } from '../utils/annotationModel';
 import { fetchImage } from '../utils/fetchImage';
 import { useLatest } from '../hooks/useLatest';
 import {
@@ -848,7 +849,6 @@ export default function BlueprintEditor({
                     data-marker-id={ann.id}
                     style={{ cursor: activeTool === 'polygon' ? 'crosshair' : (isSelected ? 'move' : 'pointer') }}
                   />
-                  {isSelected && renderVertexHandles(ann.id, pts, '#06f')}
                 </g>
               );
             }
@@ -876,7 +876,6 @@ export default function BlueprintEditor({
                     data-marker-id={ann.id}
                     style={{ cursor: isSelected ? 'move' : 'pointer' }}
                   />
-                  {isSelected && renderVertexHandles(ann.id, pts, poiColor)}
                 </g>
               );
             }
@@ -1004,6 +1003,16 @@ export default function BlueprintEditor({
 
             return null;
           })}
+
+          {/* Corners and edges of the selected lot/POI go after every shape, so a
+              neighbour drawn later can't cover a corner and steal its drag */}
+          {(() => {
+            const sel = annotations.find(a => a.id === selectedId);
+            if (!isShape(sel) || !(sel.polygonPixels?.length >= 3)) return null;
+            const pts = sel.polygonPixels.map(([nx, ny]) => normToSvg(nx, ny));
+            const color = sel.type === 'poi' ? (sel.color ?? '#14b8a6') : '#06f';
+            return renderVertexHandles(sel.id, pts, color);
+          })()}
 
           {/* Rectangle-drawing preview: first corner + rubber-band to the cursor */}
           {activeTool === 'rect' && rectStart && (() => {
