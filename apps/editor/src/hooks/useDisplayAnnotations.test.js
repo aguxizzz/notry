@@ -134,4 +134,17 @@ describe('buildCalibrationMarkers', () => {
   test('con un solo punto no hay línea', () => {
     expect(buildCalibrationMarkers(pairs.slice(0, 1), [], 'blueprint').map(m => m.id)).toEqual(['calib-pt-a']);
   });
+
+  test('el panorama une los puntos en el orden del plano aunque la textura los desordene', () => {
+    // Cuadrado en el plano; en la textura (toma hacia abajo) b y c quedan intercambiados,
+    // y ordenar por ángulo en la textura daba a→c→b→d, que se cruza.
+    const square = [
+      { _id: 'a', blueprint: [0, 0], panorama: [0, 0] },
+      { _id: 'b', blueprint: [1, 0], panorama: [10, 10] },
+      { _id: 'c', blueprint: [1, 1], panorama: [10, 0] },
+      { _id: 'd', blueprint: [0, 1], panorama: [0, 10] },
+    ];
+    const link = buildCalibrationMarkers(square, [], 'panorama')[0];
+    expect(link.polylinePixels).toEqual([[0, 0], [10, 10], [10, 0], [0, 10], [0, 0]]);
+  });
 });

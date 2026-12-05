@@ -113,15 +113,15 @@ export function buildCalibrationMarkers(calibrationPoints = [], pendingBlueprint
   const space = mode === 'blueprint' ? 'blueprint' : 'panorama';
   const result = [];
 
-  const linkPts = calibrationPoints.map(p => p[space]).filter(Boolean);
-  if (linkPts.length >= 2) {
-    // Ordenados por ángulo alrededor del centroide para que la línea cerrada
-    // sea un polígono simple sin importar el orden de creación.
-    const cx = linkPts.reduce((s, p) => s + p[0], 0) / linkPts.length;
-    const cy = linkPts.reduce((s, p) => s + p[1], 0) / linkPts.length;
-    const ordered = [...linkPts].sort(
-      (a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx)
-    );
+  const linkPairs = calibrationPoints.filter(p => p[space] && p.blueprint);
+  if (linkPairs.length >= 2) {
+    // El orden sale del plano (vista cenital, sin distorsión) y se usa igual en los
+    // dos espacios: ordenar por ángulo en la textura equirectangular cruzaba las
+    // líneas en tomas de dron mirando hacia abajo, donde la textura deforma mucho.
+    const cx = linkPairs.reduce((s, p) => s + p.blueprint[0], 0) / linkPairs.length;
+    const cy = linkPairs.reduce((s, p) => s + p.blueprint[1], 0) / linkPairs.length;
+    const angle = p => Math.atan2(p.blueprint[1] - cy, p.blueprint[0] - cx);
+    const ordered = [...linkPairs].sort((a, b) => angle(a) - angle(b)).map(p => p[space]);
     result.push({ id: MARKER_ID.calibLink, type: 'calibration-link', polylinePixels: [...ordered, ordered[0]] });
   }
 
