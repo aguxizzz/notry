@@ -1,4 +1,3 @@
-import { surfacesForDirtyCheck } from './renderSurfaces.js';
 import { normalizeGeoSurfaces } from './geoSurfaces.js';
 
 // Única detección de "cambios sin guardar": la usan el indicador del
@@ -14,20 +13,14 @@ const textOnly = annotations => (annotations ?? []).filter(a => a.type === 'text
 const geoShapes = s => normalizeGeoSurfaces(s);
 
 export function detectChanges(current, saved) {
-  const surfaces = current.renderSurfaces ?? null;
-  const savedSurfaces = saved.renderSurfaces ?? null;
-  const renderContent = differs(surfacesForDirtyCheck(surfaces), surfacesForDirtyCheck(savedSurfaces));
-  const renderAny = differs(surfaces, savedSurfaces);
   return {
     annotations: differs(current.annotations ?? [], saved.annotations ?? []),
     text: differs(textOnly(current.annotations), textOnly(saved.annotations)),
     calibration: differs(current.calibrationPoints ?? [], saved.calibrationPoints ?? []),
     geoCalibration: differs(current.geoCalibrationPoints ?? [], saved.geoCalibrationPoints ?? []),
-    renderSurfaces: renderContent,
+    // Layer visibility is now an explicit panorama setting and can be saved on its own.
+    renderSurfaces: differs(current.renderSurfaces ?? null, saved.renderSurfaces ?? null),
     geoSurfaces: differs(geoShapes(current.geoSurfaces), geoShapes(saved.geoSurfaces)),
-    // Solo cambió qué capas se ven: no cuenta como cambio sin guardar, pero
-    // si se guarda por otra cosa, viaja igual (se recuerda la preferencia).
-    renderPreferences: renderAny && !renderContent,
   };
 }
 

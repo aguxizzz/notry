@@ -35,6 +35,18 @@ export const AREA_KINDS = {
 };
 export const isAreaKind = kind => kind in AREA_KINDS;
 
+// Estilos de las superficies del plano en Satélite y Panorama. El perímetro
+// solo tiene borde para dejar visible el interior del loteo.
+export const GEO_SURFACE_STYLE = {
+  manzana: { fill: '#ddb86c', fillOpacity: 0.3, line: '#ddb86c' },
+  calle: { fill: '#94a3b8', fillOpacity: 0.55, line: '#e2e8f0' },
+  verde: { fill: '#4ade80', fillOpacity: 0.35, line: '#86efac' },
+  agua: { fill: '#38bdf8', fillOpacity: 0.45, line: '#7dd3fc' },
+  perimetro: { fill: '#f472b6', fillOpacity: 0, line: '#f472b6' },
+  // En amenities manda el color de la forma (techo, material o cancha).
+  amenity: { fill: '#ece6d9', fillOpacity: 0.9, line: '#ffffff' },
+};
+
 // Verdes y agua llevan además `curve` y `wobble` (0..1): el borde se dibuja
 // redondeado e irregular a partir de los clicks (naturalShape, compartido
 // con el visor). Lo guardado siguen siendo los clicks, así se puede re-ajustar.
@@ -71,7 +83,7 @@ export const AXIS_SNAP_DISTANCE = 0.012;
 
 /** El punto pegado al vértice de eje más cercano, o el mismo punto si no hay ninguno cerca. */
 export function snapToAxis(surfaces, point) {
-  return findAxisEndpointSnap(point, surfaces.calles, null, AXIS_SNAP_DISTANCE)?.point ?? point;
+  return findAxisEndpointSnap(point, surfaces.calles, AXIS_SNAP_DISTANCE)?.point ?? point;
 }
 
 export function normalizeGeoSurfaces(raw) {
@@ -202,7 +214,7 @@ export function findSurfaceAt(rings, point) {
 export function addSurface(surfaces, { kind, points, width, natural = DEFAULT_NATURAL_SHAPE, id = crypto.randomUUID() }) {
   if (points.length < minPointsFor(kind)) return surfaces;
   if (kind === 'calle') {
-    const snap = findAxisEndpointSnap(points[0], surfaces.calles, null, AXIS_SNAP_DISTANCE);
+    const snap = findAxisEndpointSnap(points[0], surfaces.calles, AXIS_SNAP_DISTANCE);
     if (snap && snap.end !== 'interior') {
       return {
         ...surfaces,

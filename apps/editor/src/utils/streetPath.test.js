@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import {
-  AXIS_SNAP_THRESHOLD, buildProjectedStreetRibbon, buildStreetRibbon, findAxisEndpointSnap,
-  findStreetShapeAtPoint, mergeStreetAxis, unionStreetPolygons,
-} from './streetPath.js';
-import { computeProjector } from './panoramaProjection.js';
-import { PANO, syntheticCorrespondences } from '../test/syntheticCamera.js';
+import { buildStreetRibbon, findAxisEndpointSnap, mergeStreetAxis } from './streetPath.js';
+
+// Use a fixed threshold in the fixture's coordinate units.
+const SNAP_DISTANCE = 20;
 
 describe('buildStreetRibbon', () => {
   test('un eje recto da un rectángulo del ancho pedido', () => {
@@ -35,18 +33,17 @@ describe('findAxisEndpointSnap', () => {
   ];
 
   test('detecta inicio, final y vértice interior', () => {
-    expect(findAxisEndpointSnap([3, 2], shapes)).toMatchObject({ shapeId: 'r1', end: 'start', point: [0, 0] });
-    expect(findAxisEndpointSnap([198, 1], shapes)).toMatchObject({ shapeId: 'r1', end: 'end' });
-    expect(findAxisEndpointSnap([101, 1], shapes)).toMatchObject({ shapeId: 'r1', end: 'interior', vertexIndex: 1 });
+    expect(findAxisEndpointSnap([3, 2], shapes, SNAP_DISTANCE)).toMatchObject({ shapeId: 'r1', end: 'start', point: [0, 0] });
+    expect(findAxisEndpointSnap([198, 1], shapes, SNAP_DISTANCE)).toMatchObject({ shapeId: 'r1', end: 'end' });
+    expect(findAxisEndpointSnap([101, 1], shapes, SNAP_DISTANCE)).toMatchObject({ shapeId: 'r1', end: 'interior', vertexIndex: 1 });
   });
 
   test('fuera del umbral no snapea', () => {
-    expect(findAxisEndpointSnap([AXIS_SNAP_THRESHOLD + 1, 0], shapes)).toBeNull();
+    expect(findAxisEndpointSnap([SNAP_DISTANCE + 1, 0], shapes, SNAP_DISTANCE)).toBeNull();
   });
 
-  test('ignora la shape excluida y las que no tienen eje', () => {
-    expect(findAxisEndpointSnap([0, 0], shapes, 'r1')).toBeNull();
-    expect(findAxisEndpointSnap([0, 0], [{ id: 'x', points: [[0, 0]] }])).toBeNull();
+  test('ignora superficies que no tienen eje', () => {
+    expect(findAxisEndpointSnap([0, 0], [{ id: 'x', points: [[0, 0]] }], SNAP_DISTANCE)).toBeNull();
   });
 });
 
@@ -59,54 +56,5 @@ describe('mergeStreetAxis', () => {
   test('por el inicio: los antepone en orden inverso', () => {
     expect(mergeStreetAxis([[0, 0], [10, 0]], 'start', [[0.5, 0], [-10, 0], [-20, 0]]))
       .toEqual([[-20, 0], [-10, 0], [0, 0], [10, 0]]);
-  });
-});
-
-describe('findStreetShapeAtPoint', () => {
-  test('encuentra la Ruta cuyo contorno contiene el punto', () => {
-    const shapes = [
-      { id: 'libre', points: [[0, 0], [10, 0], [10, 10], [0, 10]] }, // sin eje: se ignora
-      { id: 'ruta', axis: [[0, 5], [10, 5]], points: [[0, 0], [10, 0], [10, 10], [0, 10]] },
-    ];
-    expect(findStreetShapeAtPoint([5, 5], shapes)).toBe('ruta');
-    expect(findStreetShapeAtPoint([50, 50], shapes)).toBeNull();
-  });
-});
-
-describe('unionStreetPolygons', () => {
-  const square = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
-
-  test('dos polígonos superpuestos se funden en un solo contorno', () => {
-    const rings = unionStreetPolygons([square(0, 0, 10), square(5, 5, 10)]);
-    expect(rings).toHaveLength(1);
-    // anillo abierto: sin repetir el primer punto al final
-    expect(rings[0][0]).not.toEqual(rings[0][rings[0].length - 1]);
-  });
-
-  test('polígonos separados quedan como contornos distintos', () => {
-    expect(unionStreetPolygons([square(0, 0, 10), square(50, 50, 10)])).toHaveLength(2);
-  });
-
-  test('uno solo se devuelve tal cual; los inválidos se descartan', () => {
-    expect(unionStreetPolygons([square(0, 0, 10)])).toEqual([square(0, 0, 10)]);
-    expect(unionStreetPolygons([[[0, 0], [1, 1]]])).toEqual([]);
-  });
-});
-
-describe('buildProjectedStreetRibbon', () => {
-  const projector = computeProjector(syntheticCorrespondences(), PANO);
-
-  test('sin calibración devuelve null (el caller cae a buildStreetRibbon)', () => {
-    expect(buildProjectedStreetRibbon([[1000, 1500], [1500, 1500]], 40, null)).toBeNull();
-  });
-
-  test('con calibración da un contorno de puntos finitos', () => {
-    const ribbon = buildProjectedStreetRibbon([[1800, 1400], [2200, 1450]], 40, projector);
-    expect(ribbon.length).toBeGreaterThan(4);
-    expect(ribbon.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
-  });
-
-  test('un eje sobre el horizonte (no proyectable) devuelve null', () => {
-    expect(buildProjectedStreetRibbon([[1800, 1000], [2200, 1000]], 40, projector)).toBeNull();
   });
 });

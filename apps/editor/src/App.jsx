@@ -24,10 +24,12 @@ import {
   FIRST_TEMP_POINT_ID, isCalibrationMarker, parseCalibPointId, selectableAnnotationId,
 } from './utils/markerIds';
 import { detectLotPolygon, getDetectionOverlay } from './utils/lotDetectionClient';
-import { DEFAULT_RENDER_SURFACES } from './utils/renderSurfaces';
+import {
+  DEFAULT_PANORAMA_APPEARANCE, normalizePanoramaAppearance, normalizeRenderSurfaces, renderSurfacesForSave,
+} from './utils/renderSurfaces';
 import { EMPTY_GEO_SURFACES, normalizeGeoSurfaces } from './utils/geoSurfaces';
+import { panoramaSurfaces, projectRenderGeometry } from './utils/panoramaSurfaces';
 import { detectChanges, hasUnsavedChanges } from './utils/editorChanges';
-import { useRenderSurfaces } from './hooks/useRenderSurfaces';
 import { useUIFeedback } from './hooks/useUIFeedback';
 import { Check, Image as ImageIcon, X } from 'lucide-react';
 import EditorViewer from './components/EditorViewer';
@@ -53,14 +55,14 @@ function App() {
   const { confirm, notify } = useUIFeedback();
   const [activeTool, setActiveTool] = useState('select');
   const [annotations, setAnnotations] = useState([]);
-  const [mode, setMode] = useState('panorama'); // 'panorama' | 'blueprint' | 'render' | 'satellite'
+  const [mode, setMode] = useState('panorama'); // 'panorama' | 'blueprint' | 'satellite'
+  const [panoramaAppearance, setPanoramaAppearance] = useState(DEFAULT_PANORAMA_APPEARANCE);
   const { token: accessToken, user, handleLogin, handleLogout, activeOrgId, setActiveOrgId } = useAuth();
   const getViewerPositionRef = useRef(null);
   // Snapshot of annotations as last saved/loaded — used to diff before saving
   const savedAnnotationsRef = useRef([]);
-  // Arranca igual que el estado inicial de useRenderSurfaces, para que el diff
-  // no se dispare en loteos que nunca tocaron el modo Render.
-  const savedRenderSurfacesRef = useRef(DEFAULT_RENDER_SURFACES);
+  // La copia guardada permite conservar dibujos viejos hasta publicar desde el plano.
+  const savedRenderSurfacesRef = useRef(normalizeRenderSurfaces(null));
   // Manzanas/calles de la vista Satélite tal como están en el back.
   const savedGeoSurfacesRef = useRef(EMPTY_GEO_SURFACES);
 
@@ -87,10 +89,6 @@ function App() {
   });
   const { homography } = calibration;
 
-  // Modo Render: manzanas/calles sobre el panorama (ver useRenderSurfaces).
-  const render = useRenderSurfaces({ homography, onBeforeChange: snapshotHistory });
-  const { endWidthDrag: endStreetWidthDrag } = render;
-
   // Pares plano↔lat/lng para el modo satelital (ver useGeoCalibration).
   const geo = useGeoCalibration({
     activeTool, setActiveTool, annotations, setAnnotations, onBeforeChange: snapshotHistory, confirm, notify,
@@ -103,6 +101,16 @@ function App() {
     // Arrow function: setSelectedId se declara más abajo y recién se usa al clickear.
     onSelectLot: id => setSelectedId(id),
   });
+  const { surfaces: satelliteSurfaces, lotRings } = geoSurfaces;
+  // El fondo del panorama sigue al plano mientras se editan los lotes.
+  const projectedSurfaces = useMemo(() => (
+    mode === 'panorama' ? panoramaSurfaces(satelliteSurfaces, geo.points, homography, lotRings) : null
+  ), [mode, satelliteSurfaces, geo.points, homography, lotRings]);
+  // Guardar funciona también desde Plano y Satélite, donde no se arma el preview.
+  const projectedRenderGeometry = useMemo(() => (
+    projectRenderGeometry(satelliteSurfaces, geo.points, homography)
+  ), [satelliteSurfaces, geo.points, homography]);
+  const renderToSave = renderSurfacesForSave(panoramaAppearance, projectedRenderGeometry, savedRenderSurfacesRef.current);
   // Satellite view's map background/opacity/orientation, here because the
   // controls live in the Toolbar and the map in SatelliteView. Blueprint starts hidden.
   const satelliteMapView = useMapView(0);
@@ -113,8 +121,6 @@ function App() {
       calibrationPoints: [calibration.points, calibration.setPoints],
       geoCalibrationPoints: [geo.points, geo.setPoints],
       geoSurfaces: [geoSurfaces.surfaces, geoSurfaces.setSurfaces],
-      renderManzanaShapes: [render.manzanas, render.setManzanas],
-      renderCalleShapes: [render.calles, render.setCalles],
     },
   });
 
@@ -124,10 +130,11 @@ function App() {
     annotations,
     calibrationPoints: calibration.points,
     geoCalibrationPoints: geo.points,
-    renderSurfaces: render.surfaces,
+    panoramaAppearance,
     geoSurfaces: geoSurfaces.surfaces,
   };
-  const changes = detectChanges(editorState, {
+  // La proyección se recalcula al restaurar; el borrador solo necesita las fuentes.
+  const changes = detectChanges({ ...editorState, renderSurfaces: renderToSave }, {
     annotations: savedAnnotationsRef.current,
     calibrationPoints: calibration.savedRef.current,
     geoCalibrationPoints: geo.savedRef.current,
@@ -229,7 +236,7 @@ function App() {
     changes,
     calibrationPoints: calibration.points, savedCalibrationRef: calibration.savedRef,
     geoCalibrationPoints: geo.points, savedGeoCalibrationRef: geo.savedRef,
-    renderSurfaces: render.surfaces, savedRenderSurfacesRef,
+    renderSurfaces: renderToSave, savedRenderSurfacesRef,
     geoSurfaces: geoSurfaces.surfaces, savedGeoSurfacesRef,
   });
 
@@ -250,9 +257,8 @@ function App() {
     if (Array.isArray(data.geoCalibrationPoints) && data.geoCalibrationPoints.length > 0) {
       geo.load(data.geoCalibrationPoints);
     }
-    if (data.renderSurfaces && typeof data.renderSurfaces === 'object') {
-      savedRenderSurfacesRef.current = render.load(data.renderSurfaces);
-    }
+    savedRenderSurfacesRef.current = normalizeRenderSurfaces(data.renderSurfaces);
+    setPanoramaAppearance(normalizePanoramaAppearance(data.renderSurfaces));
     // Siempre, aunque venga null: al cambiar de loteo no tienen que quedar las del anterior.
     const loadedGeoSurfaces = normalizeGeoSurfaces(data.geoSurfaces);
     geoSurfaces.setSurfaces(loadedGeoSurfaces);
@@ -449,9 +455,6 @@ function App() {
     // En Satélite los lotes salen del plano por la calibración: no hay
     // ubicación propia que pueda faltar.
     if (nextMode === 'satellite') { switchView(nextMode); return; }
-    // Lotes ↔ Superficies es el mismo panorama: las ubicaciones no cambian.
-    const panoramaModes = ['panorama', 'render'];
-    if (panoramaModes.includes(mode) && panoramaModes.includes(nextMode)) { switchView(nextMode); return; }
     const spatialAnnotations = annotations.filter(a => (
       !a.pending
       && (a.type === 'polygon' || (nextMode === 'panorama' && a.type === 'poi'))
@@ -476,8 +479,6 @@ function App() {
   const switchView = (nextMode) => {
     if (nextMode === mode) return;
     setSelectedId(null);
-    // Salir de Render descarta la herramienta de dibujo y el trazo en curso.
-    if (mode === 'render') render.resetDrawing();
     if (mode === 'satellite') geoSurfaces.reset();
     setMode(nextMode);
     if (activeTool !== 'calibrate') {
@@ -535,13 +536,10 @@ function App() {
         isDraggingPolygonRef.current = false;
         preDragAnnotationsRef.current = null;
       }
-      // El snapshot del slider de ancho ya se guardó en su primer tick: acá
-      // solo se cierra el gesto (ver useRenderSurfaces.setEditTargetWidth).
-      endStreetWidthDrag();
     };
     window.addEventListener('pointerup', handlePointerUp);
     return () => window.removeEventListener('pointerup', handlePointerUp);
-  }, [pushHistory, endStreetWidthDrag]);
+  }, [pushHistory]);
 
   // Keyboard shortcuts — uses ref to always read fresh callbacks without re-registering
   useEffect(() => {
@@ -578,7 +576,6 @@ function App() {
         } else {
           keyboardStateRef.current?.cancelPolygon();
         }
-        if (keyboardStateRef.current?.mode === 'render') keyboardStateRef.current.render.clearSelection();
         return;
       }
       // Vista Satélite (sin la calibración abierta): atajos de manzanas/calles
@@ -613,8 +610,6 @@ function App() {
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        // En Render, primero la manzana/calle seleccionada; si no hay, el lote.
-        if (keyboardStateRef.current?.mode === 'render' && keyboardStateRef.current.render.deleteSelected()) return;
         keyboardStateRef.current?.removeSelected();
         return;
       }
@@ -627,26 +622,6 @@ function App() {
         e.preventDefault();
         keyboardStateRef.current?.redo();
         return;
-      }
-      if (keyboardStateRef.current?.mode === 'render') {
-        const key = e.key.toLowerCase();
-        const { render: r } = keyboardStateRef.current;
-        if (key === '1') {
-          r.toggleTool('manzana');
-          return;
-        }
-        if (key === '2') {
-          r.toggleTool('calle');
-          return;
-        }
-        if (key === '3') {
-          if (r.hasStreetPaths) r.toggleStreetEditMode();
-          return;
-        }
-        if (key === 'l') {
-          if (r.hasShapes) r.clearShapes();
-          return;
-        }
       }
       if (e.key.toLowerCase() === 'v') { keyboardStateRef.current?.setActiveTool('select'); return; }
       if (e.key === '1') { keyboardStateRef.current?.setActiveTool('polygon'); return; }
@@ -670,7 +645,10 @@ function App() {
     annotations, selectedId, mode, drawingPolygon,
     calibrationPoints: calibration.points, pendingBlueprintPoints: calibration.pending, homography,
     panoramaDimensions: loteo.panoramaDimensions,
-    hiddenTypes: hiddenLayers,
+    // Reuse the content filter so selected lots and in-progress edits stay visible.
+    hiddenTypes: mode === 'panorama' && !panoramaAppearance.layersVisible.lotes
+      ? { ...hiddenLayers, polygon: true }
+      : hiddenLayers,
   });
 
   const handlePolygonUpdate = (markerId, newPolygonPixels) => {
@@ -873,7 +851,6 @@ function App() {
   };
 
   // Keep keyboard shortcuts synced with the latest state without mutating refs during render.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     keyboardStateRef.current = {
       removeSelected,
@@ -887,7 +864,6 @@ function App() {
       activeTool,
       mode,
       saveAll: handleSaveAll,
-      render,
       geoSurfaces,
       selectedId,
       clearSelection: () => setSelectedId(null),
@@ -946,14 +922,14 @@ function App() {
     return <Loader fullscreen label="Abriendo loteo…" />;
   }
 
-  // Borradores viejos (v2) no traen geo-calibración ni Render: eso queda
-  // como vino del servidor.
+  // De un borrador viejo de Render se recuperan los ajustes visuales.
   const restoreDraft = (draft) => {
     // The local copy may predate drafts filled in or discarded elsewhere (the MCP, another tab).
     setAnnotations(lotDrafts.reconcileRestored(draft.annotations ?? []));
     calibration.setPoints(draft.calibrationPoints ?? []);
     if (Array.isArray(draft.geoCalibrationPoints)) geo.setPoints(draft.geoCalibrationPoints);
-    if (draft.renderSurfaces) render.load(draft.renderSurfaces);
+    const appearance = draft.panoramaAppearance ?? draft.renderSurfaces;
+    if (appearance) setPanoramaAppearance(normalizePanoramaAppearance(appearance));
     if (draft.geoSurfaces) geoSurfaces.setSurfaces(normalizeGeoSurfaces(draft.geoSurfaces));
     clearDraft();
   };
@@ -1109,7 +1085,8 @@ function App() {
             onRedo={redo}
             calibrationPoints={calibration.points}
             geoCalibrationPoints={geo.points}
-            render={render}
+            panoramaAppearance={panoramaAppearance}
+            onPanoramaAppearanceChange={setPanoramaAppearance}
             geoSurfaces={geoSurfaces}
             // Only when SatelliteView actually shows the map (it needs a location).
             satelliteMapView={selectedLoteo?.latitude != null && selectedLoteo?.longitude != null ? satelliteMapView : null}
@@ -1144,9 +1121,8 @@ function App() {
                 onPolygonCommit={handlePolygonCommit}
                 onMarkerDragEnd={handleMarkerDragEnd}
               />
-            ) : (mode === 'panorama' || mode === 'render') && panoramaUrl ? (
+            ) : mode === 'panorama' && panoramaUrl ? (
               <EditorViewer
-                mode={mode}
                 panoramaUrl={panoramaUrl}
                 activeTool={activeTool}
                 annotations={displayAnnotations}
@@ -1159,7 +1135,8 @@ function App() {
                 getPositionRef={getViewerPositionRef}
                 onViewerReadyChange={setViewerReady}
                 onPanoramaDimensions={loteo.setPanoramaDimensions}
-                render={render}
+                appearance={panoramaAppearance}
+                projectedSurfaces={projectedSurfaces}
               />
             ) : (
               <div className="viewer-feedback viewer-feedback--empty">

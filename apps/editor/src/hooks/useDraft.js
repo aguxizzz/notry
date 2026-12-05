@@ -1,3 +1,4 @@
+// Saves editor input in localStorage and rescales panorama coordinates on restore.
 import { useState, useEffect } from 'react';
 
 const scalePoints = (points, scaleX, scaleY) => Array.isArray(points)
@@ -46,31 +47,16 @@ export function rescaleDraft(draft, currentDimensions) {
     ...(point.panorama ? { panorama: scalePoints([point.panorama], scaleX, scaleY)[0] } : {}),
   }));
 
-  // Las shapes de Render están en pixeles del panorama (contorno, eje y el
-  // ancho de la Ruta). La geo-calibración es plano ↔ lat/lng: no se toca.
-  const scaleShape = shape => ({
-    ...shape,
-    points: scalePoints(shape.points, scaleX, scaleY),
-    ...(shape.axis ? { axis: scalePoints(shape.axis, scaleX, scaleY) } : {}),
-    ...(typeof shape.width === 'number' ? { width: shape.width * scaleX } : {}),
-  });
-  const renderSurfaces = draft.renderSurfaces
-    ? {
-      ...draft.renderSurfaces,
-      manzanas: (draft.renderSurfaces.manzanas ?? []).map(scaleShape),
-      calles: (draft.renderSurfaces.calles ?? []).map(scaleShape),
-    }
-    : draft.renderSurfaces;
-
-  return { ...draft, annotations, calibrationPoints, renderSurfaces, panoramaDimensions: currentDimensions };
+  // Display settings and plan surfaces do not depend on the texture dimensions.
+  return { ...draft, annotations, calibrationPoints, panoramaDimensions: currentDimensions };
 }
 
 const draftHasContent = draft => (
   draft.annotations?.length > 0
   || draft.calibrationPoints?.length > 0
   || draft.geoCalibrationPoints?.length > 0
-  || draft.renderSurfaces?.manzanas?.length > 0
-  || draft.renderSurfaces?.calles?.length > 0
+  || draft.panoramaAppearance
+  || draft.renderSurfaces
   // Cualquier lista de geoSurfaces (manzanas, calles, verdes...) con algo.
   || Object.values(draft.geoSurfaces ?? {}).some(list => list?.length > 0)
 );
@@ -78,7 +64,7 @@ const draftHasContent = draft => (
 /**
  * Borrador local (localStorage) de todo lo editable, para no perder trabajo
  * si se cierra la pestaña. `state` es { annotations, calibrationPoints,
- * geoCalibrationPoints, renderSurfaces, geoSurfaces }; se guarda 2s después del último
+ * geoCalibrationPoints, panoramaAppearance, geoSurfaces }; se guarda 2s después del último
  * cambio, solo si `isDirty` (detectChanges, igual que el indicador).
  */
 export function useDraft({ loteoId, state, isDirty, panoramaDimensions }) {
@@ -89,14 +75,14 @@ export function useDraft({ loteoId, state, isDirty, panoramaDimensions }) {
   const saveDraft = () => {
     if (!draftKey) return;
     localStorage.setItem(draftKey, JSON.stringify({
-      version: 3,
+      version: 4,
       loteoId,
       savedAt: new Date().toISOString(),
       annotations: state.annotations,
       calibrationPoints: state.calibrationPoints ?? [],
       geoCalibrationPoints: state.geoCalibrationPoints ?? [],
-      renderSurfaces: state.renderSurfaces,
-      // En coords del plano: no depende del panorama, no se reescala como renderSurfaces.
+      panoramaAppearance: state.panoramaAppearance,
+      // En coords del plano: no se reescala aunque cambie la textura.
       geoSurfaces: state.geoSurfaces,
       panoramaDimensions,
     }));
@@ -127,7 +113,7 @@ export function useDraft({ loteoId, state, isDirty, panoramaDimensions }) {
     if (!loteoId || !isDirty) return;
     const timer = setTimeout(saveDraft, 2000);
     return () => clearTimeout(timer);
-  }, [state.annotations, state.calibrationPoints, state.geoCalibrationPoints, state.renderSurfaces, state.geoSurfaces, isDirty, loteoId, panoramaDimensions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state.annotations, state.calibrationPoints, state.geoCalibrationPoints, state.panoramaAppearance, state.geoSurfaces, isDirty, loteoId, panoramaDimensions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { pendingDraft, loadDraft, clearDraft };
 }

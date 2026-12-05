@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { detectChanges, hasUnsavedChanges } from './editorChanges.js';
-import { DEFAULT_RENDER_SURFACES } from './renderSurfaces.js';
+import { DEFAULT_PANORAMA_APPEARANCE, normalizeRenderSurfaces, renderSurfacesForSave } from './renderSurfaces.js';
 
+const defaultSurfaces = normalizeRenderSurfaces(null);
 const saved = {
   annotations: [{ id: 'L1', type: 'polygon' }, { id: 'T1', type: 'text', text: 'hola' }],
   calibrationPoints: [{ _id: 'c1' }],
   geoCalibrationPoints: [],
-  renderSurfaces: DEFAULT_RENDER_SURFACES,
+  renderSurfaces: defaultSurfaces,
 };
 
 describe('detectChanges', () => {
@@ -37,18 +38,17 @@ describe('detectChanges', () => {
     expect(lotChange).toMatchObject({ annotations: true, text: false });
   });
 
-  test('solo cambiar qué capas se ven no es cambio sin guardar, pero se marca como preferencia', () => {
-    const renderSurfaces = { ...DEFAULT_RENDER_SURFACES, layersVisible: { lotes: true, manzanas: false, calles: true } };
+  test('se puede guardar un cambio de visibilidad por sí solo', () => {
+    const renderSurfaces = { ...defaultSurfaces, layersVisible: { lotes: true, manzanas: false, calles: true } };
     const changes = detectChanges({ ...saved, renderSurfaces }, saved);
-    expect(changes.renderSurfaces).toBe(false);
-    expect(changes.renderPreferences).toBe(true);
-    expect(hasUnsavedChanges(changes)).toBe(false);
+    expect(changes.renderSurfaces).toBe(true);
+    expect(hasUnsavedChanges(changes)).toBe(true);
   });
 
-  test('una manzana nueva sí es cambio de Render', () => {
-    const renderSurfaces = { ...DEFAULT_RENDER_SURFACES, manzanas: [{ id: 'm1', points: [[0, 0]] }] };
+  test('una manzana proyectada nueva cambia la geometría del visor', () => {
+    const renderSurfaces = { ...defaultSurfaces, manzanas: [{ id: 'm1', points: [[0, 0]] }] };
     const changes = detectChanges({ ...saved, renderSurfaces }, saved);
-    expect(changes).toMatchObject({ renderSurfaces: true, renderPreferences: false });
+    expect(changes).toMatchObject({ renderSurfaces: true });
     expect(hasUnsavedChanges(changes)).toBe(true);
   });
 
@@ -59,5 +59,32 @@ describe('detectChanges', () => {
     const changes = detectChanges({ ...saved, geoSurfaces }, { ...saved, geoSurfaces: empty });
     expect(changes.geoSurfaces).toBe(true);
     expect(hasUnsavedChanges(changes)).toBe(true);
+  });
+
+  test('el primer guardado prioriza el plano y conserva las preferencias de Render', () => {
+    const manual = { ...defaultSurfaces, colorMode: 'dark', calles: [{ id: 'manual' }] };
+    const projected = { manzanas: [], calles: [{ id: 'plan', points: [[1, 1], [2, 1], [2, 2]] }] };
+    const appearance = { ...DEFAULT_PANORAMA_APPEARANCE, colorMode: 'dark' };
+    const output = renderSurfacesForSave(appearance, projected, manual);
+    expect(output).toMatchObject({ ...projected, colorMode: 'dark', source: 'plan' });
+    expect(detectChanges({ ...saved, renderSurfaces: output }, { ...saved, renderSurfaces: manual }).renderSurfaces)
+      .toBe(true);
+
+    // El back puede devolver las mismas claves JSONB en distinto orden.
+    const reloaded = normalizeRenderSurfaces({
+      ...output, calles: [{ points: projected.calles[0].points, id: 'plan' }],
+    });
+    expect(hasUnsavedChanges(detectChanges({ ...saved, renderSurfaces: output }, { ...saved, renderSurfaces: reloaded })))
+      .toBe(false);
+  });
+
+  test('sin proyección conserva los dibujos legacy y vacía una publicación derivada anterior', () => {
+    const manual = { ...defaultSurfaces, calles: [{ id: 'manual' }] };
+    const empty = { manzanas: [], calles: [] };
+    const appearance = { ...DEFAULT_PANORAMA_APPEARANCE, manzanaOpacity: 0.5 };
+    // A new appearance can be published while an existing manual drawing is preserved.
+    expect(renderSurfacesForSave(appearance, empty, manual)).toEqual({ ...manual, ...appearance });
+    expect(renderSurfacesForSave(appearance, empty, { ...manual, source: 'plan' }))
+      .toMatchObject({ ...empty, source: 'plan' });
   });
 });

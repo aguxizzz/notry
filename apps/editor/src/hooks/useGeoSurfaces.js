@@ -304,7 +304,8 @@ export function useGeoSurfaces({ geoPoints, annotations, onBeforeChange, onSelec
     tool, setTool: changeTool, reset, canDraw: !!H,
     isDrawingTool: tool === 'calle' || tool === 'texto' || isAreaKind(tool),
     drawing, geoDrawing, selected, selectedCalle, selectedText, selectedAmenity,
-    geoRings, geoSelectedRing, geoTexts, geoAmenityLabels,
+    // El panorama usa los mismos contornos de lotes para recortar verde y agua.
+    lotRings, geoRings, geoSelectedRing, geoTexts, geoAmenityLabels,
     // Para lo próximo a dibujar (barra).
     streetWidth, changeStreetWidth: setStreetWidth,
     naturalShape, changeNaturalShape, showNaturalShape: NATURAL_KINDS.has(tool),

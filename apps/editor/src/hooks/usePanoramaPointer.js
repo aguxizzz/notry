@@ -1,8 +1,8 @@
+// Handles lot vertices, annotation drags, and drawing snaps in the panorama.
 import { useEffect } from 'react';
 import {
   FIRST_TEMP_POINT_ID, MARKER_ID, PREFIX, domSelectorForPrefix, editCornerId, editMidpointId, isCalibrationMarker,
-  isGhostMarker, isSurfaceMarker, markerIdFromDomId, parseEditCornerId, parseEditMidpointId, parseStreetAxisId,
-  parseStreetAxisMidId, streetAxisId,
+  isGhostMarker, isSurfaceMarker, markerIdFromDomId, parseEditCornerId, parseEditMidpointId,
 } from '../utils/markerIds';
 import { edgeMidpoints } from './useDisplayAnnotations';
 
@@ -21,13 +21,13 @@ const updateIfPresent = (plugin, config, render = true) => {
 /**
  * Interacciones de puntero sobre el panorama: arrastrar esquinas, puntos
  * medios (insertar vértice), lotes enteros, markers sueltos (POIs, puntos de
- * calibración) y puntos del eje de una Ruta; y el snap al primer punto al
+ * calibración); y el snap al primer punto al
  * dibujar un polígono.
  *
  * Mientras dura el gesto se actualizan los markers de PSV directamente (sin
  * pasar por el estado de React); al soltar se confirma con un callback.
  * Se registra una sola vez: todo lo que cambia se lee de `latest.current`
- * ({ activeTool, mode, render, midpointOf, onMarkerSelect, onPolygonUpdate,
+ * ({ activeTool, midpointOf, onMarkerSelect, onPolygonUpdate,
  * onMarkerDragEnd, onMarkerDrag }).
  */
 export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, latest }) {
@@ -38,10 +38,8 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
     let draggingCorner = null;
     let draggingMarker = null;
     let draggingPolygon = null;
-    let draggingStreetAxisPoint = null;
     let isSnappedToFirstPoint = false;
 
-    const getStreetShape = shapeId => latest.current.render.calles.find(s => s.id === shapeId) ?? null;
 
     // Esquinas y puntos medios del lote seleccionado siguen al polígono en
     // vivo mientras se arrastra (si no, quedan en el lugar viejo hasta soltar).
@@ -52,31 +50,6 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
         const [mx, my] = midpoints[i];
         updateIfPresent(plugin, { id: editMidpointId(ownerId, i), position: { textureX: mx, textureY: my } }, false);
       });
-    };
-
-    // Contorno provisorio de la Ruta cuyo eje se está arrastrando. Las Rutas
-    // se pintan unidas en un solo contorno (unionStreetPolygons), así que no
-    // hay un marker por calle que actualizar en vivo: se dibuja este encima
-    // mientras dura el gesto y se saca al soltar.
-    const showAxisDragPreview = (axis, width) => {
-      const plugin = markersPluginRef.current;
-      if (!plugin) return;
-      const polygonPixels = latest.current.render.ribbonFor(axis, width);
-      if (!polygonPixels?.length) return;
-      const config = {
-        id: MARKER_ID.surfaceAxisDragPreview,
-        polygonPixels,
-        svgStyle: { fill: 'rgba(14,165,233,0.18)', stroke: '#0ea5e9', strokeWidth: '2', strokeDasharray: '6,4', pointerEvents: 'none' },
-        zIndex: 3,
-      };
-      if (findMarker(plugin, config.id)) plugin.updateMarker(config);
-      else plugin.addMarker(config);
-    };
-    const hideAxisDragPreview = () => {
-      const plugin = markersPluginRef.current;
-      if (plugin && findMarker(plugin, MARKER_ID.surfaceAxisDragPreview)) {
-        plugin.removeMarker(MARKER_ID.surfaceAxisDragPreview);
-      }
     };
 
     const blockLeftDrag = (e) => {
@@ -98,7 +71,7 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
     const handlePointerDown = (e) => {
       // Actuar exclusivamente en clic izquierdo
       if (e.button !== 0) return;
-      const { activeTool, mode, render, onMarkerSelect, onPolygonUpdate } = latest.current;
+      const { activeTool, onMarkerSelect, onPolygonUpdate } = latest.current;
 
       if (isSnappedToFirstPoint && isPolyDrawTool(activeTool)) {
         e.stopPropagation();
@@ -117,33 +90,6 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
       if (corner) {
         e.stopPropagation();
         draggingCorner = { markerId: corner.ownerId, index: corner.index, lastTexture: null };
-        return;
-      }
-
-      const axisPoint = parseStreetAxisId(markerIdUnder(PREFIX.streetAxis));
-      if (axisPoint) {
-        e.stopPropagation();
-        const shapeId = axisPoint.ownerId;
-        const shape = getStreetShape(shapeId);
-        if (shape?.axis) {
-          draggingStreetAxisPoint = { shapeId, index: axisPoint.index, axis: [...shape.axis] };
-        }
-        return;
-      }
-
-      const axisMid = parseStreetAxisMidId(markerIdUnder(PREFIX.streetAxisMid));
-      if (axisMid) {
-        e.stopPropagation();
-        const shapeId = axisMid.ownerId;
-        const segIndex = axisMid.index;
-        const shape = getStreetShape(shapeId);
-        if (shape?.axis) {
-          const texture = getTextureCoordsFromEvent(e);
-          const insertAt = segIndex + 1;
-          const newAxis = [...shape.axis];
-          newAxis.splice(insertAt, 0, texture ? [texture.textureX, texture.textureY] : shape.axis[segIndex]);
-          draggingStreetAxisPoint = { shapeId, index: insertAt, axis: newAxis, isNew: true };
-        }
         return;
       }
 
@@ -173,16 +119,8 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
         return;
       }
 
-      // Dejar pasar el evento sin seleccionar ni hacer stopPropagation: si lo
-      // interceptamos acá, PSV nunca genera su "click" y el punto no se
-      // agrega (o se agrega en una posición vieja). Aplica a:
-      //  - CUALQUIER marker mientras se dibuja una manzana/calle (incluido
-      //    el propio punto recién colocado);
-      //  - las superficies de Render en cualquier modo: son fondo, encima
-      //    se tiene que poder dibujar un lote o deseleccionar.
-      if ((mode === 'render' && render.tool) || isSurfaceMarker(markerId)) {
-        return;
-      }
+      // PSV needs the pointer event to place lot vertices over background surfaces.
+      if (isSurfaceMarker(markerId)) return;
 
       e.stopPropagation();
       onMarkerSelect?.(markerId);
@@ -233,29 +171,9 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
       plugin.updateMarker({ id: MARKER_ID.tempDrawing, polylinePixels: pts });
     };
 
-    // Trazo de manzana/calle en curso (modo Render): idem, más la vista previa
-    // del contorno de la calle.
-    const updateSurfaceDrawing = (plugin, render, texture) => {
-      const tempSurfaceMarker = findMarker(plugin, MARKER_ID.surfaceDrawing);
-      if (!tempSurfaceMarker?.config.polylinePixels) return;
-      const pts = [...tempSurfaceMarker.config.polylinePixels];
-      pts[pts.length - 1] = [texture.textureX, texture.textureY];
-      plugin.updateMarker({ id: MARKER_ID.surfaceDrawing, polylinePixels: pts });
-
-      if (render.tool === 'calle') {
-        const polygonPixels = render.ribbonFor(pts, render.streetWidth);
-        if (polygonPixels.length) {
-          updateIfPresent(plugin, { id: MARKER_ID.surfaceStreetPreview, polygonPixels });
-        }
-      }
-    };
-
     const handlePointerMove = (e) => {
-      const { activeTool, mode, render, onMarkerDrag } = latest.current;
-      const isRenderSurfaceDrawing = mode === 'render' && render.tool && render.drawingPts.length >= 1;
-
-      if (!draggingCorner && !draggingMarker && !draggingPolygon && !draggingStreetAxisPoint
-        && !isPolyDrawTool(activeTool) && !isRenderSurfaceDrawing) return;
+      const { activeTool, onMarkerDrag } = latest.current;
+      if (!draggingCorner && !draggingMarker && !draggingPolygon && !isPolyDrawTool(activeTool)) return;
 
       const viewer = viewerRef.current;
       const plugin = markersPluginRef.current;
@@ -269,21 +187,6 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
       const texture = viewer.dataHelper.sphericalCoordsToTextureCoords(spherical);
 
       if (isPolyDrawTool(activeTool)) updatePolygonDrawing(plugin, viewer, texture, x, y);
-      if (isRenderSurfaceDrawing) updateSurfaceDrawing(plugin, render, texture);
-
-      if (draggingStreetAxisPoint) {
-        const { shapeId, index } = draggingStreetAxisPoint;
-        const newAxis = [...draggingStreetAxisPoint.axis];
-        newAxis[index] = [texture.textureX, texture.textureY];
-        draggingStreetAxisPoint.axis = newAxis;
-        showAxisDragPreview(newAxis, getStreetShape(shapeId)?.width ?? render.streetWidth);
-        if (!draggingStreetAxisPoint.isNew) {
-          updateIfPresent(plugin, {
-            id: streetAxisId(shapeId, index),
-            position: { textureX: texture.textureX, textureY: texture.textureY },
-          });
-        }
-      }
 
       if (draggingCorner) {
         const polyMarker = findMarker(plugin, draggingCorner.markerId);
@@ -317,14 +220,7 @@ export function usePanoramaPointer({ containerRef, viewerRef, markersPluginRef, 
     };
 
     const handlePointerUp = () => {
-      const { render, onPolygonUpdate, onMarkerDragEnd } = latest.current;
-      if (draggingStreetAxisPoint) {
-        const { shapeId, axis } = draggingStreetAxisPoint;
-        hideAxisDragPreview();
-        render.setStreetAxis(shapeId, axis);
-        draggingStreetAxisPoint = null;
-        return;
-      }
+      const { onPolygonUpdate, onMarkerDragEnd } = latest.current;
       if (draggingCorner) {
         if (draggingCorner.lastTexture) {
           const polyMarker = findMarker(markersPluginRef.current, draggingCorner.markerId);

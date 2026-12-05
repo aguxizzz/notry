@@ -10,6 +10,7 @@ import { boxAround, createGroundBuilders, disposeObject, makeProjection } from '
 import { flatFillGeometry } from '@map3d/flatFill.js';
 import { createTextLayer, loadTextFonts } from '@map3d/textLayer.js';
 import { amenityIconSvg } from '@map3d/amenities.js';
+import { GEO_SURFACE_STYLE } from '../utils/geoSurfaces.js';
 import { applyHomography } from '../utils/homography.js';
 
 const DEFAULT_SPAN_M = 200; // half side to frame when nothing is calibrated yet
@@ -27,21 +28,6 @@ const MAX_ZOOM = 40;
 // manzanas/calles, lots, texts, and the stroke being drawn on top of everything.
 const ORDER = { blueprint: 10, surfaces: 10.5, lots: 11, texts: 11.5, drawing: 12 };
 const LOT_COLOR = 0x22d3ee;
-// Same colors as the blueprint pane (GeoCalibrationOverlay), so a shape reads
-// the same on both sides.
-// The perimeter is only a border (fillOpacity 0): filled, it would cover the
-// whole loteo and hide everything inside.
-const SURFACE_STYLE = {
-  manzana: { fill: 0xddb86c, fillOpacity: 0.3, line: 0xddb86c },
-  calle: { fill: 0x94a3b8, fillOpacity: 0.55, line: 0xe2e8f0 },
-  verde: { fill: 0x4ade80, fillOpacity: 0.35, line: 0x86efac },
-  agua: { fill: 0x38bdf8, fillOpacity: 0.45, line: 0x7dd3fc },
-  perimetro: { fill: 0xf472b6, fillOpacity: 0, line: 0xf472b6 },
-  // Fill comes per amenity (shape.color: roof, material or court) and is
-  // opaque, a preview of how the visor paints it; the white border sets it
-  // apart from the photo.
-  amenity: { fill: 0xece6d9, fillOpacity: 0.9, line: 0xffffff },
-};
 const SELECTED_LINE = 0xffffff;
 // "Ajustar": how close (screen px) a press must be to a pin or corner to grab it.
 const GRAB_PX = 14;
@@ -333,7 +319,7 @@ export function createGeoMapScene({
     for (const child of [...surfaceGroup.children]) { surfaceGroup.remove(child); disposeObject(child); }
     for (const shape of shapes) {
       // A selected lot comes only as an outline and has no surface style of its own.
-      const style = SURFACE_STYLE[shape.kind] ?? SURFACE_STYLE.manzana;
+      const style = GEO_SURFACE_STYLE[shape.kind] ?? GEO_SURFACE_STYLE.manzana;
       const local = (ring) => ring.map(([la, ln]) => toLocal(la, ln));
       const outer = local(shape.ring);
       const holes = (shape.holes ?? []).map(local);

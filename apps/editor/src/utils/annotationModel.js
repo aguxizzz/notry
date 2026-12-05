@@ -10,7 +10,7 @@
 // Los POI "callout" (pin con tallo) no tienen polígono sino un ancla por vista
 // (`panorama_anchor` / `blueprint_anchor`).
 
-/** Vista de edición → espacio de coordenadas. 'render' dibuja sobre el panorama. */
+/** Vista de edición → espacio de coordenadas de los marcadores. */
 export const spaceForMode = mode => (mode === 'blueprint' ? 'blueprint' : 'panorama');
 
 export const coordsKey = mode => (

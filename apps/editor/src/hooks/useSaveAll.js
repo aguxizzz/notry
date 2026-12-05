@@ -47,11 +47,11 @@ export function useSaveAll({ annotations, setAnnotations, token, loteoId, savedA
 
       const calibrationChanged = changes.calibration;
       const geoCalibrationChanged = changes.geoCalibration;
-      const renderSurfacesChanged = changes.renderSurfaces || changes.renderPreferences;
+      const renderSurfacesChanged = changes.renderSurfaces;
       const geoSurfacesChanged = changes.geoSurfaces;
 
-      if ((calibrationChanged || geoCalibrationChanged || geoSurfacesChanged) && !loteoId) {
-        notify('No se encontró el loteo_id para guardar la calibración.', { variant: 'error' });
+      if ((calibrationChanged || geoCalibrationChanged || geoSurfacesChanged || renderSurfacesChanged) && !loteoId) {
+        notify('No se encontró el loteo_id para guardar los cambios del loteo.', { variant: 'error' });
         return;
       }
 
@@ -71,7 +71,8 @@ export function useSaveAll({ annotations, setAnnotations, token, loteoId, savedA
         ...(textChanged ? { text_annotations: textAnnotations } : {}),
         ...(calibrationChanged ? { calibration_points: calibrationPoints ?? [] } : {}),
         ...(geoCalibrationChanged ? { geo_calibration_points: geoCalibrationPoints ?? [] } : {}),
-        ...(renderSurfacesChanged ? { render_surfaces: renderSurfaces ?? null } : {}),
+        // App deriva calles y manzanas del plano; viajan en la misma operación que sus calibraciones.
+        ...(renderSurfacesChanged ? { render_surfaces: renderSurfaces } : {}),
         // Siempre el objeto entero: listas vacías borran lo guardado (null no tocaría la columna).
         // Los textos que quedaron vacíos (se borró todo lo escrito) no viajan:
         // no se ven ni se pueden clickear, y el back pide al menos una letra.

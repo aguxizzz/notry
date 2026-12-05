@@ -9,9 +9,9 @@ const BLUEPRINT = [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]];
 const lot = { id: 'L1', type: 'polygon', panorama_coordinates: PANO, blueprint_coordinates: BLUEPRINT };
 
 describe('vista → espacio', () => {
-  test('render dibuja sobre el panorama', () => {
-    expect(spaceForMode('render')).toBe('panorama');
-    expect(coordsKey('render')).toBe('panorama_coordinates');
+  test('plano y panorama usan sus propias coordenadas', () => {
+    expect(spaceForMode('panorama')).toBe('panorama');
+    expect(coordsKey('panorama')).toBe('panorama_coordinates');
     expect(coordsKey('blueprint')).toBe('blueprint_coordinates');
     expect(anchorKey('panorama')).toBe('panorama_anchor');
     expect(anchorKey('blueprint')).toBe('blueprint_anchor');
@@ -79,7 +79,7 @@ describe('geometría por vista', () => {
 describe('toModeAnnotation', () => {
   test('agrega polygonPixels de la vista actual a las formas', () => {
     expect(toModeAnnotation(lot, 'blueprint').polygonPixels).toBe(BLUEPRINT);
-    expect(toModeAnnotation(lot, 'render').polygonPixels).toBe(PANO);
+    expect(toModeAnnotation(lot, 'panorama').polygonPixels).toBe(PANO);
   });
 
   test('textos y callouts pasan sin tocar', () => {

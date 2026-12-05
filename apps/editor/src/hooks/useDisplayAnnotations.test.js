@@ -75,10 +75,8 @@ describe('midpointFnFor', () => {
     expect(midpointFnFor('panorama', null)).toBe(planarMidpoint);
   });
 
-  test('panorama y render: arco sobre la esfera', () => {
-    for (const mode of ['panorama', 'render']) {
-      expect(midpointFnFor(mode, dims)([100, 1000], [3900, 1000])[0] % 4000).toBeCloseTo(0);
-    }
+  test('panorama: arco sobre la esfera', () => {
+    expect(midpointFnFor('panorama', dims)([100, 1000], [3900, 1000])[0] % 4000).toBeCloseTo(0);
   });
 });
 

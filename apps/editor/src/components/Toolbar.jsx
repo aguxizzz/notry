@@ -1,10 +1,10 @@
+// Switches the editor view and shows its editing and display controls.
 import {
   Building2,
   Camera,
   Crosshair,
   Fence,
   Grid3x3,
-  Layers,
   MapPin,
   MousePointer2,
   Pentagon,
@@ -19,7 +19,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { RenderStatus, RenderTools } from './RenderToolbar';
+import PanoramaAppearance from './PanoramaAppearance';
 import { MapBackgroundSwitch, MapBlueprintControls } from './MapControls';
 import { MAX_STREET_WIDTH_M, MIN_STREET_WIDTH_M } from '../utils/geoSurfaces';
 
@@ -208,17 +208,15 @@ export default function Toolbar({
   onRedo,
   calibrationPoints,
   geoCalibrationPoints,
-  render,
+  panoramaAppearance,
+  onPanoramaAppearanceChange,
   geoSurfaces,
   satelliteMapView,
 }) {
-  // 'render' isn't a view of its own: it's the Panorama view drawing surfaces
-  // (manzanas/calles) instead of lots, picked with the Lotes | Superficies switch.
-  const isRenderMode = mode === 'render';
-  const isPanoramaView = mode === 'panorama' || isRenderMode;
+  const isPanoramaView = mode === 'panorama';
   const isSatelliteMode = mode === 'satellite';
-  // Plano and Panorama share the lot tools; Render and Satélite bring their own.
-  const hasLotTools = !isRenderMode && !isSatelliteMode;
+  // Plano and Panorama share the lot tools; Satélite draws the plan surfaces.
+  const hasLotTools = !isSatelliteMode;
   // Map controls only once linked: before that the Satellite view shows no map.
   const showMapControls = isSatelliteMode && !!satelliteMapView && geoSurfaces.canDraw;
   const toolbarRef = useRef(null);
@@ -231,8 +229,7 @@ export default function Toolbar({
           <button
             type="button"
             className={isPanoramaView ? 'is-active' : ''}
-            // Already in the panorama (lots or surfaces): stay where you are.
-            onClick={() => { if (!isPanoramaView) onModeChange('panorama'); }}
+            onClick={() => onModeChange('panorama')}
             disabled={!panoramaUrl}
             aria-pressed={isPanoramaView}
           >
@@ -264,35 +261,7 @@ export default function Toolbar({
 
         <span className="toolbar-divider" aria-hidden="true" />
 
-        {isPanoramaView && (
-          <>
-            <div className="view-switcher view-switcher--sub" aria-label="Qué dibujar en el panorama">
-              <button
-                type="button"
-                className={!isRenderMode ? 'is-active' : ''}
-                onClick={() => onModeChange('panorama')}
-                aria-pressed={!isRenderMode}
-              >
-                <Pentagon size={15} />
-                <span>Lotes</span>
-              </button>
-              <button
-                type="button"
-                className={isRenderMode ? 'is-active' : ''}
-                onClick={() => onModeChange('render')}
-                aria-pressed={isRenderMode}
-                title="Manzanas y calles dibujadas sobre el panorama"
-              >
-                <Layers size={15} />
-                <span>Superficies</span>
-              </button>
-            </div>
-            <span className="toolbar-divider" aria-hidden="true" />
-          </>
-        )}
-
-        {/* Satélite | Render right after the view switcher, in the same spot
-            and style as Lotes | Superficies in the Panorama view. */}
+        {/* Map background stays next to the view switcher. */}
         {showMapControls && (
           <>
             <MapBackgroundSwitch view={satelliteMapView} />
@@ -300,9 +269,7 @@ export default function Toolbar({
           </>
         )}
 
-        {isRenderMode ? (
-          <RenderTools render={render} />
-        ) : isSatelliteMode ? (
+        {isSatelliteMode ? (
           <>
             <SatelliteTools surfaces={geoSurfaces} />
             {/* Map controls in the same bar, not a second one over the map that
@@ -340,6 +307,10 @@ export default function Toolbar({
               );
             })}
           </div>
+        )}
+
+        {isPanoramaView && panoramaUrl && (
+          <PanoramaAppearance appearance={panoramaAppearance} onChange={onPanoramaAppearanceChange} />
         )}
 
         {isSatelliteMode && (
@@ -428,8 +399,6 @@ export default function Toolbar({
           </button>
         </div>
       )}
-
-      {isRenderMode && <RenderStatus render={render} />}
 
       {isSatelliteMode && SATELLITE_HINTS[geoSurfaces.tool] && (
         <div className="drawing-actions" role="status">

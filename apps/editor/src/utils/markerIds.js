@@ -1,6 +1,6 @@
 // Ids de los markers que el editor genera para mostrar (no son anotaciones
 // guardadas): handles de edición, puntos de calibración, polígonos fantasma,
-// trazos en curso y superficies de Render. Los ids se arman y se leen solo
+// trazos en curso y superficies del panorama. Los ids se arman y se leen solo
 // desde acá, así renombrar un prefijo no rompe en silencio a otro archivo.
 //
 // Formato de los ids "indexados": `${prefijo}${dueño}-${índice}`. El dueño
@@ -15,24 +15,13 @@ export const PREFIX = {
   tempPoint: 'temp-pt-',
   editCorner: 'edit-corner-',
   editMidpoint: 'edit-midpoint-',
-  streetAxis: 'streetaxis-',
-  streetAxisMid: 'streetaxismid-',
-  surfaceCalle: 'surfacetest-calle-',
-  surfaceCalleUnion: 'surfacetest-calle-union-',
-  surfaceManzana: 'surfacetest-manzana-',
-  surfaceDrawingPoint: 'surfacetest-drawing-pt-',
+  projectedSurface: 'projected-surface-',
   geoCalibPoint: 'geo-calib-pt-',
 };
 
 export const MARKER_ID = {
   tempDrawing: 'temp-drawing',
   calibLink: 'calib-link',
-  surfaceDrawing: 'surfacetest-drawing',
-  surfaceStreetPreview: 'surfacetest-street-preview',
-  // Contorno provisorio mientras se arrastra un punto del eje de una Ruta.
-  surfaceAxisDragPreview: 'surfacetest-axis-drag-preview',
-  // Contorno de la manzana/calle seleccionada para borrar.
-  surfaceSelection: 'surfacetest-selection',
   geoCalibPending: 'geo-calib-pending',
 };
 
@@ -96,31 +85,12 @@ export const editMidpointId = indexedId(PREFIX.editMidpoint);
 export const parseEditCornerId = markerId => parseIndexedId(PREFIX.editCorner, markerId);
 export const parseEditMidpointId = markerId => parseIndexedId(PREFIX.editMidpoint, markerId);
 
-// ─── Superficies de Render ────────────────────────────────────────────────────
+// ─── Superficies del plano proyectadas al panorama ────────────────────────────
 
-export const streetAxisId = indexedId(PREFIX.streetAxis);
-export const streetAxisMidId = indexedId(PREFIX.streetAxisMid);
-export const parseStreetAxisId = markerId => parseIndexedId(PREFIX.streetAxis, markerId);
-export const parseStreetAxisMidId = markerId => parseIndexedId(PREFIX.streetAxisMid, markerId);
-export const isStreetAxisHandle = markerId => (
-  typeof markerId === 'string'
-  && (markerId.startsWith(PREFIX.streetAxis) || markerId.startsWith(PREFIX.streetAxisMid))
-);
-
-export const surfaceCalleId = shapeId => `${PREFIX.surfaceCalle}${shapeId}`;
-export const surfaceCalleUnionId = index => `${PREFIX.surfaceCalleUnion}${index}`;
-export const surfaceManzanaId = shapeId => `${PREFIX.surfaceManzana}${shapeId}`;
-export const surfaceDrawingPointId = index => `${PREFIX.surfaceDrawingPoint}${index}`;
-export const isSurfaceCalleMarker = markerId => (
-  typeof markerId === 'string' && markerId.startsWith(PREFIX.surfaceCalle)
-);
-// Superficie pintada del modo Render (manzana o calle, sola o unida). Son
-// fondo: un click encima tiene que llegar al panorama como click normal
-// (agregar un punto de lote, deseleccionar), no seleccionar la superficie.
+export const projectedSurfaceId = index => `${PREFIX.projectedSurface}${index}`;
+// A background click can add a lot vertex or clear the current selection.
 export const isSurfaceMarker = markerId => (
-  typeof markerId === 'string'
-  && (markerId.startsWith(PREFIX.surfaceCalle) || markerId.startsWith(PREFIX.surfaceManzana)
-    || markerId === MARKER_ID.surfaceSelection)
+  typeof markerId === 'string' && markerId.startsWith(PREFIX.projectedSurface)
 );
 
 // ─── DOM de Photo Sphere Viewer ───────────────────────────────────────────────
