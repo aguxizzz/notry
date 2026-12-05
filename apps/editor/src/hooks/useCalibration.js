@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { computeProjector, isProjectorValid } from '../utils/panoramaProjection';
 import { parseCalibPointId } from '../utils/markerIds';
 import {
-  isCalibrationPairTooClose, matchPanoramaPoint, moveCalibrationPoint, queueBlueprintPoint, withPairIds,
+  MIN_CALIBRATION_PAIRS, isCalibrationPairTooClose, matchPanoramaPoint, moveCalibrationPoint, queueBlueprintPoint,
+  withPairIds,
 } from '../utils/calibration';
 
 /**
@@ -73,7 +74,8 @@ export function useCalibration({
     // Lote terminado: de vuelta al plano en Seleccionar, para poder enderezar
     // los puntos de referencia sin cambiar de herramienta.
     goToView('blueprint');
-    if (step.calibrationComplete) {
+    // Only the batch that reaches 4 pairs leaves the tool; extra pairs keep it open to add the next one.
+    if (step.calibrationComplete && points.length < MIN_CALIBRATION_PAIRS) {
       setActiveTool('select');
       setNotice('Calibración lista. Ajustá los puntos en el plano si hace falta.');
     }

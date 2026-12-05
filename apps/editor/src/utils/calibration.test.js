@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
-  isCalibrationPairTooClose, matchPanoramaPoint, moveCalibrationPoint, queueBlueprintPoint, withPairIds,
+  MAX_CALIBRATION_PAIRS, isCalibrationPairTooClose, matchPanoramaPoint, moveCalibrationPoint, queueBlueprintPoint,
+  withPairIds,
 } from './calibration.js';
 
 const PAIR = { blueprint: [0.5, 0.5], panorama: [1000, 800] };
@@ -40,8 +41,15 @@ describe('queueBlueprintPoint', () => {
     expect(queueBlueprintPoint(pairs, [], [0.5, 0.5]).batchFull).toBe(true);
   });
 
-  test('con 4 pares no se agrega nada', () => {
-    expect(queueBlueprintPoint([pair('a'), pair('b'), pair('c'), pair('d')], [], [0.5, 0.5])).toBeNull();
+  test('con 4 pares o más, los extra van de a uno', () => {
+    const step = queueBlueprintPoint([pair('a'), pair('b'), pair('c'), pair('d')], [], [0.5, 0.5]);
+    expect(step.batchFull).toBe(true);
+    expect(step.pending).toHaveLength(1);
+  });
+
+  test('con el tope de pares no se agrega nada', () => {
+    const full = Array.from({ length: MAX_CALIBRATION_PAIRS }, (_, i) => pair(String(i)));
+    expect(queueBlueprintPoint(full, [], [0.5, 0.5])).toBeNull();
   });
 });
 
@@ -57,6 +65,12 @@ describe('matchPanoramaPoint', () => {
   test('el último del lote que llega a 4 pares completa la calibración', () => {
     const step = matchPanoramaPoint([pair('a'), pair('b'), pair('c')], [[0.5, 0.5]], [1, 2], 'd');
     expect(step.batchDone).toBe(true);
+    expect(step.calibrationComplete).toBe(true);
+  });
+
+  test('un par extra después de los 4 también deja la calibración completa', () => {
+    const step = matchPanoramaPoint([pair('a'), pair('b'), pair('c'), pair('d')], [[0.5, 0.5]], [1, 2], 'e');
+    expect(step.pairs).toHaveLength(5);
     expect(step.calibrationComplete).toBe(true);
   });
 

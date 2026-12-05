@@ -1,9 +1,10 @@
 export const BLUEPRINT_CLOSE_THRESHOLD = 0.025;
 export const PANORAMA_CLOSE_THRESHOLD = 12;
-// Tope duro de pares plano↔panorama: con 4 la proyección ya es precisa, y
-// más puntos agregados sueltos hacen más mal que bien. Para reemplazar uno,
-// se borra primero.
-export const MAX_CALIBRATION_PAIRS = 4;
+// 4 pares es el mínimo para la proyección y se marcan en una tanda. Después se
+// pueden sumar de a uno: el ajuste los promedia, lo que ayuda cuando el plano
+// no es exacto o el terreno no es plano. El tope evita llenar de puntos sueltos.
+export const MIN_CALIBRATION_PAIRS = 4;
+export const MAX_CALIBRATION_PAIRS = 12;
 
 // Los puntos que vienen del backend o de un borrador viejo pueden no tener
 // `_id` (lo usan los markers para identificar el par).
@@ -12,12 +13,15 @@ export const withPairIds = points => (points ?? []).map(p => (p._id ? p : { ...p
 /**
  * Fase de juntar puntos en el plano. El tamaño del lote es lo que falta
  * para llegar a 4 pares (fijo durante toda la fase, porque los pares solo
- * cambian al emparejar). Devuelve null si ya hay 4 pares.
+ * cambian al emparejar); con 4 o más, los extra van de a uno. Devuelve null
+ * si ya está el tope de pares.
  */
+export const calibrationBatchSize = pairCount => Math.max(1, MIN_CALIBRATION_PAIRS - pairCount);
+
 export function queueBlueprintPoint(pairs, pending, point) {
   if (pairs.length >= MAX_CALIBRATION_PAIRS) return null;
   const nextPending = [...pending, point];
-  return { pending: nextPending, batchFull: nextPending.length >= MAX_CALIBRATION_PAIRS - pairs.length };
+  return { pending: nextPending, batchFull: nextPending.length >= calibrationBatchSize(pairs.length) };
 }
 
 /**
@@ -34,7 +38,7 @@ export function matchPanoramaPoint(pairs, pending, point, id) {
     pairs: nextPairs,
     pending: nextPending,
     batchDone: nextPending.length === 0,
-    calibrationComplete: nextPending.length === 0 && nextPairs.length === MAX_CALIBRATION_PAIRS,
+    calibrationComplete: nextPending.length === 0 && nextPairs.length >= MIN_CALIBRATION_PAIRS,
   };
 }
 

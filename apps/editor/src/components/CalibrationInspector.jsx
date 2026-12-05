@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Crosshair, Eye, MoveDiagonal2, X } from 'lucide-react';
+import { MAX_CALIBRATION_PAIRS, MIN_CALIBRATION_PAIRS, calibrationBatchSize } from '../utils/calibration';
 
 const GUIDE_DISMISSED_KEY = 'notry:calibration-guide-intro-dismissed:v1';
 
@@ -15,7 +16,8 @@ function getBlueprintHint(pairCount) {
   if (pairCount === 0) return 'Empezá por una esquina fácil de reconocer en las dos imágenes.';
   if (pairCount === 1) return 'Elegí el próximo punto lejos del primero.';
   if (pairCount === 2) return 'Buscá otra zona del loteo para ampliar la cobertura.';
-  return 'Completá el último punto cubriendo el sector que todavía quedó vacío.';
+  if (pairCount === 3) return 'Completá el último punto cubriendo el sector que todavía quedó vacío.';
+  return 'Elegí un punto en la zona donde los lotes amarillos se corren de la foto.';
 }
 
 export default function CalibrationInspector({
@@ -72,11 +74,18 @@ function BlueprintPanoramaCalibrationGuide({
   // Matching phase: back in the panorama, working through blueprint points
   // queued during the collecting phase. Otherwise still collecting in the
   // blueprint (batchTarget of them before the view switches automatically).
-  const isComplete = pairCount >= 4;
+  // With 4+ pairs it is complete, unless an extra pair is half-way (its plano point queued).
+  const isComplete = pairCount >= MIN_CALIBRATION_PAIRS && pendingCount === 0;
+  const isFull = pairCount >= MAX_CALIBRATION_PAIRS;
   const choosingPanoramaPoint = mode === 'panorama' && pendingCount > 0;
   const targetView = choosingPanoramaPoint ? 'Panorama' : 'Plano';
-  const batchTarget = Math.max(1, 4 - pairCount);
+  const batchTarget = calibrationBatchSize(pairCount);
   const currentPair = pairCount + 1;
+  const pairsLabel = pairCount >= MIN_CALIBRATION_PAIRS
+    ? `${pairCount} pares`
+    : `${pairCount} / ${MIN_CALIBRATION_PAIRS} pares`;
+  // One dot per pair, plus the one being marked; never fewer than the 4 required.
+  const dotCount = Math.max(MIN_CALIBRATION_PAIRS, isComplete ? pairCount : pairCount + 1);
 
   const hideGuide = () => {
     setGuideVisible(false);
@@ -100,7 +109,7 @@ function BlueprintPanoramaCalibrationGuide({
             </div>
             <button type="button" onClick={hideGuide}>Ocultar</button>
           </div>
-          <p>Vas a marcar 4 puntos en común entre el plano y el panorama. Con esos 4 alcanza para una proyección precisa.</p>
+          <p>Vas a marcar 4 puntos en común entre el plano y el panorama. Si después los lotes no coinciden en alguna zona, podés sumar más puntos de a uno (hasta {MAX_CALIBRATION_PAIRS}).</p>
           <ul>
             <li><Eye size={14} /><span>Elegí esquinas o cruces que se vean claramente en ambos.</span></li>
             <li><MoveDiagonal2 size={14} /><span>Distribuí los puntos por toda el área, no en un solo sector.</span></li>
@@ -117,21 +126,26 @@ function BlueprintPanoramaCalibrationGuide({
         <div className="calibration-step is-done" aria-live="polite">
           <div className="calibration-step__header">
             <span>Calibración</span>
-            <strong>4 / 4 pares</strong>
+            <strong>{pairsLabel}</strong>
           </div>
           <div className="calibration-step__copy">
             <strong>Listo, la calibración está completa.</strong>
-            <span>Si un punto quedó mal ubicado, arrastralo para ajustarlo o borralo y volvé a marcarlo.</span>
+            <span>
+              Si un punto quedó mal ubicado, arrastralo para ajustarlo o borralo y volvé a marcarlo.
+              {isFull
+                ? ` Llegaste al máximo de ${MAX_CALIBRATION_PAIRS} pares.`
+                : ' Para afinar una zona, marcá otro punto en el plano y después su par en el panorama.'}
+            </span>
           </div>
-          <div className="calibration-progress" aria-label="4 de 4 pares completados">
-            {[0, 1, 2, 3].map(index => <span key={index} className="is-complete" />)}
+          <div className="calibration-progress" aria-label={`${pairCount} pares completados`}>
+            {Array.from({ length: dotCount }, (_, index) => <span key={index} className="is-complete" />)}
           </div>
         </div>
       ) : (
         <div className={`calibration-step${choosingPanoramaPoint ? ' is-panorama' : ''}`} aria-live="polite">
           <div className="calibration-step__header">
             <span>Ahora en {targetView}</span>
-            <strong>{pairCount} / 4 pares</strong>
+            <strong>{pairsLabel}</strong>
           </div>
           <div className="calibration-step__main">
             <div className={`calibration-step__number${choosingPanoramaPoint ? ' is-panorama' : ''}`}>
@@ -154,8 +168,8 @@ function BlueprintPanoramaCalibrationGuide({
               </span>
             </div>
           </div>
-          <div className="calibration-progress" aria-label={`${pairCount} de 4 pares completados`}>
-            {[0, 1, 2, 3].map(index => (
+          <div className="calibration-progress" aria-label={`${pairCount} pares completados`}>
+            {Array.from({ length: dotCount }, (_, index) => (
               <span key={index} className={index < pairCount ? 'is-complete' : index === pairCount ? 'is-current' : ''} />
             ))}
           </div>
