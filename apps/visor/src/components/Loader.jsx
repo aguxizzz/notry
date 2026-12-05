@@ -1,5 +1,5 @@
 // Pantalla de carga: una manzana cuyos lotes se van marcando uno por uno
-// (fila de arriba de izquierda a derecha, la de abajo de vuelta).
+// (fila de arriba de izquierda a derecha, la de abajo de vuelta). Compartida con el visor.
 const LOTS = [
   [0, 0], [1, 0], [2, 0], [3, 0],
   [3, 1], [2, 1], [1, 1], [0, 1],

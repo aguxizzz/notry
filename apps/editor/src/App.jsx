@@ -1,3 +1,4 @@
+// Connects the editor views, shared history, and loteo save flow.
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { visorDataUrl } from './api/loteos';
 import { createUploadFn } from './api/upload';
@@ -31,9 +32,10 @@ import { useUIFeedback } from './hooks/useUIFeedback';
 import { Check, Image as ImageIcon, X } from 'lucide-react';
 import EditorViewer from './components/EditorViewer';
 import BlueprintEditor from './components/BlueprintEditor';
-import LoginScreen from './components/LoginScreen';
-import Loader from './components/Loader';
-import LoteoList from './components/LoteoList';
+// The visor ships these shared entry screens in its standalone build.
+import LoginScreen from '../../visor/src/components/LoginScreen.jsx';
+import Loader from '../../visor/src/components/Loader.jsx';
+import LoteoList from '../../visor/src/components/LoteoList.jsx';
 import DraftBanner from './components/DraftBanner';
 import SessionExpiredBanner from './components/SessionExpiredBanner';
 import Toolbar from './components/Toolbar';
@@ -44,6 +46,7 @@ import CalibrationOverlay from './components/CalibrationOverlay';
 import GeoCalibrationOverlay from './components/GeoCalibrationOverlay';
 import SatelliteView from './components/SatelliteView';
 import VisorPreview from './components/VisorPreview';
+import '../../visor/src/components/internalEntry.css';
 import './App.css';
 
 function App() {

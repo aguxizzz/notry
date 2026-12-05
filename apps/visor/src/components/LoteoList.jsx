@@ -1,8 +1,8 @@
+// Project and stage picker shared by the lot editor and the internal visor entry.
 import { useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
-import Loader from './Loader';
-import { listOrganizations } from '../api/auth';
-import { listLoteos, listProjects } from '../api/loteos';
+import Loader from './Loader.jsx';
+import { listOrganizations } from '../api/auth.js';
+import { listLoteos, listProjects } from '../api/catalog.js';
 
 // Agrupa loteos por proyecto (etapas del stage switcher, por orden); los
 // standalones van juntos al final.
@@ -60,7 +60,10 @@ function LoteoCard({ loteo, etapa, onSelect }) {
   );
 }
 
-export default function LoteoList({ token, onSelect, onAuthError, onLogout, user, activeOrgId, onOrgChange }) {
+export default function LoteoList({
+  token, onSelect, onAuthError, onLogout, user, activeOrgId, onOrgChange,
+  appName = 'Editor de loteos', selectionHint = 'elegí uno para editarlo',
+}) {
   const isSuperAdmin = user?.role === 'super_admin';
   // Último resultado, marcado con la org y el reintento que lo pidieron: si no
   // coinciden con los actuales, está cargando (sin setState síncrono en el efecto).
@@ -164,12 +167,15 @@ export default function LoteoList({ token, onSelect, onAuthError, onLogout, user
             <p>
               {count === 0
                 ? 'Todavía no hay loteos en esta organización. Se crean desde la plataforma.'
-                : `${count} ${count === 1 ? 'loteo' : 'loteos'} · elegí uno para editarlo`}
+                : `${count} ${count === 1 ? 'loteo' : 'loteos'} · ${selectionHint}`}
             </p>
           </div>
           {count > 3 && (
             <label className="loteo-search">
-              <Search size={15} aria-hidden="true" />
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
               <input
                 type="search"
                 placeholder="Buscar loteo o proyecto"
@@ -217,7 +223,7 @@ export default function LoteoList({ token, onSelect, onAuthError, onLogout, user
           notry
         </span>
         <span className="loteo-topbar-divider" aria-hidden="true" />
-        <span className="loteo-topbar-app">Editor de loteos</span>
+        <span className="loteo-topbar-app">{appName}</span>
         {isSuperAdmin && !orgsError && (
           <select
             className="loteo-topbar-org"

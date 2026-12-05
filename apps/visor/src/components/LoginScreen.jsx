@@ -1,7 +1,23 @@
+// Sign-in form shared by the lot editor and the internal visor entry.
 import { useState } from 'react';
-import { API_BASE } from '../api/config';
+import { login } from '../api/auth.js';
 
-export default function LoginScreen({ onLogin }) {
+const MailIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+);
+
+const LockIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
+// Misma estructura que el login de editor-deptos (y de plataforma-web, en oscuro).
+export default function LoginScreen({ onLogin, appName = 'Editor de loteos', title = 'Ingresá para editar' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -12,13 +28,7 @@ export default function LoginScreen({ onLogin }) {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
+      const data = await login({ email, password });
       onLogin(data.access_token);
     } catch {
       setError('Credenciales inválidas o error de conexión.');
@@ -28,103 +38,68 @@ export default function LoginScreen({ onLogin }) {
   };
 
   return (
-    <div style={s.overlay}>
-      <form onSubmit={handleSubmit} style={s.card}>
-        <h1 style={s.title}>Notry Visor</h1>
-        <p style={s.subtitle}>Ingresá tus credenciales para continuar</p>
+    <main className="login-page">
+      <div className="login-brand" aria-label="Notry">
+        <span className="login-brand-mark" aria-hidden="true" />
+        <span>notry</span>
+      </div>
 
-        <label style={s.label}>Email</label>
-        <input
-          type="email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          required
-          autoFocus
-          style={s.input}
-          placeholder="usuario@ejemplo.com"
-        />
+      <section className="login-card" aria-labelledby="login-title">
+        <header className="login-header">
+          <p className="login-eyebrow">{appName}</p>
+          <h1 id="login-title">{title}</h1>
+          <p>Usá la misma cuenta de la plataforma.</p>
+        </header>
 
-        <label style={s.label}>Contraseña</label>
-        <input
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          required
-          style={s.input}
-          placeholder="••••••••"
-        />
+        <form className="login-form" onSubmit={handleSubmit}>
+          <div className="login-field">
+            <label htmlFor="login-email">Correo electrónico</label>
+            <div className="login-input-wrap">
+              <input
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nombre@empresa.com"
+                autoComplete="email"
+                aria-invalid={!!error}
+                required
+                autoFocus
+              />
+              <MailIcon />
+            </div>
+          </div>
 
-        {error && <p style={s.error}>{error}</p>}
+          <div className="login-field">
+            <label htmlFor="login-password">Contraseña</label>
+            <div className="login-input-wrap">
+              <input
+                id="login-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Tu contraseña"
+                autoComplete="current-password"
+                aria-invalid={!!error}
+                required
+              />
+              <LockIcon />
+            </div>
+          </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          style={{ ...s.button, opacity: loading ? 0.7 : 1, cursor: loading ? 'not-allowed' : 'pointer' }}
-        >
-          {loading ? 'Ingresando...' : 'Ingresar'}
-        </button>
-      </form>
-    </div>
+          <button type="submit" className="btn-primary login-submit" disabled={loading}>
+            {loading ? 'Ingresando…' : 'Ingresar'}
+          </button>
+
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      </section>
+
+      <p className="login-note">Herramienta interna</p>
+    </main>
   );
 }
-
-const s = {
-  overlay: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100vw',
-    height: '100vh',
-    background: '#1e1e24',
-  },
-  card: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '10px',
-    background: '#2a2a30',
-    border: '1px solid #383840',
-    borderRadius: '12px',
-    padding: '2.5rem',
-    width: '100%',
-    maxWidth: '380px',
-  },
-  title: {
-    margin: '0 0 4px 0',
-    fontSize: '2rem',
-    fontWeight: 700,
-    color: '#fff',
-  },
-  subtitle: {
-    margin: '0 0 16px 0',
-    fontSize: '0.9rem',
-    color: '#888',
-  },
-  label: {
-    fontSize: '0.875rem',
-    color: '#888',
-  },
-  input: {
-    background: '#1e1e24',
-    border: '1px solid #383840',
-    color: '#eee',
-    padding: '10px',
-    borderRadius: '6px',
-    fontSize: '1rem',
-    outline: 'none',
-  },
-  error: {
-    margin: '4px 0 0 0',
-    color: '#ef4444',
-    fontSize: '0.875rem',
-  },
-  button: {
-    marginTop: '8px',
-    padding: '12px',
-    background: '#c5a059',
-    color: '#1a1a1a',
-    border: 'none',
-    borderRadius: '6px',
-    fontWeight: 700,
-    fontSize: '1rem',
-  },
-};

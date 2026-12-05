@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { setActiveOrgId as setAmbientActiveOrgId } from '../api/config';
-import { getMe } from '../api/auth';
+// Resolve the same account as the visor before showing the project list.
+import { getMe } from '../../../visor/src/api/auth.js';
 
 const ORG_STORAGE_KEY = 'notry_editor_active_org_id';
 

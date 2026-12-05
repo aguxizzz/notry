@@ -9,7 +9,8 @@ import { midpointFnFor } from '../hooks/useDisplayAnnotations';
 import { usePanoramaPointer } from '../hooks/usePanoramaPointer';
 import { useSurfaceMarkers } from '../hooks/useSurfaceMarkers';
 import { installPolygonClipping } from '../utils/polygonClipping';
-import Loader from './Loader';
+// Use the same loading indicator as the project's entry screens.
+import Loader from '../../../visor/src/components/Loader.jsx';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
 

@@ -30,7 +30,7 @@ export default defineConfig([
       'react/jsx-uses-vars': 'error',
       'no-unused-vars': ['error', { varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
       // Temporal: quedan casos en LoadingScreen, BlueprintViewer,
-      // OnboardingOverlay, LoteoSelector y MapViewer (el aviso de sin WebGL).
+      // OnboardingOverlay y MapViewer (el aviso de sin WebGL).
       // Volver a 'error' cuando estén resueltos.
       'react-hooks/refs': 'warn',
       'react-hooks/set-state-in-effect': 'warn',

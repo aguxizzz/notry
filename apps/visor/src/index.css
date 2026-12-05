@@ -42,6 +42,18 @@ html, body {
   width: 100%;
   height: 100vh;
 }
+
+/* Match the editor's sizing and keyboard focus inside the internal entry. */
+.visor-internal-entry *,
+.visor-internal-entry *::before,
+.visor-internal-entry *::after {
+  box-sizing: border-box;
+}
+.visor-internal-entry :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* ?showcase=1: rota el visor (vertical) 90° para que ocupe toda la ventana
    landscape a resolución nativa al grabar — ver comentario en main.jsx. */
 .showcase-rotate {
