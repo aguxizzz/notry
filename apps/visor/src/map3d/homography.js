@@ -33,8 +33,9 @@ function transpose(A, rows, cols) {
  * Gaussian elimination with partial pivoting.
  * Solves A·x = b in place. Returns x or null if singular.
  * A is n×n (flat row-major), b is length-n.
+ * Exported for the editor's calibration warp (panoramaProjection.js).
  */
-function gaussianElimination(A, b) {
+export function gaussianElimination(A, b) {
   const n = b.length;
   const M = A.map(v => v); // copy
   const rhs = b.map(v => v);

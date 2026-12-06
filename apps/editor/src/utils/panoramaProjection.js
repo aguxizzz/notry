@@ -18,8 +18,15 @@
  * valid over the WHOLE sphere. It only degenerates exactly at the horizon,
  * where the ray is parallel to the ground plane (points at infinity), which
  * is a real physical singularity, not an arbitrary cutoff.
+ *
+ * That only holds if the blueprint is a true-to-scale top view. Most plans we
+ * get are illustrative renders with slightly off proportions, so with more
+ * than 4 pairs no single homography hits every clicked point and the least
+ * squares fit spreads the error everywhere. On top of the fit we add a
+ * "rubber sheet" warp of the blueprint (see residualWarp) that makes every
+ * calibration pair land exactly where it was clicked.
  */
-import { computeRayHomography, applyMat3, invertHomography, isRayHomographyValid } from './homography.js';
+import { computeRayHomography, applyMat3, invertHomography, isRayHomographyValid, gaussianElimination } from './homography.js';
 import { textureToSpherical, sphericalToTexture, sphericalToRay, rayToSpherical } from './spherical.js';
 
 /**
@@ -43,39 +50,75 @@ export function computeProjector(correspondences, panoramaDimensions) {
   const Hinv = invertHomography(H);
   if (!Hinv) return null;
 
-  const projector = { H, Hinv, width, height };
-  // Factor único px(panorama)->blueprint para TODO este panorama: promedio
-  // de la escala de área local (ver localAreaScale) en los propios puntos de
-  // calibración. Herramientas como la Ruta de calles lo usan como un único
-  // escalar fijo para toda la forma, en vez de medir la escala punto a punto
-  // — la escala local real varía muchísimo (>10x) entre un punto cerca de la
-  // cámara y uno cerca del horizonte del plano de piso, lo cual es
-  // físicamente correcto pero hacía que una misma calle se viera con anchos
-  // muy distintos en sus propios extremos, y que dos calles que se tocan en
-  // el mismo punto calcularan anchos distintos ahí. Un solo factor fijo por
-  // panorama prioriza consistencia visual entre calles por sobre el
-  // foreshortening de perspectiva "perfecto" punto a punto.
-  const scales = correspondences
-    .map(c => localAreaScale(projector, c.dst, c.src))
-    .filter(Number.isFinite);
-  projector.widthScale = scales.length ? scales.reduce((a, b) => a + b, 0) / scales.length : null;
-  return projector;
+  const warp = residualWarp(Hinv, correspondences, rayCorrespondences);
+  return { H, Hinv, warp, width, height };
 }
 
-// Factor de escala de área local de la proyección texture->blueprint en un
-// punto: raíz del determinante del jacobiano (diferencias finitas en x e y),
-// evaluado alrededor de `texturePoint` (cuyo unproject ya se conoce como
-// `basePoint`, para no recalcularlo).
-const AREA_SCALE_EPS_PX = 2;
-function localAreaScale(projector, texturePoint, basePoint) {
-  const px = unprojectPoint(projector, [texturePoint[0] + AREA_SCALE_EPS_PX, texturePoint[1]]);
-  const py = unprojectPoint(projector, [texturePoint[0], texturePoint[1] + AREA_SCALE_EPS_PX]);
-  if (!Number.isFinite(px[0]) || !Number.isFinite(py[0])) return null;
-  const ex = [(px[0] - basePoint[0]) / AREA_SCALE_EPS_PX, (px[1] - basePoint[1]) / AREA_SCALE_EPS_PX];
-  const ey = [(py[0] - basePoint[0]) / AREA_SCALE_EPS_PX, (py[1] - basePoint[1]) / AREA_SCALE_EPS_PX];
-  const det = ex[0] * ey[1] - ex[1] * ey[0];
-  if (!Number.isFinite(det)) return null;
-  return Math.sqrt(Math.abs(det));
+/**
+ * Thin plate spline over the blueprint that moves each calibration point to
+ * where the fitted homography would need it to be to hit its clicked ray.
+ * Between points the offsets blend smoothly, so lots follow the nearest
+ * pairs. Returns null when there is nothing to correct (exactly 4 pairs fit
+ * perfectly) or the system can't be solved.
+ *
+ * Working in blueprint space keeps the math flat: H(b + d) = clicked ray,
+ * so d = Hinv(clicked ray) - b, and the spline interpolates d.
+ */
+function residualWarp(Hinv, correspondences, rayCorrespondences) {
+  const centers = [];
+  const offsets = [];
+  correspondences.forEach((c, i) => {
+    const [gx, gy, gw] = applyMat3(Hinv, rayCorrespondences[i].dst);
+    // gw <= 0: by the current fit the clicked ray never meets the ground
+    // (above the horizon). That pair still helps the global fit, but can't be pinned.
+    if (!(gw > 1e-9)) return;
+    centers.push(c.src);
+    offsets.push([gx / gw - c.src[0], gy / gw - c.src[1]]);
+  });
+  const n = centers.length;
+  // A spline needs 3 non-collinear centers for its affine part.
+  if (n < 3) return null;
+  // 1e-6 of the blueprint is far below a pixel on screen: no correction needed.
+  if (offsets.every(([dx, dy]) => Math.hypot(dx, dy) < 1e-6)) return null;
+
+  // Standard TPS system [K P; Pᵀ 0]·[w; a] = [d; 0], one solve per axis.
+  const size = n + 3;
+  const A = new Array(size * size).fill(0);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) A[i * size + j] = tpsKernel(centers[i], centers[j]);
+    const p = [1, centers[i][0], centers[i][1]];
+    for (let k = 0; k < 3; k++) {
+      A[i * size + n + k] = p[k];
+      A[(n + k) * size + i] = p[k];
+    }
+  }
+  const solve = axis => gaussianElimination(A, [...offsets.map(o => o[axis]), 0, 0, 0]);
+  const cx = solve(0);
+  const cy = solve(1);
+  if (!cx || !cy || ![...cx, ...cy].every(Number.isFinite)) return null;
+  return { centers, cx, cy };
+}
+
+// TPS radial basis r²·log(r), written as r²·log(r²)/2 to skip the sqrt.
+function tpsKernel(a, b) {
+  const r2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  return r2 > 0 ? (r2 * Math.log(r2)) / 2 : 0;
+}
+
+// Blueprint point moved by the warp; the identity when there is no warp.
+function warpPoint(warp, point) {
+  if (!warp) return point;
+  const { centers, cx, cy } = warp;
+  const n = centers.length;
+  // Affine part (last 3 coefficients) plus the weighted radial terms.
+  let dx = cx[n] + cx[n + 1] * point[0] + cx[n + 2] * point[1];
+  let dy = cy[n] + cy[n + 1] * point[0] + cy[n + 2] * point[1];
+  for (let i = 0; i < n; i++) {
+    const u = tpsKernel(point, centers[i]);
+    dx += cx[i] * u;
+    dy += cy[i] * u;
+  }
+  return [point[0] + dx, point[1] + dy];
 }
 
 /**
@@ -84,31 +127,12 @@ function localAreaScale(projector, texturePoint, basePoint) {
  * @returns {[number,number]} — [textureX, textureY] in panorama space
  */
 export function applyProjector(projector, point) {
-  const { H, width, height } = projector;
-  const [rx, ry, rz] = applyMat3(H, [point[0], point[1], 1]);
+  const { H, warp, width, height } = projector;
+  const [wx, wy] = warpPoint(warp, point);
+  const [rx, ry, rz] = applyMat3(H, [wx, wy, 1]);
   const { yaw, pitch } = rayToSpherical([rx, ry, rz]);
   const { textureX, textureY } = sphericalToTexture(yaw, pitch, width, height);
   return [textureX, textureY];
-}
-
-/**
- * Inverse of applyProjector — panorama texture pixel back to blueprint space.
- * Lets tools that draw directly on the panorama (e.g. the render-mode street
- * tool) round-trip through blueprint (flat, Euclidean) space to do geometry
- * — offsets, fillets — correctly, then re-project with applyProjector.
- *
- * @param {object} projector — from computeProjector
- * @param {[number,number]} point — [textureX, textureY] in panorama space
- * @returns {[number,number]} — [nx, ny] in blueprint space (NaN if the ray
- *   is parallel to the ground plane — the point sits exactly on the horizon)
- */
-export function unprojectPoint(projector, point) {
-  const { Hinv, width, height } = projector;
-  const { yaw, pitch } = textureToSpherical(point[0], point[1], width, height);
-  const ray = sphericalToRay(yaw, pitch);
-  const [gx, gy, gw] = applyMat3(Hinv, ray);
-  if (!Number.isFinite(gw) || Math.abs(gw) < 1e-9) return [NaN, NaN];
-  return [gx / gw, gy / gw];
 }
 
 export function isProjectorValid(projector) {
