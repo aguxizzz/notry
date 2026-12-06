@@ -66,6 +66,18 @@ describe('buildLotItem', () => {
     });
     expect(item.comments).toBeNull();
   });
+
+  test('etiqueta de la chip: recortada, y vacía viaja como null', () => {
+    expect(buildLotItem({ ...LOT, badge_label: ' B1 ' }, new Map()).badge_label).toBe('B1');
+    expect(buildLotItem({ ...LOT, badge_label: '  ' }, new Map()).badge_label).toBeNull();
+  });
+});
+
+describe('polygonChanged', () => {
+  test('cambiar solo la etiqueta de la chip cuenta como cambio', () => {
+    expect(polygonChanged({ ...LOT, badge_label: '12' }, LOT)).toBe(true);
+    expect(polygonChanged({ ...LOT, badge_label: '' }, { ...LOT, badge_label: null })).toBe(false);
+  });
 });
 
 const CALLOUT = {

@@ -27,6 +27,7 @@ export const polygonChanged = (cur, saved) => {
     String(cur.price ?? '') !== String(saved.price ?? '') ||
     String(cur.area_m2 ?? '') !== String(saved.area_m2 ?? '') ||
     (cur.comments ?? '') !== (saved.comments ?? '') ||
+    (cur.badge_label ?? '') !== (saved.badge_label ?? '') ||
     !coordsEqual(cur.image_urls, saved.image_urls)
   );
 };
@@ -81,6 +82,8 @@ export const buildLotItem = (marker, savedMap) => {
     item.image_urls = marker.image_urls ?? [];
   }
   item.comments = marker.comments?.trim() || null;
+  // Vacía viaja como null para que el visor vuelva a derivarla (manzana + número).
+  item.badge_label = marker.badge_label?.trim() || null;
   return item;
 };
 

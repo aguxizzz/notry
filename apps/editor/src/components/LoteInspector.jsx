@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowRight, Check, Globe, ImagePlus, Map as MapIcon, RotateCcw, Trash2, X } from 'lucide-react';
 import { Field, InspectorShell, LotShape, NumberInput, Section, StatusPicker } from './inspector/InspectorUI';
 import { ACCEPTED_IMAGES, statusColor, useImageUpload } from './inspector/inspectorUtils';
+import { badgeLabelFromLot } from '../../../visor/src/loteLabels.js';
 
 export default function LoteInspector({
   selectedMarker,
@@ -20,6 +21,9 @@ export default function LoteInspector({
   const price    = selectedMarker.price != null ? String(selectedMarker.price) : (selectedMarker.precio != null ? String(selectedMarker.precio) : '');
   const area     = selectedMarker.area_m2 != null ? String(selectedMarker.area_m2) : (selectedMarker.area != null ? String(selectedMarker.area) : '');
   const comments = selectedMarker.comments || '';
+  const badgeLabel = selectedMarker.badge_label || '';
+  // Lo que el visor pone en la chip si la etiqueta queda vacía ("D11" si hay manzana).
+  const derivedBadge = badgeLabelFromLot(name, selectedMarker.manzana).slice(0, 6);
   const images   = selectedMarker.image_urls || [];
   const loteSlug = selectedMarker.slug || selectedMarker.uuid || selectedMarker.id;
 
@@ -93,6 +97,24 @@ export default function LoteInspector({
     >
       <Section label="Estado">
         <StatusPicker value={status} onChange={value => onUpdateSelected('status', value)} />
+      </Section>
+
+      <Section label="Chip en el visor">
+        <Field label="Etiqueta" htmlFor="lote-badge">
+          <input
+            id="lote-badge"
+            value={badgeLabel}
+            maxLength={6}
+            onChange={e => onUpdateSelected('badge_label', e.target.value)}
+            placeholder={derivedBadge || 'Ej: 12'}
+          />
+        </Field>
+        <p className="ins-hint">
+          {derivedBadge
+            // No siempre usa la manzana ("1 B1" queda igual): no nombrar de dónde sale.
+            ? `Vacía, la chip muestra "${derivedBadge}".`
+            : 'Vacía y sin nombre, el lote no muestra chip.'}
+        </p>
       </Section>
 
       <Section label="Comercial">
