@@ -22,7 +22,7 @@ const DRAG_THRESHOLD_PX = 3;
 const FACE_TOLERANCE_PX = 3;
 
 // Screen pixels within which a corner snaps into line with another corner of
-// its lot. Holding Ctrl turns the snap off.
+// its lot. Only while Shift is held: by default corners move freely.
 const SNAP_PX = 8;
 
 /** Resize cursor closest to the face's normal, so it shows which way the face moves. */
@@ -241,11 +241,11 @@ export default function BlueprintEditor({
 
   /**
    * Cursor projected onto edge `edgeIndex` of a lot, snapped into line with
-   * the lot's other corners unless `noSnap`. Returns { point: [nx, ny], guides }.
+   * the lot's other corners if `snap` (Shift held). Returns { point: [nx, ny], guides }.
    * Done in display pixels: in normalized space the plano's aspect ratio
    * would skew the perpendicular.
    */
-  const projectOnEdge = (pixels, edgeIndex, clientX, clientY, noSnap) => {
+  const projectOnEdge = (pixels, edgeIndex, clientX, clientY, snap) => {
     const norm = screenToNormalized(clientX, clientY);
     if (!norm) return null;
     const { w, h } = displayDimsRef.current;
@@ -259,7 +259,7 @@ export default function BlueprintEditor({
     );
     let point = [p.x, p.y];
     let guides = [];
-    if (!noSnap) {
+    if (snap) {
       // The edge's own ends are left out: snapping to them would just land on the corner.
       const anchors = px.filter((_, i) => i !== ia && i !== ib);
       ({ point, guides } = snapOnSegment(point, px[ia], px[ib], anchors, lotDirections(px), SNAP_PX / zoomRef.current));
@@ -383,7 +383,7 @@ export default function BlueprintEditor({
       const markerId = edgeEl.getAttribute('data-marker-id');
       const index = parseInt(edgeEl.getAttribute('data-index'), 10);
       const marker = annotationsRef.current.find(a => a.id === markerId);
-      const pt = marker?.polygonPixels && projectOnEdge(marker.polygonPixels, index, e.clientX, e.clientY, e.ctrlKey)?.point;
+      const pt = marker?.polygonPixels && projectOnEdge(marker.polygonPixels, index, e.clientX, e.clientY, e.shiftKey)?.point;
       if (pt) {
         onPolygonUpdateRef.current && onPolygonUpdateRef.current(markerId, insertVertex(marker.polygonPixels, index, pt));
         // Already under the cursor, so it moves from the first pixel (moved=true)
@@ -471,7 +471,7 @@ export default function BlueprintEditor({
       const markerId = edgeEl.getAttribute('data-marker-id');
       const index = parseInt(edgeEl.getAttribute('data-index'), 10);
       const marker = annotationsRef.current.find(a => a.id === markerId);
-      const hit = marker?.polygonPixels && projectOnEdge(marker.polygonPixels, index, e.clientX, e.clientY, e.ctrlKey);
+      const hit = marker?.polygonPixels && projectOnEdge(marker.polygonPixels, index, e.clientX, e.clientY, e.shiftKey);
       setEdgeHover(hit ? { markerId, point: hit.point } : null);
       setVertexGuides(hit ? hit.guides : []);
     } else {
@@ -492,12 +492,13 @@ export default function BlueprintEditor({
       if (marker && marker.polygonPixels) {
         // Snap in display px against the lot's other corners, along the lot's
         // directions minus the two edges this corner drags along with it.
+        // Shift is read on every move, so it can be pressed or let go mid-drag.
         const { w, h } = displayDimsRef.current;
         const px = marker.polygonPixels.map(([x, y]) => [x * w, y * h]);
         const n = px.length;
         let point = [norm.nx * w, norm.ny * h];
         let guides = [];
-        if (!e.ctrlKey) {
+        if (e.shiftKey) {
           const dirs = lotDirections(px, [(index - 1 + n) % n, index]);
           ({ point, guides } = snapPoint(point, px.filter((_, i) => i !== index), dirs, SNAP_PX / zoomRef.current));
         }
