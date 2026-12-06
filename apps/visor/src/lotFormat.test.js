@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { formatPrice, getSubmittedLotsSet, markLotAsSubmitted } from './lotFormat.js';
-import { getLoteLabels } from './loteLabels.js';
+import { getLoteLabels, badgeLabelFromName, badgeLabelFromLot } from './loteLabels.js';
 
 function memoryStorage() {
   const data = new Map();
@@ -36,11 +36,49 @@ describe('precalificaciones enviadas', () => {
 });
 
 describe('getLoteLabels', () => {
-  it('numera solo lotes y mantiene el código estable en la sesión', () => {
-    vi.stubGlobal('sessionStorage', memoryStorage());
-    const anns = [{ id: 'a', type: 'polygon' }, { id: 'p', type: 'poi' }, { uuid: 'b', type: 'polygon' }];
-    expect([...getLoteLabels(anns)]).toEqual([['a', 'L1'], ['b', 'L2']]);
-    expect(getLoteLabels([{ id: 'c', type: 'polygon' }, { id: 'a', type: 'polygon' }]).get('c')).toBe('L3');
-    expect(getLoteLabels(anns).get('a')).toBe('L1');
+  it('usa badge_label y si falta lo deriva del nombre, solo para lotes', () => {
+    const anns = [
+      { id: 'a', type: 'polygon', tooltip: 'Lote 12', badge_label: 'B1-12' },
+      { id: 'p', type: 'poi', tooltip: 'Club house' },
+      { uuid: 'b', type: 'polygon', tooltip: 'Lote 1 B1', badge_label: '  ' },
+      { id: 'c', type: 'polygon' },
+    ];
+    expect([...getLoteLabels(anns)]).toEqual([['a', 'B1-12'], ['b', '1 B1']]);
+  });
+
+  it('sin badge_label arma manzana + número', () => {
+    const anns = [{ id: 'a', type: 'polygon', tooltip: 'Lote 11', manzana: 'D' }];
+    expect([...getLoteLabels(anns)]).toEqual([['a', 'D11']]);
+  });
+});
+
+describe('badgeLabelFromLot', () => {
+  it('pega la manzana al número del lote', () => {
+    expect(badgeLabelFromLot('Lote 11', 'D')).toBe('D11');
+    expect(badgeLabelFromLot('lote3a', 'C')).toBe('C3a');
+    expect(badgeLabelFromLot('Lote 4', 'Manzana B')).toBe('B4');
+    expect(badgeLabelFromLot('Lote 4', 'Mz. B')).toBe('B4');
+  });
+
+  it('separa con guion si la manzana termina en número', () => {
+    expect(badgeLabelFromLot('Lote 3', '12')).toBe('12-3');
+    expect(badgeLabelFromLot('Lote 3', 'B1')).toBe('B1-3');
+  });
+
+  it('se queda con el nombre si no es un número a secas o no entra', () => {
+    expect(badgeLabelFromLot('Lote 1 B1', 'B')).toBe('1 B1');
+    expect(badgeLabelFromLot('Lote 12', null)).toBe('12');
+    expect(badgeLabelFromLot('Lote 12', '  ')).toBe('12');
+    expect(badgeLabelFromLot('Lote 123', 'Norte')).toBe('123');
+  });
+});
+
+describe('badgeLabelFromName', () => {
+  it('saca el prefijo "lote" con o sin espacio', () => {
+    expect(badgeLabelFromName('Lote 12')).toBe('12');
+    expect(badgeLabelFromName('lote10a')).toBe('10a');
+    expect(badgeLabelFromName('Lote')).toBe('Lote');
+    expect(badgeLabelFromName('test01')).toBe('test01');
+    expect(badgeLabelFromName(null)).toBe('');
   });
 });

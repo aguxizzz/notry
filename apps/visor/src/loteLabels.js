@@ -1,50 +1,47 @@
-import { annId } from './lotData.js';
+// Texto de la chip que va sobre cada lote (panorama, plano, satélite y la
+// lista del panel). Sale de `badge_label` del lote, que se carga en el editor
+// o con el MCP; si está vacío se deriva de la manzana y el nombre ("D11").
 
-const STORAGE_KEY = 'notry_lote_labels_prototype';
+import { annId, lotManzana } from './lotData.js';
 
-function loadStored() {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
+// La píldora corta en 6 caracteres, igual que la columna del back.
+const MAX_BADGE = 6;
 
-function saveStored(map) {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // sessionStorage no disponible (modo privado, cuota, etc): el prototipo
-    // sigue funcionando, solo no persiste entre navegaciones de la sesión.
-  }
+/**
+ * Código corto a partir del nombre: "Lote 12" → "12", "Lote 1 B1" → "1 B1",
+ * "lote10a" → "10a". Un nombre que no empieza con "lote" queda igual.
+ */
+export function badgeLabelFromName(name) {
+  const trimmed = (name ?? '').trim();
+  // Sin el \s* obligatorio para cubrir los nombres pegados ("lote10a").
+  const short = trimmed.replace(/^lote\s*/i, '').trim();
+  // "Lote" a secas dejaría la chip vacía: mejor el nombre entero.
+  return short || trimmed;
 }
 
 /**
- * Prototipo client-only: asigna un código corto ("L1", "L2"...) a cada lote
- * y lo persiste en sessionStorage para que se mantenga estable durante la
- * sesión del visor. No pega al backend — se reemplaza por un campo real
- * (ej. `ann.code`) una vez validado visualmente.
+ * Chip derivada cuando el lote no tiene `badge_label`: manzana + número
+ * ("D" y "Lote 11" → "D11"). Si el nombre no es un número a secas ("1 B1")
+ * o el resultado no entra en la píldora, queda solo lo del nombre.
  */
-export function getLoteLabels(annotations) {
-  const stored = loadStored();
-  let changed = false;
-  let nextIndex = Object.keys(stored).length + 1;
-  const labels = new Map();
+export function badgeLabelFromLot(name, manzana) {
+  const short = badgeLabelFromName(name);
+  // "Manzana D" o "Mz. D" se cargan así a veces: solo interesa el código.
+  const block = (manzana ?? '').trim().replace(/^(manzana|mz\.?)\s*/i, '');
+  if (!block || !/^\d+[a-z]?$/i.test(short)) return short;
+  // Manzana numérica pegada al número sería ambigua ("12" + "3" = "123").
+  const label = /\d$/.test(block) ? `${block}-${short}` : `${block}${short}`;
+  return label.length <= MAX_BADGE ? label : short;
+}
 
+/** Map id del lote → texto de la chip. Los POIs y lotes sin nombre no entran. */
+export function getLoteLabels(annotations) {
+  const labels = new Map();
   for (const ann of annotations) {
     if (ann.type !== 'polygon') continue;
     const id = annId(ann);
-    if (!id) continue;
-
-    if (!stored[id]) {
-      stored[id] = `L${nextIndex}`;
-      nextIndex += 1;
-      changed = true;
-    }
-    labels.set(id, stored[id]);
+    const label = ann.badge_label?.trim() || badgeLabelFromLot(ann.tooltip, lotManzana(ann));
+    if (id && label) labels.set(id, label);
   }
-
-  if (changed) saveStored(stored);
   return labels;
 }

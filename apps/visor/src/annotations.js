@@ -72,13 +72,16 @@ const BADGE_STATUS_FILL_COLORS = {
 const BADGE_HEIGHT = 72;
 export const BADGE_FONT_SIZE = 25;
 export const BADGE_FONT_FAMILY = 'Oswald, sans-serif';
+// Lo que entra en la píldora sin taparle medio lote; el back tiene el mismo
+// tope en lotes.badge_label.
+const BADGE_MAX_CHARS = 6;
 
 /**
  * Builds an HTML string for a lote badge overlay: a short code/number
  * centered on a white circle. Si el texto tiene más de 2 caracteres, el
  * círculo se estira en ancho hasta convertirse en píldora en vez de achicar
  * la tipografía, para que el número se lea siempre al mismo tamaño.
- * Prototipo client-only (ver loteLabels.js). Devuelve también el ancho/alto
+ * El texto viene de loteLabels.js. Devuelve también el ancho/alto
  * en unidades del viewBox para que el caller escale el marker manteniendo
  * la proporción real (evita que PSV lo "letterbox-ee" dentro de un box cuadrado).
  *
@@ -89,10 +92,11 @@ export const BADGE_FONT_FAMILY = 'Oswald, sans-serif';
  * solo cuando `useStatusColors` está activo (branding.lote_badge_colors).
  */
 export function getLoteBadgeSvg(label, style = 'default', statusKey = null, useStatusColors = false) {
-  const text = String(label).slice(0, 4);
+  const text = String(label).slice(0, BADGE_MAX_CHARS);
   const safeLabel = escapeHtml(text);
   const height = BADGE_HEIGHT;
-  const width = safeLabel.length > 2 ? height + (safeLabel.length - 2) * 20 : height;
+  // El ancho sale del texto visible, no del escapado ("&amp;" es una letra).
+  const width = text.length > 2 ? height + (text.length - 2) * 20 : height;
   const fontSize = BADGE_FONT_SIZE;
   const isPill = width !== height;
 
@@ -375,7 +379,7 @@ export function annotationsToMarkers(annotations, snapThreshold = 5, loteLabels 
         }));
 
         // Badge overlay (código/número corto) en el centroide del lote.
-        // Prototipo client-only: solo aparece si se pasó un label para este id.
+        // Solo aparece si el lote tiene texto de chip (ver loteLabels.js).
         // Sin badgeColors: vendido/reservado/no disponible no muestran badge
         // (pedido del cliente). Con badgeColors: se muestra siempre, coloreado
         // según estado (ver BADGE_STATUS_FILL_COLORS).

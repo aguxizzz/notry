@@ -36,8 +36,7 @@ export function useStageMarkers(visor, project, { recommendedIds, focusMode, lot
     [annotations]
   );
 
-  // Prototipo client-only de códigos de lote (ver loteLabels.js): sin backend,
-  // se prueba visualmente antes de conectarlo a un campo real.
+  // Texto de la chip de cada lote: badge_label del back o derivado del nombre.
   const loteLabels = useMemo(() => getLoteLabels(annotations), [annotations]);
   const badgeStyle = project?.lote_badge_style ?? 'default';
   const badgeColors = project?.lote_badge_colors ?? false;
