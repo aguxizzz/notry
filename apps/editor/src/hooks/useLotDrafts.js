@@ -1,4 +1,4 @@
-// Keeps auto-detected pending lots in sync with the back's lot drafts, so they survive
+// Keeps pending lots (auto-detected or drawn on the plano) in sync with the back's lot drafts, so they survive
 // a reload and can be filled in from outside the editor (the MCP). Creating the lot itself
 // is still useLotOperations (POST /lots with `draft_id`); this hook loads, stores, reshapes,
 // discards and polls the back so what the MCP does shows up without reloading.
@@ -63,37 +63,56 @@ export function useLotDrafts({ annotations, setAnnotations, savedAnnotationsRef,
   };
 
   /**
-   * Stores a just-detected polygon as a draft. It's already on screen; when the back answers
-   * it gets its `draftId` and joins the saved snapshot. If it fails it stays local-only, like before.
+   * Stores pending polygons (detected or drawn by hand) as drafts, all in one request. They're
+   * already on screen; when the back answers each gets its `draftId` and joins the saved
+   * snapshot. If it fails they stay local-only. Returns how many were stored.
    */
-  const persistDetected = async (annotation) => {
-    if (!token || !loteoId) return;
+  const persistPending = async (pendings, source = 'autodetect') => {
+    if (!token || !loteoId || pendings.length === 0) return 0;
     noteLocalChange();
-    // While this is in flight the back already has the draft but the screen doesn't know its
-    // id yet: a poll in between would see it as new and add it twice.
+    // While this is in flight the back already has the drafts but the screen doesn't know their
+    // ids yet: a poll in between would see them as new and add them twice.
     inFlightRef.current += 1;
     try {
-      const [draft] = await createLotDrafts(token, loteoId, [{
+      // The back returns them in the order they were sent, so drafts[i] belongs to pendings[i].
+      const drafts = await createLotDrafts(token, loteoId, pendings.map(annotation => ({
         blueprint_coordinates: annotation.blueprint_coordinates,
         label: annotation.tooltip || null,
-      }]);
-      const current = annotationsRef.current;
-      if (!current.some(a => a.id === annotation.id)) {
-        // Discarded while the request was in flight: don't leave an orphan on the back.
-        deleteLotDraft(token, loteoId, draft.id).catch(() => {});
-        return;
-      }
-      const linked = { ...annotation, draftId: draft.id };
-      setAnnotations(prev => prev.map(a => (a.id === annotation.id ? { ...a, draftId: draft.id } : a)));
-      savedAnnotationsRef.current = insertIntoSaved(savedAnnotationsRef.current, linked, current, annotation.id);
-      serverDraftsRef.current = [...serverDraftsRef.current, linked];
+        source,
+      })));
+      let stored = 0;
+      pendings.forEach((annotation, i) => {
+        const draft = drafts[i];
+        const current = annotationsRef.current;
+        if (!current.some(a => a.id === annotation.id)) {
+          // Discarded while the request was in flight: don't leave an orphan on the back.
+          deleteLotDraft(token, loteoId, draft.id).catch(() => {});
+          return;
+        }
+        const linked = { ...annotation, draftId: draft.id };
+        savedAnnotationsRef.current = insertIntoSaved(savedAnnotationsRef.current, linked, current, annotation.id);
+        serverDraftsRef.current = [...serverDraftsRef.current, linked];
+        stored += 1;
+      });
+      const idsByAnnotation = new Map(pendings.map((a, i) => [a.id, drafts[i].id]));
+      setAnnotations(prev => prev.map(a => (idsByAnnotation.has(a.id) ? { ...a, draftId: idsByAnnotation.get(a.id) } : a)));
+      return stored;
     } catch (error) {
-      reportError('guardar el lote detectado', error);
+      reportError(pendings.length === 1 ? 'guardar el lote pendiente' : 'guardar los lotes pendientes', error);
+      return 0;
     } finally {
       inFlightRef.current -= 1;
       noteLocalChange();
     }
   };
+
+  /**
+   * Pending lots that only live in this tab: drawn by hand before they were stored, restored
+   * from local work, or whose store failed. Only plano shapes, since a draft is a plano polygon.
+   */
+  const unstoredPendings = annotations => annotations.filter(a => (
+    a.type === 'polygon' && a.pending && !a.draftId && !a.creating && a.blueprint_coordinates?.length >= 3
+  ));
 
   /**
    * Removes a draft from the back and from the saved snapshot. Used when the pending lot is
@@ -230,5 +249,5 @@ export function useLotDrafts({ annotations, setAnnotations, savedAnnotationsRef,
     };
   }, [token, loteoId, syncRef]);
 
-  return { loadServerDrafts, persistDetected, discardDraft, reconcileRestored, noteLocalChange };
+  return { loadServerDrafts, persistPending, unstoredPendings, discardDraft, reconcileRestored, noteLocalChange };
 }

@@ -8,7 +8,9 @@ import { withoutEmptyTexts } from '../utils/geoSurfaces';
 
 // `changes` sale de detectChanges (utils/editorChanges): la misma detección
 // que el indicador de "cambios sin guardar" y el borrador.
-export function useSaveAll({ annotations, setAnnotations, token, loteoId, savedAnnotationsRef, onAfterSave, changes, calibrationPoints, savedCalibrationRef, geoCalibrationPoints, savedGeoCalibrationRef, renderSurfaces, savedRenderSurfacesRef, geoSurfaces, savedGeoSurfacesRef }) {
+// `storeLocalPendings` sends the pending plano lots that only live in this tab as drafts and
+// resolves to how many it stored (useLotDrafts).
+export function useSaveAll({ annotations, setAnnotations, token, loteoId, savedAnnotationsRef, onAfterSave, changes, storeLocalPendings, calibrationPoints, savedCalibrationRef, geoCalibrationPoints, savedGeoCalibrationRef, renderSurfaces, savedRenderSurfacesRef, geoSurfaces, savedGeoSurfacesRef }) {
   const { notify } = useUIFeedback();
   const [isSavingAll, setIsSavingAll] = useState(false);
   const [sessionExpiredDuringSave, setSessionExpiredDuringSave] = useState(false);
@@ -56,6 +58,11 @@ export function useSaveAll({ annotations, setAnnotations, token, loteoId, savedA
       }
 
       if (!textChanged && polygonsWithUuid.length === 0 && pendingPois.length === 0 && poisWithUuid.length === 0 && !calibrationChanged && !geoCalibrationChanged && !renderSurfacesChanged && !geoSurfacesChanged) {
+        const stored = await storeLocalPendings();
+        if (stored > 0) {
+          notify(`${stored} lote(s) pendientes guardados. Se pueden completar acá o desde el MCP.`, { variant: 'success' });
+          return;
+        }
         if (pendingLots.length > 0) {
           notify(
             `${pendingLots.length} lote(s) siguen pendientes. Abrí cada uno y elegí “Crear lote” o “Asignar existente” antes de guardarlos.`,
@@ -128,8 +135,12 @@ export function useSaveAll({ annotations, setAnnotations, token, loteoId, savedA
       if (savedRenderSurfacesRef) savedRenderSurfacesRef.current = renderSurfaces ?? null;
       if (savedGeoSurfacesRef) savedGeoSurfacesRef.current = geoSurfaces;
       if (pendingLots.length === 0) onAfterSave?.();
+      // After the snapshot reset above, which leaves pending lots out: storing them adds their
+      // drafts to it, and doing it before would have them wiped right away.
+      const storedPendings = await storeLocalPendings();
 
       const parts = [];
+      if (storedPendings > 0) parts.push(`${storedPendings} lote(s) pendientes guardados`);
       if (result.loteo_updated) parts.push('datos del loteo guardados');
       if (result.lots_updated.length > 0) parts.push(`${result.lots_updated.length} lote(s) actualizados`);
       if (result.pois_created.length > 0) parts.push(`${result.pois_created.length} lugar(es) creados`);

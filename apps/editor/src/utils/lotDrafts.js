@@ -42,7 +42,7 @@ export function draftShapeChanges(annotations, saved) {
     .filter(a => a.pending && a.draftId && !a.creating && a.blueprint_coordinates?.length >= 3)
     .filter(a => {
       const before = savedById.get(a.id);
-      // Not in the snapshot yet: persistDetected is still storing it, with these same coords.
+      // Not in the snapshot yet: persistPending is still storing it, with these same coords.
       return before && JSON.stringify(before.blueprint_coordinates) !== JSON.stringify(a.blueprint_coordinates);
     })
     .map(a => ({ id: a.id, draftId: a.draftId, coords: a.blueprint_coordinates }));

@@ -234,6 +234,8 @@ function App() {
   } = useSaveAll({
     annotations, setAnnotations, token: accessToken, loteoId, savedAnnotationsRef, onAfterSave: clearDraft,
     changes,
+    // Pending plano lots that only live in this tab go to the back as drafts on save.
+    storeLocalPendings: () => lotDrafts.persistPending(lotDrafts.unstoredPendings(annotations), 'manual'),
     calibrationPoints: calibration.points, savedCalibrationRef: calibration.savedRef,
     geoCalibrationPoints: geo.points, savedGeoCalibrationRef: geo.savedRef,
     renderSurfaces: renderToSave, savedRenderSurfacesRef,
@@ -368,6 +370,9 @@ function App() {
     setSelectedId(newId);
     setActiveTool('select');
     setInspectorOpen(true);
+    // Drawn on the plano: stored as a draft like a detected one, so the MCP can fill it in.
+    // A panorama-only shape can't be a draft (drafts are plano polygons) and stays local.
+    if (mode === 'blueprint') lotDrafts.persistPending([newAnn], 'manual');
   };
 
   const cancelPolygon = () => {
@@ -410,7 +415,7 @@ function App() {
     setAnnotations([...annotations, newAnn]);
     setSelectedId(newId);
     // Stored on the back right away, so it survives a reload and the MCP can fill it in.
-    lotDrafts.persistDetected(newAnn);
+    lotDrafts.persistPending([newAnn]);
     setAutoDetectLotsGenerated(prev => prev + 1);
     setAutoDetectLoading(false);
     setInspectorOpen(true);
