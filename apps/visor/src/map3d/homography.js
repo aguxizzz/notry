@@ -341,7 +341,17 @@ export function computeRayHomography(correspondences) {
 
   // h maps NORMALIZED src -> ray; undo the src-side normalization only (the
   // ray side has no transform to undo — its overall scale is meaningless).
-  return matMul(h, Tsrc, 3, 3, 3);
+  const H = matMul(h, Tsrc, 3, 3, 3);
+
+  // The scale's magnitude is meaningless but its sign is not: -H sends every
+  // point to the opposite ray, i.e. the lots land behind the camera. The null
+  // vector comes out with an arbitrary sign, so orient H to agree with the
+  // clicked rays (majority vote, in case one pair is badly placed).
+  const agreement = correspondences.reduce((sum, { src, dst }) => {
+    const r = applyMat3(H, [src[0], src[1], 1]);
+    return sum + Math.sign(r[0] * dst[0] + r[1] * dst[1] + r[2] * dst[2]);
+  }, 0);
+  return agreement < 0 ? H.map(v => -v) : H;
 }
 
 /**
