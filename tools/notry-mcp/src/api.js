@@ -47,14 +47,18 @@ export async function api(path, { method = 'GET', body } = {}, retried = false) 
   }
   if (res.status === 204) return null;
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
-    const detail = typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail ?? data);
+    // An unhandled back or proxy error can be plain text. Keep the HTTP status in the result.
+    const data = text && res.headers.get('content-type')?.includes('application/json')
+      ? JSON.parse(text)
+      : text;
+    const detail = typeof data === 'string' ? data
+      : typeof data?.detail === 'string' ? data.detail : JSON.stringify(data?.detail ?? data);
     const error = new Error(`${method} ${path} → ${res.status}: ${detail}`);
     error.status = res.status;
     throw error;
   }
-  return data;
+  return text ? JSON.parse(text) : null;
 }
 
 /** Walks a paginated list endpoint ({ items, total }) until it has every item. */
