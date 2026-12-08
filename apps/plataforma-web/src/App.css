@@ -52,8 +52,10 @@
   flex: 0 0 auto;
 }
 
+/* The tinted -bg tokens are translucent: painted alone they pick up whatever is behind the toast
+   and go dark over a modal's black overlay. Layering the tint over the solid surface keeps them readable. */
 .toast--success {
-  background-color: var(--color-success-bg);
+  background: linear-gradient(var(--color-success-bg), var(--color-success-bg)), var(--color-surface);
   border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
   color: color-mix(in srgb, var(--color-success) 55%, var(--color-text));
 }
@@ -63,7 +65,7 @@
 }
 
 .toast--error {
-  background-color: var(--color-danger-bg);
+  background: linear-gradient(var(--color-danger-bg), var(--color-danger-bg)), var(--color-surface);
   border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
   color: color-mix(in srgb, var(--color-danger) 55%, var(--color-text));
 }
