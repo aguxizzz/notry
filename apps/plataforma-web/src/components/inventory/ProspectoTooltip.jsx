@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Phone, Mail, Clock, MessageCircle, X } from 'lucide-react';
 import { CATEGORY_DISPLAY } from '../../constants';
-import { formatRelativeContact } from './inventoryStats';
+import { formatRelativeContact } from '../../utils/formatters';
 import { buildWhatsAppUrl } from '../kanban/kanbanFormat';
 import { WhatsAppIcon } from '../kanban/KanbanIcons';
 import './ProspectoTooltip.css';

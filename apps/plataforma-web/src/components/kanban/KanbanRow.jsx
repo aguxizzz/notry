@@ -1,5 +1,6 @@
 import { Loader } from '../../ui/components';
-import { formatRelativeContact, buildWhatsAppUrl } from './kanbanFormat';
+import { formatRelativeContact } from '../../utils/formatters';
+import { buildWhatsAppUrl } from './kanbanFormat';
 import { ClockIcon, WhatsAppIcon } from './KanbanIcons';
 import './KanbanRow.css';
 
