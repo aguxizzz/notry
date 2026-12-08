@@ -208,6 +208,32 @@ function getPoiMarkerElement(title, stemHeight, variant, photoUrl, distanceText)
 }
 
 /**
+ * Ancho y alto del polígono pasando por `point`: el tramo horizontal y el
+ * vertical que lo contienen, en píxeles de textura. Si el punto queda afuera
+ * (polígono degenerado), usa el ancho/alto total para no esconder la chip.
+ * @returns {{ w: number, h: number }}
+ */
+export function polygonChordsAt(points, [px, py]) {
+  const chord = (along, across, a, b) => {
+    // Cortes de la recta `across = b` con los lados; entre cada par (1º-2º, 3º-4º...) está adentro.
+    const cuts = [];
+    points.forEach((p0, i) => {
+      const p1 = points[(i + 1) % points.length];
+      if ((p0[across] > b) !== (p1[across] > b)) {
+        cuts.push(p0[along] + ((b - p0[across]) * (p1[along] - p0[along])) / (p1[across] - p0[across]));
+      }
+    });
+    cuts.sort((m, n) => m - n);
+    for (let i = 0; i + 1 < cuts.length; i += 2) {
+      if (cuts[i] <= a && a <= cuts[i + 1]) return cuts[i + 1] - cuts[i];
+    }
+    const values = points.map((p) => p[along]);
+    return Math.max(...values) - Math.min(...values);
+  };
+  return { w: chord(0, 1, px, py), h: chord(1, 0, py, px) };
+}
+
+/**
  * Convierte anotaciones del contrato del backend al formato MarkerConfig del MarkersPlugin.
  * Soporta coordenadas en píxeles (textureX, textureY, polygonPixels, polylinePixels).
  * Para polígonos de lotes, normaliza bordes compartidos para evitar duplicación visual.
@@ -392,6 +418,9 @@ export function annotationsToMarkers(annotations, snapThreshold = 5, loteLabels 
           const badge = getLoteBadgeSvg(label, badgeStyle, statusKey, badgeColors);
           const badgeHeightPx = 30;
           const [badgeX, badgeY] = polygonLabelPoint(points);
+          // Lugar que tiene la chip dentro del lote, para que WebGL la achique
+          // cuando el lote se ve chico en pantalla (zoom out) y no pise a las vecinas.
+          const room = polygonChordsAt(points, [badgeX, badgeY]);
           return [{
             id: `${id}__badge`,
             visible: ann.visible !== false,
@@ -403,7 +432,7 @@ export function annotationsToMarkers(annotations, snapThreshold = 5, loteLabels 
             scale: [0.5, 1.5],
             className: 'psv-marker--lot-badge',
             // Datos de la insignia para WebGL, sin volver a leer el SVG.
-            data: { lotBadge: { ...badge.paint, width: badge.width, height: badge.height } },
+            data: { lotBadge: { ...badge.paint, width: badge.width, height: badge.height, room } },
             // opacity explícita: PSV mezcla el style nuevo sobre el viejo al
             // actualizar, y sin esto el badge quedaría apagado al quitar el filtro.
             style: { pointerEvents: 'none', opacity: 1 },

@@ -1,8 +1,17 @@
 // Draws panorama lot badges in one instanced batch inside PSV's Three scene.
-// Each badge uses a capsule and one textured quad per character.
+// Each badge uses a capsule and one textured quad per character, and shrinks
+// (then fades out) when its lot gets too small on screen, e.g. zoomed out.
 import * as THREE from 'three';
 import { BADGE_FONT_FAMILY, BADGE_FONT_SIZE } from './annotations.js';
 import { buildGlyphAtlas, GLYPH_PX } from './map3d/glyphAtlas.js';
+
+// How much of the lot the chip may cover: a bit under its width, and a bit
+// over its height (lots seen from above are flattened, chips would vanish early).
+const ROOM_FILL = [0.9, 1.1];
+// Chips shrink down to MIN_SCALE; between that and HIDE_SCALE they fade out.
+const MIN_SCALE = 0.5;
+const HIDE_SCALE = 0.4;
+const glsl = (n) => n.toFixed(3);
 
 const VERTEX = /* glsl */ `
   uniform vec2 uViewport;
@@ -13,6 +22,7 @@ const VERTEX = /* glsl */ `
   attribute vec4 iStroke;
   attribute vec3 iShape;
   attribute float iOpacity;
+  attribute vec4 iRoom; // Lot room at the badge (radians), full capsule size (CSS px).
   varying vec2 vAtlas;
   varying vec2 vPoint;
   varying vec2 vHalfSize;
@@ -23,16 +33,22 @@ const VERTEX = /* glsl */ `
 
   void main() {
     vec4 clip = projectionMatrix * modelViewMatrix * vec4(iCenter, 1.0);
+    // projectionMatrix[1][1] is 1/tan(vFov/2): screen pixels per radian near the centre.
+    float pxPerRad = projectionMatrix[1][1] * uViewport.y * 0.5;
+    vec2 fit = iRoom.xy * pxPerRad * vec2(${glsl(ROOM_FILL[0])}, ${glsl(ROOM_FILL[1])}) / iRoom.zw;
+    float wanted = min(min(fit.x, fit.y), 1.0);
+    float scale = max(wanted, ${glsl(MIN_SCALE)});
     // Convert CSS pixels to clip space after projecting the anchor.
-    clip.xy += (iRect.xy + position.xy * iRect.zw) * (2.0 / uViewport) * clip.w;
+    clip.xy += (iRect.xy + position.xy * iRect.zw) * scale * (2.0 / uViewport) * clip.w;
     gl_Position = clip;
     vAtlas = mix(iAtlas.xy, iAtlas.zw, uv);
-    vPoint = position.xy * iRect.zw;
-    vHalfSize = iRect.zw * 0.5;
+    vPoint = position.xy * iRect.zw * scale;
+    vHalfSize = iRect.zw * 0.5 * scale;
     vFill = iFill;
     vStroke = iStroke;
-    vShape = iShape;
-    vOpacity = iOpacity;
+    // Inset and stroke width are pixels too; z is a flag.
+    vShape = vec3(iShape.xy * scale, iShape.z);
+    vOpacity = iOpacity * smoothstep(${glsl(HIDE_SCALE)}, ${glsl(MIN_SCALE)}, wanted);
   }
 `;
 
@@ -94,16 +110,25 @@ function buildBatch(viewer, markers) {
   const fills = [];
   const strokes = [];
   const shapes = [];
+  const rooms = [];
+  const toVector = (textureX, textureY) => viewer.dataHelper.sphericalCoordsToVector3(
+    viewer.dataHelper.textureCoordsToSphericalCoords({ textureX, textureY }),
+  );
   const ranges = markers.map((marker) => {
     const start = centers.length / 3;
     const { textureX, textureY } = marker.position;
     if (!Number.isFinite(textureX) || !Number.isFinite(textureY)) return [start, start];
-    const center = viewer.dataHelper.sphericalCoordsToVector3(
-      viewer.dataHelper.textureCoordsToSphericalCoords(marker.position),
-    );
-    const { text, textColor, shape, height, width, ghost } = marker.data.lotBadge;
+    const center = toVector(textureX, textureY);
+    const { text, textColor, shape, height, width, ghost, room } = marker.data.lotBadge;
     const px = marker.size.height / height;
     const textScale = BADGE_FONT_SIZE * px / GLYPH_PX;
+    // Texture pixels to an angle, so the shader can compare it with the zoom.
+    // Without room (shouldn't happen) the chip never shrinks.
+    const roomAngle = room ? [
+      toVector(textureX - room.w / 2, textureY).angleTo(toVector(textureX + room.w / 2, textureY)),
+      toVector(textureX, textureY - room.h / 2).angleTo(toVector(textureX, textureY + room.h / 2)),
+    ] : [Math.PI, Math.PI];
+    const badgeRoom = [...roomAngle, width * px, height * px];
 
     const add = (rect, uv, fill, stroke, params) => {
       centers.push(center.x, center.y, center.z);
@@ -112,6 +137,7 @@ function buildBatch(viewer, markers) {
       fills.push(...fill);
       strokes.push(...stroke);
       shapes.push(...params);
+      rooms.push(...badgeRoom);
     };
     // Leave one CSS pixel of room around the capsule for antialiasing.
     add([0, 0, width * px + 2, height * px + 2], [0, 0, 0, 0],
@@ -136,6 +162,7 @@ function buildBatch(viewer, markers) {
   geometry.setAttribute('iFill', new THREE.InstancedBufferAttribute(new Float32Array(fills), 4));
   geometry.setAttribute('iStroke', new THREE.InstancedBufferAttribute(new Float32Array(strokes), 4));
   geometry.setAttribute('iShape', new THREE.InstancedBufferAttribute(new Float32Array(shapes), 3));
+  geometry.setAttribute('iRoom', new THREE.InstancedBufferAttribute(new Float32Array(rooms), 4));
   const opacity = new THREE.InstancedBufferAttribute(new Float32Array(geometry.instanceCount), 1);
   opacity.setUsage(THREE.DynamicDrawUsage).onUpload(() => opacity.clearUpdateRanges());
   geometry.setAttribute('iOpacity', opacity);

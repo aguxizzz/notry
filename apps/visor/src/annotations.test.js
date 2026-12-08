@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { annotationsToMarkers, styleLotMarkers, formatPoiDistance, getLoteBadgeSvg, poiFromAnnotation } from './annotations.js';
+import { annotationsToMarkers, styleLotMarkers, formatPoiDistance, getLoteBadgeSvg, poiFromAnnotation, polygonChordsAt } from './annotations.js';
 import { STATUS_FILL_COLORS } from './lotData.js';
 
 const square = (x, y, size = 100) => [[x, y], [x + size, y], [x + size, y + size], [x, y + size]];
@@ -28,6 +28,17 @@ describe('annotationsToMarkers — lotes', () => {
     const { textureX, textureY } = byId(markers).a__badge.position;
     expect(textureX).toBeCloseTo(49.5, 0);
     expect(textureY).toBeCloseTo(49.5, 0);
+  });
+
+  it('el badge lleva el lugar que tiene dentro del lote', () => {
+    // Forma en L: por el punto de la chip, el tramo horizontal no es el ancho total.
+    const l = [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]];
+    const badge = byId(annotationsToMarkers([lot('a', { panorama_coordinates: l })], 0, new Map([['a', 'L1']]))).a__badge;
+    const [x, y] = [badge.position.textureX, badge.position.textureY];
+    const { w, h } = badge.data.lotBadge.room;
+    expect(w).toBeCloseTo(y < 40 ? 100 : 40, 5);
+    expect(h).toBeCloseTo(x < 40 ? 100 : 40, 5);
+    expect(polygonChordsAt(square(0, 0), [50, 50])).toEqual({ w: 100, h: 100 });
   });
 
   it('sin label no hay badge', () => {
