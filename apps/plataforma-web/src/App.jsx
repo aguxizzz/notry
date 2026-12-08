@@ -19,7 +19,7 @@ import LoteoFormModal from './components/modals/LoteoFormModal';
 import LoteoServicesModal from './components/modals/LoteoServicesModal';
 import AddProspectModal from './components/modals/AddProspectModal';
 import UpdateContactModal from './components/modals/UpdateContactModal';
-import { Badge, Button, ErrorBoundary, FeedbackState, Loader, Select, EditEntityModal } from './ui/components';
+import { Badge, Button, ErrorBoundary, FeedbackState, Loader, Select, EditEntityModal, PageScrollbar } from './ui/components';
 import { API_BASE, EDITOR_URL, VISOR_URL } from './config';
 import { useSync } from './hooks/useSync';
 import { useActivityFeed } from './hooks/useActivityFeed';
@@ -883,6 +883,8 @@ function PlatformApp() {
           </div>
       </main>
 
+      {/* The whole page scrolls (not <main>), so one bar here covers every view */}
+      <PageScrollbar />
       <AccountModal
         open={accountModalOpen}
         onClose={() => setAccountModalOpen(false)}
