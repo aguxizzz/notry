@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { User, Users, Building2, Database, Layers, Wallet, LogOut, X } from 'lucide-react';
 import { PLATFORM_ROLE_LABELS } from '../constants/roles';
@@ -85,27 +85,42 @@ export default function AccountModal({
   const modalRef = useRef(null);
   const scrollRef = useRef(null);
 
-  // Configuración no tiene botones de Guardar: los paneles registran acá sus
-  // cambios pendientes (useUnsavedChanges) y, antes de cerrar el modal, cambiar
-  // de sección o salir, se pregunta si guardarlos.
-  const [registry] = useState(() => new Map());
+  // Los paneles no tienen botón de Guardar propio: registran acá sus cambios
+  // pendientes (useUnsavedChanges). Mientras haya alguno se muestra la barra de
+  // guardar abajo, y antes de cerrar, cambiar de sección o salir se pregunta.
+  const [dirtyKeys, setDirtyKeys] = useState(() => new Set());
+  const [registry] = useState(() => ({
+    entries: new Map(),
+    setDirty: (key, dirty) => setDirtyKeys(prev => {
+      if (prev.has(key) === dirty) return prev; // sin cambio: evita un render
+      const next = new Set(prev);
+      if (dirty) next.add(key); else next.delete(key);
+      return next;
+    }),
+  }));
   const [pendingLeave, setPendingLeave] = useState(null); // { proceed } mientras se pide confirmación
-  const [leaving, setLeaving] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Descartar sin salir remonta los paneles: sus borradores se vuelven a armar
+  // desde los datos guardados, sin que cada panel tenga que saber resetearse.
+  const [resetKey, setResetKey] = useState(0);
 
-  const pendingEntries = () => [...registry.values()].map(get => get()).filter(entry => entry.dirty);
+  const pendingEntries = () => [...registry.entries.values()].map(get => get()).filter(entry => entry.dirty);
 
   function guard(proceed) {
     if (pendingEntries().length === 0) proceed();
     else setPendingLeave({ proceed });
   }
 
-  async function saveAndLeave() {
-    setLeaving(true);
+  /** Guarda todos los formularios sucios; true si todos salieron bien. */
+  async function savePending() {
+    setSaving(true);
     const results = await Promise.all(pendingEntries().map(entry => entry.save()));
-    setLeaving(false);
-    if (results.every(Boolean)) {
-      pendingLeave.proceed();
-    }
+    setSaving(false);
+    return results.every(Boolean);
+  }
+
+  async function saveAndLeave() {
+    if (await savePending()) pendingLeave.proceed();
     // Si algo falló, el panel ya mostró el error: nos quedamos para que se corrija.
     setPendingLeave(null);
   }
@@ -121,7 +136,7 @@ export default function AccountModal({
     if (!open) return;
     function onKeyDown(e) {
       if (e.key !== 'Escape') return;
-      if (pendingLeave) { if (!leaving) setPendingLeave(null); } else requestClose();
+      if (pendingLeave) { if (!saving) setPendingLeave(null); } else requestClose();
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -186,8 +201,10 @@ export default function AccountModal({
         <div className="account-modal-main">
         <div className="account-modal-scroll">
         <div ref={scrollRef} className="account-modal-content">
-        {/* Wrapper estable: PageScrollbar observa su alto. */}
+        {/* Wrapper estable: PageScrollbar observa su alto; el key va adentro para que
+            "Descartar" remonte los paneles sin cambiar el nodo observado. */}
         <div className="account-modal-content-inner">
+        <Fragment key={resetKey}>
           {activeSection === 'perfil' && (
             <ProfileCard user={user} setUser={setUser} apiFetch={apiFetch} addToast={addToast} />
           )}
@@ -244,16 +261,31 @@ export default function AccountModal({
               onOrgCreated={onOrgCreated}
             />
           )}
+        </Fragment>
         </div>
         </div>
         <PageScrollbar scrollRef={scrollRef} />
         </div>
+
+        {dirtyKeys.size > 0 && (
+          <div className="account-modal-savebar" role="status">
+            <span className="account-modal-savebar-text">Cambios sin guardar</span>
+            <div className="account-modal-savebar-actions">
+              <Button variant="outline" size="sm" onClick={() => setResetKey(k => k + 1)} disabled={saving}>
+                Descartar
+              </Button>
+              <Button size="sm" onClick={savePending} disabled={saving} loading={saving}>
+                Guardar
+              </Button>
+            </div>
+          </div>
+        )}
         </div>
         </UnsavedChangesContext.Provider>
       </div>
 
       {pendingLeave && (
-        <div className="modal-overlay" onClick={() => !leaving && setPendingLeave(null)}>
+        <div className="modal-overlay" onClick={() => !saving && setPendingLeave(null)}>
           <div
             className="modal-card unsaved-dialog"
             onClick={e => e.stopPropagation()}
@@ -266,13 +298,13 @@ export default function AccountModal({
               Modificaste datos en Configuración que todavía no se guardaron.
             </p>
             <div className="unsaved-dialog-actions">
-              <Button variant="outline" size="sm" className="unsaved-dialog-back" onClick={() => setPendingLeave(null)} disabled={leaving}>
+              <Button variant="outline" size="sm" className="unsaved-dialog-back" onClick={() => setPendingLeave(null)} disabled={saving}>
                 Seguir editando
               </Button>
-              <Button variant="outline" size="sm" onClick={discardAndLeave} disabled={leaving}>
+              <Button variant="outline" size="sm" onClick={discardAndLeave} disabled={saving}>
                 Descartar
               </Button>
-              <Button size="sm" onClick={saveAndLeave} disabled={leaving} loading={leaving}>
+              <Button size="sm" onClick={saveAndLeave} disabled={saving} loading={saving}>
                 Guardar
               </Button>
             </div>
