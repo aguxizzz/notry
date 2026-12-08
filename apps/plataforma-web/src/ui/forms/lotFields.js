@@ -20,6 +20,46 @@ export function validateLotSides(form) {
   return null;
 }
 
+function validateLotName(name) {
+  return !name || name.trim() === '' ? 'El nombre del lote es requerido' : null;
+}
+
+function validateLotPrice(price) {
+  if (!price) return 'El precio es requerido';
+  const priceNum = parseFloat(price);
+  if (isNaN(priceNum) || priceNum <= 0) {
+    return 'El precio debe ser un número positivo';
+  }
+  if (priceNum > MAX_LOT_PRICE) {
+    return `El precio no puede superar ${MAX_LOT_PRICE.toLocaleString('es-AR')}`;
+  }
+  return null;
+}
+
+// Devuelve el primer error. Al editar, el nombre tiene prioridad sobre el precio.
+export function validateLotForm(form, { nameBeforePrice = false } = {}) {
+  if (!form.loteo_id) return 'Debes seleccionar un loteo';
+
+  const nameOrPriceError = nameBeforePrice
+    ? validateLotName(form.name) || validateLotPrice(form.price)
+    : validateLotPrice(form.price) || validateLotName(form.name);
+  if (nameOrPriceError) return nameOrPriceError;
+
+  if (!form.area_m2) return 'El área es requerida';
+  const areaNum = parseFloat(form.area_m2);
+  if (isNaN(areaNum) || areaNum <= 0) {
+    return 'El área debe ser un número positivo';
+  }
+  if (areaNum > MAX_LOT_AREA_M2) {
+    return `El área no puede superar ${MAX_LOT_AREA_M2.toLocaleString('es-AR')} m²`;
+  }
+  if (!form.status) return 'El estado es requerido';
+  if (form.comments?.length > MAX_LOT_COMMENTS_LENGTH) {
+    return `Las observaciones no pueden superar los ${MAX_LOT_COMMENTS_LENGTH} caracteres`;
+  }
+  return validateLotSides(form);
+}
+
 export const getLotFields = (loteos = []) => [
   {
     name: 'name',

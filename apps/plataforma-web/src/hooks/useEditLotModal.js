@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { lotDetailsBody, patchLot } from '../api/lots';
 import { API_BASE } from '../config';
-import { MAX_LOT_AREA_M2, MAX_LOT_COMMENTS_LENGTH, MAX_LOT_PRICE, validateLotSides } from '../ui/forms/lotFields';
+import { validateLotForm } from '../ui/forms/lotFields';
 
 export function useEditLotModal({ apiFetch, onSuccess, onUpdateLot, loteOwnerId, addActivity }) {
   const [editLotModalOpen, setEditLotModalOpen] = useState(false);
@@ -57,47 +57,12 @@ export function useEditLotModal({ apiFetch, onSuccess, onUpdateLot, loteOwnerId,
     }, 200);
   };
 
-  const validateForm = () => {
-    if (!editLotForm.loteo_id || editLotForm.loteo_id === '') {
-      return 'Debes seleccionar un loteo';
-    }
-    if (!editLotForm.name || editLotForm.name.trim() === '') {
-      return 'El nombre del lote es requerido';
-    }
-    if (!editLotForm.price || editLotForm.price === '') {
-      return 'El precio es requerido';
-    }
-    const priceNum = parseFloat(editLotForm.price);
-    if (isNaN(priceNum) || priceNum <= 0) {
-      return 'El precio debe ser un número positivo';
-    }
-    if (priceNum > MAX_LOT_PRICE) {
-      return `El precio no puede superar ${MAX_LOT_PRICE.toLocaleString('es-AR')}`;
-    }
-    if (!editLotForm.area_m2 || editLotForm.area_m2 === '') {
-      return 'El área es requerida';
-    }
-    const areaNum = parseFloat(editLotForm.area_m2);
-    if (isNaN(areaNum) || areaNum <= 0) {
-      return 'El área debe ser un número positivo';
-    }
-    if (areaNum > MAX_LOT_AREA_M2) {
-      return `El área no puede superar ${MAX_LOT_AREA_M2.toLocaleString('es-AR')} m²`;
-    }
-    if (!editLotForm.status) {
-      return 'El estado es requerido';
-    }
-    if (editLotForm.comments?.length > MAX_LOT_COMMENTS_LENGTH) {
-      return `Las observaciones no pueden superar los ${MAX_LOT_COMMENTS_LENGTH} caracteres`;
-    }
-    return validateLotSides(editLotForm);
-  };
-
   const saveLotFromModal = async (e) => {
     e.preventDefault();
     setEditLotError(null);
 
-    const validationError = validateForm();
+    // En edición el nombre se valida antes que el precio.
+    const validationError = validateLotForm(editLotForm, { nameBeforePrice: true });
     if (validationError) {
       setEditLotError(validationError);
       return;
