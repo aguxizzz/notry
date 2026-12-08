@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { User, Users, Building2, Database, Layers, Wallet, LogOut, X } from 'lucide-react';
+import { User, Users, Building2, Database, Layers, Wallet, LogOut, X, ArrowLeft, ChevronRight } from 'lucide-react';
 import { PLATFORM_ROLE_LABELS } from '../constants/roles';
 import { Button, PageScrollbar } from '../ui/components';
 import { UnsavedChangesContext } from '../hooks/useUnsavedChanges';
@@ -70,6 +70,9 @@ export default function AccountModal({
   isVisorOnly,
 }) {
   const [activeSection, setActiveSection] = useState('perfil');
+  // Solo en mobile: true muestra la sección abierta, false la lista de secciones.
+  // En desktop no cambia nada (lista y sección se ven a la vez).
+  const [mobileDetail, setMobileDetail] = useState(false);
   const isOwner = orgRole === 'owner' || user?.role === 'super_admin';
   const isSuperAdmin = user?.role === 'super_admin';
   const navGroups = NAV_GROUPS
@@ -130,7 +133,15 @@ export default function AccountModal({
     setPendingLeave(null);
   }
 
-  const requestClose = () => guard(onClose);
+  // Al cerrar vuelve a la lista, para que la próxima vez en el teléfono abra por ahí.
+  const requestClose = () => guard(() => { setMobileDetail(false); onClose(); });
+
+  function openSection(id) {
+    if (id === activeSection) setMobileDetail(true);
+    else guard(() => { setActiveSection(id); setMobileDetail(true); });
+  }
+
+  const activeLabel = navGroups.flatMap(g => g.items).find(item => item.id === activeSection)?.label;
 
   useEffect(() => {
     if (!open) return;
@@ -151,7 +162,7 @@ export default function AccountModal({
     <div className="account-modal-overlay" onClick={requestClose}>
       <div
         ref={modalRef}
-        className="account-modal"
+        className={`account-modal${mobileDetail ? ' account-modal--detail' : ''}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -174,17 +185,21 @@ export default function AccountModal({
             {navGroups.map(group => (
               <div key={group.label} className="account-modal-nav-group" role="group" aria-label={group.label}>
                 <span className="account-modal-nav-group-label">{group.label}</span>
+                {/* Solo las filas: en mobile esta caja es la tarjeta y el título queda afuera. */}
+                <div className="account-modal-nav-group-items">
                 {group.items.map((section) => (
                   <button
                     key={section.id}
                     className={`account-modal-nav-item ${activeSection === section.id ? 'active' : ''}`}
-                    onClick={() => section.id !== activeSection && guard(() => setActiveSection(section.id))}
+                    onClick={() => openSection(section.id)}
                     aria-current={activeSection === section.id ? 'page' : undefined}
                   >
                     <span className="account-modal-nav-icon">{section.icon}</span>
                     <span>{section.label}</span>
+                    <ChevronRight size={18} className="account-modal-nav-chevron" aria-hidden="true" />
                   </button>
                 ))}
+                </div>
               </div>
             ))}
           </div>
@@ -199,6 +214,13 @@ export default function AccountModal({
 
         <UnsavedChangesContext.Provider value={registry}>
         <div className="account-modal-main">
+        {/* Encabezado de la sección en mobile (oculto en desktop): volver a la lista. */}
+        <div className="account-modal-detail-head">
+          <button className="account-modal-back" onClick={() => guard(() => setMobileDetail(false))} aria-label="Volver">
+            <ArrowLeft size={20} />
+          </button>
+          <h2 className="account-modal-detail-title">{activeLabel}</h2>
+        </div>
         <div className="account-modal-scroll">
         <div ref={scrollRef} className="account-modal-content">
         {/* Wrapper estable: PageScrollbar observa su alto; el key va adentro para que

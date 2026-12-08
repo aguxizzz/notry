@@ -234,6 +234,7 @@
 }
 
 @media (max-width: 640px) {
+  .project-settings-form .form-row-2,
   .project-colors-row,
   .project-logos-row {
     grid-template-columns: 1fr;

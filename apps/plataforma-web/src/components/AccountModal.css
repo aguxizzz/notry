@@ -86,7 +86,8 @@
   overflow-y: auto;
 }
 
-.account-modal-nav-group {
+.account-modal-nav-group,
+.account-modal-nav-group-items {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -221,47 +222,148 @@
   box-shadow: none;
 }
 
+/* Piezas que solo existen en mobile (lista → sección, ver el @media de abajo). */
+.account-modal-nav-chevron,
+.account-modal-detail-head {
+  display: none;
+}
+
+.account-modal-back {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface-hover);
+  border: none;
+  border-radius: 50%;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.account-modal-detail-title {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-black);
+  color: var(--text-main);
+}
+
 @media (max-width: 720px) {
   .account-modal-overlay {
     padding: 0;
   }
 
+  /* En el teléfono hay dos pantallas, como en una app: la lista de secciones
+     y, al tocar una, la sección sola con una flecha para volver
+     (.account-modal--detail). minmax(0, 1fr) para que nada ancho estire el modal. */
   .account-modal {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     height: 100%;
+    height: 100dvh; /* sin la barra de direcciones del navegador móvil */
     max-width: 100%;
     border-radius: 0;
   }
 
+  .account-modal:not(.account-modal--detail) .account-modal-main { display: none; }
+  .account-modal--detail .account-modal-nav { display: none; }
+
+  .account-modal-close {
+    top: 14px;
+    right: var(--space-sm);
+  }
+
+  /* ── Pantalla 1: lista de secciones ── */
   .account-modal-nav {
-    flex-direction: row;
-    align-items: center;
     border-right: none;
-    border-bottom: 1px solid var(--border-color);
-    padding: var(--space-sm);
-    gap: var(--space-sm);
+    padding: var(--space-md) var(--space-md) max(var(--space-md), env(safe-area-inset-bottom));
+    overflow-y: auto;
   }
 
   .account-modal-nav-user {
-    padding: 0;
+    padding: 0 48px var(--space-lg) var(--space-xs); /* lugar para el X */
   }
 
   .account-modal-nav-items {
-    flex-direction: row;
-    gap: 4px;
-    flex: 1;
-    overflow-y: visible;
+    flex: none;
+    gap: var(--space-lg);
+    overflow: visible;
   }
 
-  /* En mobile la nav es una fila: los grupos se aplanan y sin títulos. */
-  .account-modal-nav-group { display: contents; }
-  .account-modal-nav-group-label { display: none; }
+  .account-modal-nav-group-label {
+    padding: 0 var(--space-xs) var(--space-xs);
+  }
+
+  /* Las filas de cada grupo van en una tarjeta, separadas por una línea;
+     el título del grupo queda arriba, afuera de la tarjeta. */
+  .account-modal-nav-group-items,
+  .account-modal-nav-footer {
+    gap: 0;
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .account-modal-nav-group-items .account-modal-nav-item + .account-modal-nav-item {
+    border-top: 1px solid var(--border-color);
+  }
+
+  .account-modal-nav-item {
+    min-height: 52px;
+    padding: 12px var(--space-md);
+    border-radius: 0;
+    color: var(--text-main);
+  }
+
+  /* En la lista no hay "sección activa": todas se ven iguales. */
+  .account-modal-nav-item.active {
+    background: transparent;
+    color: var(--text-main);
+  }
+
+  .account-modal-nav-chevron {
+    display: block;
+    margin-left: auto;
+    color: var(--text-muted);
+  }
 
   .account-modal-nav-footer {
-    margin-top: 0;
+    margin-top: var(--space-lg);
     padding-top: 0;
-    border-top: none;
+  }
+
+  .account-modal-logout { color: var(--color-danger); }
+
+  /* ── Pantalla 2: la sección ── */
+  .account-modal-detail-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm) 56px var(--space-xs) var(--space-sm);
+  }
+
+  .account-modal-content {
+    padding: var(--space-sm);
+  }
+
+  /* El modal ya da los márgenes: las cards pegan contra el borde de la pantalla. */
+  .account-modal-content .cfg-card-head,
+  .account-modal-content .cfg-card-body {
+    padding-left: var(--space-xs);
+    padding-right: var(--space-xs);
+  }
+
+  /* El título de la primera card repite (o casi) el del encabezado de la sección. */
+  .account-modal-content-inner > .cfg-card:first-child > .cfg-card-head {
+    display: none;
+  }
+
+  .account-modal-savebar {
+    padding: var(--space-sm) var(--space-md);
+    padding-bottom: max(var(--space-sm), env(safe-area-inset-bottom));
   }
 }
 
