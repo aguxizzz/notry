@@ -118,11 +118,12 @@ export default function ViewerExperience() {
           markers: stage.markers,
           orbitLots: stage.orbitLots,
           orbitFocus: stage.orbitFocus,
-          orbitSurfaces: stage.orbitSurfaces,
+          // La órbita y el panorama WebGL reciben las mismas manzanas y calles.
+          surfaces: stage.surfaces,
           orbitPins: stage.orbitPins,
           requestNonce: nav.retryNonce,
         }),
-    [viewMode, currentStage?.id, visor, stage.markers, stage.orbitLots, stage.orbitFocus, stage.orbitSurfaces, stage.orbitPins, nav.retryNonce]
+    [viewMode, currentStage?.id, visor, stage.markers, stage.orbitLots, stage.orbitFocus, stage.surfaces, stage.orbitPins, nav.retryNonce]
   );
 
   useViewer(handles, viewerData, {

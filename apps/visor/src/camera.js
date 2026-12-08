@@ -90,10 +90,3 @@ export function flyToMarker(viewer, id, insets = {}) {
     viewer.animate({ yaw, pitch: pos.pitch, zoom: POI_ZOOM, speed: 1100 });
   } catch (_) { /* el lugar no está en el panorama */ }
 }
-
-/** focusMarker por id; no hace nada si el lote no tiene polígono en el panorama. */
-export function focusMarkerById(viewer, id, insets = {}) {
-  try {
-    focusMarker(viewer, viewer.getPlugin(MarkersPlugin).getMarker(id), insets);
-  } catch (_) { /* el lote no tiene polígono en el panorama */ }
-}

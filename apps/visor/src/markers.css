@@ -1,6 +1,6 @@
 /* =============================================
    MARKERS DEL PANORAMA
-   POIs con guía/foto (annotations.js) y hover/estados de los lotes.
+   POIs con guía/foto (annotations.js). Los lotes van en WebGL (panoramaLotLayer.js).
    ============================================= */
 
 .poi-callout {
@@ -168,106 +168,10 @@
 }
 
 /* =============================================
-   HOVER EN POLÍGONOS
+   LOTES
    ============================================= */
-.psv-marker--poly {
-  transition: filter var(--t-fast);
-  cursor: pointer;
-}
-.psv-marker--poly:hover {
-  filter: brightness(1.5) saturate(1.1);
-}
-
-/* Manzanas/calles de fondo (render_surfaces): decorativas, sin hover ni
-   click — pointer-events:none via svgStyle no alcanza porque PSV lo aplica
-   como atributo de presentación SVG, que la propia clase .psv-marker del
-   plugin (pointer-events: auto) le gana en la cascada. */
-.psv-marker--render-surface {
-  pointer-events: none !important;
-  cursor: default !important;
-}
-
-/* Estado del lote: sin color distintivo (pedido del cliente) — un mismo
-   glow grisáceo/blanco al hacer hover, sin importar disponible/no
-   disponible/vendido/reservado. El fill va solo al polígono de relleno: el
-   borde siempre debe quedar con fill:none (JS), o el trazo pasa a ser una
-   forma sólida con pointer-events "auto" que tapa el lote entero y se come
-   los clicks (visto con lotes recomendados + estado reservado/vendido). */
-.psv-marker--lot-default,
-.psv-marker--lot-sold,
-.psv-marker--lot-reserved,
-.psv-marker--lot-available,
-.psv-marker--lot-unavailable {
-  transition: filter var(--t-fast);
-}
-.psv-marker--lot-default:hover:not(.psv-marker--lot-border),
-.psv-marker--lot-sold:hover:not(.psv-marker--lot-border),
-.psv-marker--lot-reserved:hover:not(.psv-marker--lot-border),
-.psv-marker--lot-available:hover:not(.psv-marker--lot-border),
-.psv-marker--lot-unavailable:hover:not(.psv-marker--lot-border) {
-  fill: rgba(255, 255, 255, 0.22);
-}
-.psv-marker--lot-default:hover,
-.psv-marker--lot-sold:hover,
-.psv-marker--lot-reserved:hover,
-.psv-marker--lot-available:hover,
-.psv-marker--lot-unavailable:hover {
-  stroke: rgba(255, 255, 255, 0.95);
-  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.5));
-}
-
-/* En WebGL el canvas comparte el cursor con todo el panorama. */
+/* Los lotes se dibujan en WebGL (panoramaLotLayer.js) y el canvas comparte el
+   cursor con todo el panorama: la capa pone esta clase sobre un lote. */
 .psv-webgl-lot-hover .psv-canvas-container {
   cursor: pointer;
 }
-
-/* Hover en una fila de la lista del panel (.is-row-hover lo pone JS): el
-   mismo resaltado que el hover del mouse en la foto, un poco más marcado
-   porque la vista no está ahí. */
-.psv-marker--lot.is-row-hover:not(.psv-marker--lot-border) {
-  fill: rgba(255, 255, 255, 0.3);
-}
-.psv-marker--lot.is-row-hover {
-  stroke: #fff;
-  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.7));
-}
-
-/* Recomendado por el simulador de compra: dorado, siempre por encima del
-   color de estado (los candidatos que llegan acá ya están filtrados a
-   disponibles, así que nunca convive con reservado/vendido). */
-.psv-marker--lot-recommended {
-  animation: lot-recommended-pulse 2.4s ease-in-out infinite;
-}
-/* El fill !important solo va en el polígono de relleno: aplicárselo también
-   al borde (que JS deja en fill:none) lo convierte en una forma sólida que
-   tapa todo el lote y se come los clicks destinados al relleno de abajo. */
-.psv-marker--lot-recommended:not(.psv-marker--lot-border) {
-  fill: rgba(197, 160, 89, 0.42) !important;
-}
-.psv-marker--lot-recommended:hover:not(.psv-marker--lot-border),
-.psv-marker--lot-recommended.is-row-hover:not(.psv-marker--lot-border) {
-  fill: rgba(197, 160, 89, 0.58) !important;
-}
-.psv-marker--lot-recommended:hover,
-.psv-marker--lot-recommended.is-row-hover {
-  animation-play-state: paused;
-  filter: drop-shadow(0 0 6px rgba(197, 160, 89, 0.85));
-}
-@keyframes lot-recommended-pulse {
-  0%, 100% { filter: drop-shadow(0 0 2px rgba(197, 160, 89, 0.35)); }
-  50%      { filter: drop-shadow(0 0 10px rgba(197, 160, 89, 0.95)); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .psv-marker--lot-recommended { animation: none; }
-}
-
-/* Gama baja (devicePerf.js): PSV redibuja los polígonos en cada cuadro, y un
-   drop-shadow encima se recalcula cada vez (el pulso, además, sin parar
-   aunque la cámara esté quieta). Queda el relleno dorado fijo y un borde más
-   marcado en vez del brillo. */
-html.perf-lite .psv-marker--lot-recommended { animation: none; }
-html.perf-lite .psv-marker--lot:hover,
-html.perf-lite .psv-marker--lot.is-row-hover,
-html.perf-lite .psv-marker--poly:hover { filter: none; }
-html.perf-lite .psv-marker--lot-recommended.psv-marker--lot-border { stroke: rgba(197, 160, 89, 0.95); }
-html.perf-lite .psv-marker--lot-badge svg { filter: none !important; }

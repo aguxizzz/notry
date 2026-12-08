@@ -85,21 +85,6 @@ export function focusFill(def, { recommendedIds = null, focusMode = false, visib
 }
 
 /**
- * Manzanas/calles pintadas (markers de renderSurfacesToMarkers) como
- * superficies planas para la órbita.
- */
-export function markersToOrbitSurfaces(markers) {
-  return (markers ?? [])
-    .filter((marker) => marker.polygonPixels?.length >= 3)
-    .map((marker) => ({
-      points: marker.polygonPixels,
-      color: marker.svgStyle?.fill ?? '#cfc9ba',
-      opacity: Number(marker.svgStyle?.fillOpacity ?? 1),
-      stroke: marker.svgStyle?.stroke && marker.svgStyle.stroke !== 'none' ? marker.svgStyle.stroke : null,
-    }));
-}
-
-/**
  * Markers HTML puntuales de PSV (números de lote, POIs con foto o callout,
  * íconos de POI) para dibujarlos encima de la órbita con el mismo aspecto.
  */
@@ -348,16 +333,35 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
   }
   viewer.addEventListener('panorama-loaded', onPanoramaLoaded);
 
-  // Deja listo todo lo que si no se haría en el primer click: geometría de los
-  // lotes y compilación de shaders.
+  // Prepara materiales, mallas y pines mientras todavía se ve el panorama.
   function prewarm() {
     prewarmTimer = null;
     if (mode !== 'idle' || !isSupported()) return;
     try {
       ensureScene();
       if (lotsDirty) perfTime('órbita: prewarm buildLots', buildLots);
-      perfTime('órbita: prewarm compile', () => viewer.renderer.renderer.compile(scene, camera));
+      const renderer = viewer.renderer.renderer;
+      perfTime('órbita: prewarm compile', () => renderer.compile(scene, camera));
+      perfTime('órbita: prewarm draw', () => prewarmDraw(renderer));
+      if (pinsDirty) perfTime(`órbita: prewarm buildPins (${pinDefs.length})`, buildPins);
     } catch (_) { /* es solo una optimización: el primer click lo resuelve */ }
+  }
+
+  // Compilar prepara los materiales, pero Three sube las mallas en el primer
+  // dibujo. Un destino de un píxel permite subirlas sin tocar el panorama.
+  function prewarmDraw(renderer) {
+    const previousTarget = renderer.getRenderTarget();
+    const previousFace = renderer.getActiveCubeFace();
+    const previousMip = renderer.getActiveMipmapLevel();
+    const target = new THREE.WebGLRenderTarget(1, 1);
+    panoMaterial.uniforms.uMap.value = viewer.state.textureData.texture;
+    try {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+    } finally {
+      renderer.setRenderTarget(previousTarget, previousFace, previousMip);
+      target.dispose();
+    }
   }
 
   // Respaldo por si la textura ya estaba subida sin mipmaps: se recrea la
@@ -458,12 +462,16 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
     // Un polígono que toca el horizonte (con o sin nivelación) no tiene suelo
     // donde apoyarse.
     const levels = [levelMatrix(0, tilt), levelMatrix(1, tilt)];
+    // Transparent + DoubleSide makes three draw back and front in two passes and
+    // flag the material as changed between them, re-resolving its shader twice per
+    // frame for every lot. Flat shapes without depth test look the same in one pass.
+    const flatOverlay = { transparent: true, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true };
 
     for (const def of surfaceDefs) {
       const polygon = groundPolygon(def.points, pano, levels);
       if (!polygon) continue;
       const fill = new THREE.Mesh(polygon.geometry, new THREE.MeshBasicMaterial({
-        color: def.color, opacity: def.opacity, transparent: true, depthTest: false, side: THREE.DoubleSide,
+        ...flatOverlay, color: def.color, opacity: def.opacity,
       }));
       fill.renderOrder = 0.25;
       const outline = def.stroke
@@ -484,9 +492,7 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
       if (!polygon) continue;
       const n = polygon.dirs.length;
 
-      const fill = new THREE.Mesh(polygon.geometry, new THREE.MeshBasicMaterial({
-        transparent: true, depthTest: false, side: THREE.DoubleSide,
-      }));
+      const fill = new THREE.Mesh(polygon.geometry, new THREE.MeshBasicMaterial(flatOverlay));
       fill.renderOrder = 1;
       const outline = new THREE.LineLoop(polygon.outlineGeometry, new THREE.LineBasicMaterial({ transparent: true, depthTest: false }));
       outline.renderOrder = 2;
@@ -499,9 +505,7 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
       const wallGeometry = new THREE.BufferGeometry();
       wallGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 18), 3));
       wallGeometry.setAttribute('color', new THREE.Float32BufferAttribute(wallColors, 4));
-      const wall = new THREE.Mesh(wallGeometry, new THREE.MeshBasicMaterial({
-        vertexColors: true, transparent: true, depthTest: false, side: THREE.DoubleSide,
-      }));
+      const wall = new THREE.Mesh(wallGeometry, new THREE.MeshBasicMaterial({ ...flatOverlay, vertexColors: true }));
       wall.renderOrder = 3;
       wall.visible = false;
 
@@ -531,27 +535,35 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
     for (const surface of surfaces) placePolygon(surface);
     for (const lot of lots) {
       placePolygon(lot);
-      const { points } = lot;
-      const n = points.length;
-      lot.center.set(0, 0, 0);
-      for (const point of points) lot.center.add(point);
-      lot.center.divideScalar(n);
-      lot.radius = Math.max(...points.map((p) => p.distanceTo(lot.center)));
-      lot.fill.geometry.computeBoundingSphere();
-
-      const wallHeight = lot.radius * 0.4;
-      const wall = lot.wall.geometry.attributes.position;
-      let v = 0;
-      for (let i = 0; i < n; i += 1) {
-        const a = points[i];
-        const b = points[(i + 1) % n];
-        for (const [p, top] of [[a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1]]) {
-          wall.setXYZ(v, p.x, top * wallHeight, p.z);
-          v += 1;
-        }
-      }
-      wall.needsUpdate = true;
+      // El dibujo tiene el recorte desactivado. Three recalcula esta esfera
+      // al detectar un toque, usando los vértices de la posición actual.
+      lot.fill.geometry.boundingSphere = null;
     }
+    if (selected) updateLotFraming(selected);
+  }
+
+  // Solo el lote elegido necesita centro, radio y cerco para cada cuadro.
+  function updateLotFraming(lot) {
+    const { center, points } = lot;
+    center.set(0, 0, 0);
+    for (const point of points) center.add(point);
+    center.divideScalar(points.length);
+    let radiusSq = 0;
+    for (const point of points) radiusSq = Math.max(radiusSq, point.distanceToSquared(center));
+    lot.radius = Math.sqrt(radiusSq);
+
+    const wallHeight = lot.radius * 0.4;
+    const wall = lot.wall.geometry.attributes.position;
+    let v = 0;
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      for (const [p, top] of [[a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1]]) {
+        wall.setXYZ(v, p.x, top * wallHeight, p.z);
+        v += 1;
+      }
+    }
+    wall.needsUpdate = true;
   }
 
   function styleLots() {
@@ -573,10 +585,14 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
 
   function buildPins() {
     pinsDirty = false;
-    pinLayer.replaceChildren();
     pins = [];
     const pano = viewer.state.textureData?.panoData;
-    if (!pano) return;
+    if (!pano) {
+      pinLayer.replaceChildren();
+      return;
+    }
+    // Montar todos los pines juntos también cuando cambia un filtro en órbita.
+    const fragment = document.createDocumentFragment();
     for (const def of pinDefs) {
       const el = document.createElement('div');
       el.className = `lot-orbit-pin ${def.className}`;
@@ -594,7 +610,7 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
       } else {
         el.innerHTML = def.html;
       }
-      pinLayer.appendChild(el);
+      fragment.appendChild(el);
       const [x, y] = def.pixel;
       pins.push({
         def,
@@ -604,6 +620,7 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
         shown: null,
       });
     }
+    pinLayer.replaceChildren(fragment);
   }
 
   const pinWorld = new THREE.Vector3();
@@ -857,7 +874,9 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
     ensureScene();
     perfTime('órbita: setCustomRenderer', () => viewer.renderer.setCustomRenderer((renderer) => {
       gl = renderer;
-      return { render: () => renderer.render(scene, camera) };
+      // before-render ya dibuja la órbita en cada cuadro, incluso cuando PSV
+      // también pidió actualizarse. En ese caso, PSV solo emite su evento render.
+      return { render() {} };
     }));
     const { texture } = viewer.state.textureData;
     panoMaterial.uniforms.uMap.value = texture;
@@ -869,18 +888,19 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
 
     readDronePose();
     Object.assign(cam, dronePose());
+    const needsGroundReset = levelMix !== 0;
     levelMix = 0;
     levelGoal = 0;
     level = levelMatrix(0, tilt);
     panoMaterial.uniforms.uLevelInv.value.identity();
     panoMaterial.uniforms.uLod.value = 0;
     panoMaterial.uniforms.uDim.value = 0;
+    // Una vuelta con cuadros perdidos puede terminar antes de nivelar el suelo.
+    if (needsGroundReset) placeLots();
 
+    // El navegador aplica la visibilidad en el próximo pintado.
     overlay.hidden = false;
-    perfTime('órbita: ocultar markers PSV (clase + reflow)', () => {
-      viewer.container.classList.add('psv--lot-orbit');
-      void viewer.container.offsetHeight;
-    });
+    viewer.container.classList.add('psv--lot-orbit');
     viewer.addEventListener('before-render', onBeforeRender);
   }
 
@@ -889,10 +909,8 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
     viewer.removeEventListener('before-render', onBeforeRender);
     perfTime('órbita: filtrado sin mipmaps', () => setSharedFiltering(false));
     perfTime('órbita: setCustomRenderer(null)', () => viewer.renderer.setCustomRenderer(null));
-    perfTime('órbita: mostrar markers PSV (clase + reflow)', () => {
-      viewer.container.classList.remove('psv--lot-orbit');
-      void viewer.container.offsetHeight;
-    });
+    // El panorama y sus markers vuelven juntos en el próximo pintado.
+    viewer.container.classList.remove('psv--lot-orbit');
     overlay.hidden = true;
     overlay.classList.remove('dragging', 'over-lot');
     hoverLabel.classList.remove('on');
@@ -920,9 +938,11 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
     if (lot === selected && mode !== 'return') return true;
 
     const cameFromDrone = mode === 'idle';
-    if (cameFromDrone) begin();
+    // Leer el color antes de cambiar las clases del visor evita procesarlas aquí.
     accent = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#c5a059');
+    if (cameFromDrone) begin();
     selected = lot;
+    updateLotFraming(lot);
     hovered = null;
     hoverLabel.classList.remove('on');
     overlay.classList.remove('over-lot');
@@ -977,6 +997,7 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
     flyTo(dronePose(), FLY_OUT_MS, finish, 'return', back && { spin, back });
   }
 
+  // Las superficies ya llegan con la unión y la pintura que usa el panorama.
   function setLots(defs, surfaceList) {
     lotDefs = defs ?? [];
     surfaceDefs = surfaceList ?? [];

@@ -83,13 +83,20 @@ async function testLatestSelectionWins(browser, images) {
       panorama_coordinates: [[288, 142], [324, 142], [324, 164], [288, 164]],
     }];
   }
+  // La etapa C carece de superficies para probar también su retiro al cambiar.
+  for (const { visor } of stages.slice(0, 2)) {
+    visor.renderSurfaces = {
+      manzanas: [{ id: 'fondo', points: [[275, 138], [335, 138], [335, 180], [275, 180]] }],
+      calles: [{ id: 'ruta', axis: true, points: [[275, 165], [335, 165], [335, 170], [275, 170]] }],
+    };
+  }
   await fulfillGroup(page, dataUrl, stages);
   for (const [name, body] of Object.entries(images)) {
     await page.route(`${BASE_URL}/__tests/${name}.jpg`, (route) => route.fulfill({
       status: 200, contentType: 'image/jpeg', headers: { 'Access-Control-Allow-Origin': '*' }, body,
     }));
   }
-  await page.goto(`${BASE_URL}/?data=${encodeURIComponent(dataUrl)}&lots=gl&lote=lote-a&recommended=lote-a&preview=1`);
+  await page.goto(`${BASE_URL}/?data=${encodeURIComponent(dataUrl)}&lote=lote-a&recommended=lote-a&preview=1`);
   await waitForCommitted(page, 'Etapa A');
   // El enlace abre la ficha aun con movimiento reducido (vuelo sin órbita).
   await page.locator('.lp-ficha').waitFor({ state: 'visible' });
@@ -105,6 +112,7 @@ async function testLatestSelectionWins(browser, images) {
     await waitForCommitted(page, name);
     assert.equal(await page.locator('.psv-marker--lot').count(), 0);
     assert.equal(await page.locator('.psv-marker--lot-badge').count(), 0);
+    assert.equal(await page.locator('.psv-marker--render-surface').count(), 0);
   }
   // La cámara vuelve al centro en cada etapa. La ficha debe abrir al tocar
   // el lote de la foto nueva y cerrar al tocar el fondo.
@@ -122,11 +130,6 @@ async function testLatestSelectionWins(browser, images) {
   assert.equal(await page.locator('[aria-label="Etapa"] button:disabled').count(), 0);
   assert.equal(await page.locator('.stage-transition-error').count(), 0);
   assert.deepEqual(runtimeErrors, []);
-
-  // La ruta sin el flag debe seguir montando los mismos números en PSV.
-  await page.goto(`${BASE_URL}/?data=${encodeURIComponent(dataUrl)}&preview=1`);
-  await waitForCommitted(page, 'Etapa A');
-  assert.equal(await page.locator('.psv-marker--lot-badge').count(), 1);
   await page.close();
 }
 

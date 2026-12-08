@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { annotationsToMarkers, styleLotMarkers } from '../annotations.js';
-import { renderSurfacesToMarkers } from '../renderSurfaces.js';
-import { annotationsToOrbitLots, markersToOrbitPins, markersToOrbitSurfaces } from '../lotOrbit.js';
+import { prepareRenderSurfaces } from '../renderSurfaces.js';
+import { annotationsToOrbitLots, markersToOrbitPins } from '../lotOrbit.js';
 import { getLoteLabels } from '../loteLabels.js';
 import { annId } from '../lotData.js';
 
@@ -44,11 +44,10 @@ export function useStageMarkers(visor, project, { recommendedIds, focusMode, lot
   const planoStyle = project?.lote_plano_style;
   const blueprintBadgeStyle = planoStyle && planoStyle !== 'inherit' ? planoStyle : badgeStyle;
 
-  // Las superficies de manzana/calle van primero en el array: los markers
-  // "poly" de PSV pintan en orden de inserción (no por zIndex), así quedan
-  // detrás de los polígonos de lote.
-  const surfaceMarkers = useMemo(
-    () => renderSurfacesToMarkers(visor?.renderSurfaces),
+  // La unión de calles se calcula una vez por etapa; la usan la capa WebGL del
+  // panorama y la órbita.
+  const surfaces = useMemo(
+    () => prepareRenderSurfaces(visor?.renderSurfaces),
     [visor?.renderSurfaces]
   );
   // Geometría (cambia con los datos) separada del estilo (cambia con cada
@@ -56,11 +55,8 @@ export function useStageMarkers(visor, project, { recommendedIds, focusMode, lot
   // afectados y no rehace bordes, elementos HTML ni los lotes de la órbita.
   const snapThreshold = visor?.snapThreshold;
   const baseMarkers = useMemo(
-    () => [
-      ...surfaceMarkers,
-      ...annotationsToMarkers(annotations, snapThreshold, loteLabels, badgeStyle, badgeColors),
-    ],
-    [surfaceMarkers, annotations, snapThreshold, loteLabels, badgeStyle, badgeColors]
+    () => annotationsToMarkers(annotations, snapThreshold, loteLabels, badgeStyle, badgeColors),
+    [annotations, snapThreshold, loteLabels, badgeStyle, badgeColors]
   );
   const markers = useMemo(
     () => styleLotMarkers(baseMarkers, { lotIds, recommendedIds, focusMode, visibleIds: lotFilter }),
@@ -75,7 +71,6 @@ export function useStageMarkers(visor, project, { recommendedIds, focusMode, lot
     () => ({ recommendedIds, focusMode, visibleIds: lotFilter }),
     [recommendedIds, focusMode, lotFilter]
   );
-  const orbitSurfaces = useMemo(() => markersToOrbitSurfaces(surfaceMarkers), [surfaceMarkers]);
   const orbitPins = useMemo(() => markersToOrbitPins(markers), [markers]);
 
   return {
@@ -88,7 +83,7 @@ export function useStageMarkers(visor, project, { recommendedIds, focusMode, lot
     markers,
     orbitLots,
     orbitFocus,
-    orbitSurfaces,
+    surfaces,
     orbitPins,
   };
 }

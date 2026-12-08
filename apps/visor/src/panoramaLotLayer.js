@@ -1,4 +1,4 @@
-// Draws the panorama's lot fills, normalized borders and badges in PSV's scene.
+// Draws the panorama's streets, blocks and lots in PSV's scene.
 // Keep projected geometry and focus targets stable while marker paint changes.
 import * as THREE from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -116,8 +116,8 @@ function dynamicPaint(attribute) {
   return attribute.setUsage(THREE.DynamicDrawUsage).onUpload(() => attribute.clearUpdateRanges());
 }
 
-/** Project shapes once and index the paint ranges belonging to each lot. */
-function buildBatch(viewer, markers, { backdrop, lite }) {
+/** Project surface and lot shapes, indexing only lots for hover and picking. */
+function buildBatch(viewer, shapes, { backdrop, lite }) {
   const { dataHelper } = viewer;
   const pano = viewer.state.textureData.panoData;
   const fillPositions = [];
@@ -125,8 +125,9 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
   const focus = new Map();
   const byLot = new Map();
   const pickEntries = [];
-  const entries = markers.map((marker) => {
-    const points = marker.polygonPixels ?? marker.polylinePixels;
+  const entries = shapes.map((shape) => {
+    const polygon = backdrop ? shape.points : shape.polygonPixels;
+    const points = polygon ?? shape.polylinePixels;
     if (!points?.length || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return null;
 
     // PSV accounts for cropped textures and panorama pose before projecting.
@@ -136,12 +137,12 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
     const strokeStart = strokePositions.length / 6;
 
     let pickArea;
-    if (marker.polygonPixels) {
+    if (polygon) {
       if (!backdrop) {
         // The camera fallback uses the same spherical center and outline as PSV.
         const center = directions.reduce((sum, p) => sum.add(p), new THREE.Vector3());
-        focus.set(marker.id, {
-          id: marker.id, // Match the marker shape expected by selection and camera.
+        focus.set(shape.id, {
+          id: shape.id, // Match the marker shape expected by selection and camera.
           definition: [angles.map(({ yaw, pitch }) => [yaw, pitch])],
           state: { position: dataHelper.vector3ToSphericalCoords(center.normalize()) },
         });
@@ -158,10 +159,9 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
     }
 
     // Lot borders come from the normalized chains, with shared edges drawn once.
-    const stroke = marker.svgStyle?.stroke;
-    if (marker.polylinePixels || (backdrop && stroke && stroke !== 'none')) {
+    if (shape.polylinePixels || (backdrop && shape.stroke)) {
       for (let i = 1; i < directions.length; i += 1) appendSegment(directions[i - 1], directions[i], strokePositions);
-      if (marker.polygonPixels) appendSegment(directions.at(-1), directions[0], strokePositions);
+      if (polygon) appendSegment(directions.at(-1), directions[0], strokePositions);
     }
 
     const entry = {
@@ -169,9 +169,9 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
       strokeStart, strokeEnd: strokePositions.length / 6,
     };
     if (!backdrop) {
-      const markerId = String(marker.id);
+      const markerId = String(shape.id);
       const borderIndex = markerId.lastIndexOf(BORDER_ID_SEPARATOR);
-      entry.lotId = marker.polylinePixels && borderIndex !== -1 ? markerId.slice(0, borderIndex) : markerId;
+      entry.lotId = shape.polylinePixels && borderIndex !== -1 ? markerId.slice(0, borderIndex) : markerId;
       if (!byLot.has(entry.lotId)) byLot.set(entry.lotId, []);
       byLot.get(entry.lotId).push(entry);
       if (pickArea) pickEntries.push({ entry, area: pickArea });
@@ -215,20 +215,22 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
   for (const mesh of meshes) mesh.raycast = () => {};
 
   function paintEntry(entry, hovered, selected, accent) {
-    const marker = entry.marker;
-    const paint = marker.svgStyle ?? {};
-    const classNames = classes(marker);
+    const shape = entry.shape;
+    const paint = shape.svgStyle ?? {};
+    const classNames = classes(shape);
     const recommended = classNames.includes('psv-marker--lot-recommended');
     const dimmed = classNames.includes('psv-marker--lot-dimmed');
     const isSelected = entry.lotId != null && entry.lotId === selected;
     const isHovered = entry.lotId != null && entry.lotId === hovered;
-    const visible = marker.visible !== false;
+    const visible = shape.visible !== false;
 
     if (entry.fillEnd > entry.fillStart) {
       const hoverFill = recommended ? 'rgba(197,160,89,0.58)' : 'rgba(255,255,255,0.3)';
-      const highlightedFill = isHovered ? hoverFill : paint.fill;
+      const baseFill = backdrop ? shape.color : paint.fill;
+      const baseOpacity = backdrop ? shape.opacity : paint.fillOpacity ?? 1;
+      const highlightedFill = isHovered ? hoverFill : baseFill;
       const fill = isSelected ? accent : highlightedFill;
-      const opacity = visible ? (isSelected ? 0.3 : paint.fillOpacity ?? 1) : 0;
+      const opacity = visible ? (isSelected ? 0.3 : baseOpacity) : 0;
       const painted = writePaint(fillPaint, entry.fillStart, entry.fillEnd, entry.fill, fill, opacity);
       // Default lots are transparent. Skip the entire fill draw until one needs paint.
       visibleFills += Number(painted.alpha > 0) - Number(entry.fill?.alpha > 0);
@@ -238,11 +240,12 @@ function buildBatch(viewer, markers, { backdrop, lite }) {
     if (entry.strokeEnd > entry.strokeStart) {
       // Low-end devices use a gold stroke in place of the SVG glow.
       const goldStroke = recommended && lite && !dimmed;
-      const hoverStroke = isHovered ? '#fff' : paint.stroke;
+      const baseStroke = backdrop ? shape.stroke : paint.stroke;
+      const hoverStroke = isHovered ? '#fff' : baseStroke;
       const highlightedStroke = goldStroke ? 'rgba(197,160,89,0.95)' : hoverStroke;
       const stroke = isSelected ? accent : highlightedStroke;
       entry.stroke = writePaint(strokePaint, entry.strokeStart, entry.strokeEnd, entry.stroke, stroke, visible ? 1 : 0);
-      const width = Number(paint.strokeWidth ?? 1);
+      const width = backdrop ? shape.strokeWidth : Number(paint.strokeWidth ?? 1);
       if (width !== entry.width) {
         strokeWidth.array.fill(width, entry.strokeStart, entry.strokeEnd);
         strokeWidth.addUpdateRange(entry.strokeStart, entry.strokeEnd - entry.strokeStart);
@@ -272,11 +275,6 @@ function sameGeometry(previous, next) {
     && marker.polygonPixels === next[i].polygonPixels
     && marker.polylinePixels === next[i].polylinePixels
   ));
-}
-
-export function isPanoramaBackdrop(marker) {
-  // An SVG surface sits above the canvas and would cover the new lot layer.
-  return classes(marker).includes('psv-marker--render-surface');
 }
 
 /** Owned by the viewer session. Orbit renders a separate scene in the same canvas. */
@@ -324,22 +322,22 @@ export function createPanoramaLotLayer(viewer, { lite }) {
   const canPick = () => group.visible && Boolean(lotBatch) && prevTexture === viewer.state.textureData;
 
   return {
-    setMarkers(lots, backdrop, badges = []) {
+    setMarkers(lots, surfaces, badges = []) {
       // Texture changes invalidate PSV's pixel projection, even for identical coordinates.
       const texture = viewer.state.textureData;
       const textureChanged = prevTexture !== texture;
-      if (textureChanged || prevBackdrop.length !== backdrop.length
-        || prevBackdrop.some((marker, i) => marker !== backdrop[i])) {
+      // Prepared surfaces stay stable while lot filters change.
+      if (textureChanged || prevBackdrop !== surfaces) {
         disposeMeshes(backdropMeshes);
-        const batch = buildBatch(viewer, backdrop, { backdrop: true, lite });
+        const batch = buildBatch(viewer, surfaces, { backdrop: true, lite });
         batch.entries.forEach((entry, i) => {
           if (!entry) return;
-          entry.marker = backdrop[i];
+          entry.shape = surfaces[i];
           batch.paintEntry(entry);
         });
         backdropMeshes = batch.meshes;
         for (const mesh of backdropMeshes) group.add(mesh);
-        prevBackdrop = backdrop;
+        prevBackdrop = surfaces;
       }
       if (!lotBatch || textureChanged || !sameGeometry(prevLots, lots)) {
         setPointerHovered(null);
@@ -348,12 +346,12 @@ export function createPanoramaLotLayer(viewer, { lite }) {
         for (const mesh of lotBatch.meshes) group.add(mesh);
       }
       lotBatch.entries.forEach((entry, i) => {
-        if (!entry || entry.marker === lots[i]) return;
-        entry.marker = lots[i];
+        if (!entry || entry.shape === lots[i]) return;
+        entry.shape = lots[i];
         lotBatch.paintEntry(entry, pointerHovered ?? hovered, selected, selectedAccent);
       });
       if (pointerHovered != null && !lotBatch.byLot.get(pointerHovered)?.some(
-        ({ marker }) => marker.polygonPixels && marker.visible !== false,
+        ({ shape }) => shape.polygonPixels && shape.visible !== false,
       )) setPointerHovered(null);
       badgeLayer.setMarkers(badges, textureChanged);
       prevLots = lots;
@@ -367,7 +365,7 @@ export function createPanoramaLotLayer(viewer, { lite }) {
       // Later fills cover earlier ones in both the SVG and WebGL paths.
       for (let i = lotBatch.pickEntries.length - 1; i >= 0; i -= 1) {
         const { entry, area } = lotBatch.pickEntries[i];
-        if (entry.marker.visible !== false && containsPixel(area, textureX, textureY)) {
+        if (entry.shape.visible !== false && containsPixel(area, textureX, textureY)) {
           return lotBatch.focus.get(entry.lotId);
         }
       }

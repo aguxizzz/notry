@@ -16,9 +16,6 @@ export const IS_EDITOR_PREVIEW = params.get('preview') === '1';
 // Visitas que no son de un comprador: no le pegan al back con nada que cuente.
 export const DRY_RUN = IS_SHOWCASE || IS_EDITOR_PREVIEW;
 
-// Experimental panorama lot layer, enabled explicitly for comparisons on phones.
-export const USE_WEBGL_LOTS = params.get('lots') === 'gl';
-
 // ?lote=slug|id — link directo a un lote (lo genera "Copiar link" de la ficha).
 export const DEEP_LINK_LOT = params.get('lote') || null;
 

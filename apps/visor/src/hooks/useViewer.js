@@ -4,11 +4,11 @@ import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
 import { createLotOrbit } from '../lotOrbit.js';
-import { createPanoramaLotLayer, isPanoramaBackdrop, isPanoramaLotShape } from '../panoramaLotLayer.js';
+import { createPanoramaLotLayer, isPanoramaLotShape } from '../panoramaLotLayer.js';
 import { isPanoramaBadge } from '../panoramaBadgeLayer.js';
-import { USE_WEBGL_LOTS } from '../urlParams.js';
 
 const NO_MARKERS = [];
+const NO_SURFACES = [];
 const TRANSITION = { speed: 600, rotation: true, effect: 'black' };
 const STALL_TIMEOUT_MS = 45_000;
 const MAX_PRELOAD_BYTES = 8 * 1024 * 1024;
@@ -81,7 +81,7 @@ export function useViewerHandles() {
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
   const orbitRef = useRef(null);
-  // El foco desde una fila o un enlace también funciona con la capa WebGL.
+  // Capa WebGL de los lotes (panoramaLotLayer.js): foco, hover y selección.
   const lotLayerRef = useRef(null);
   return useMemo(() => ({ containerRef, viewerRef, orbitRef, lotLayerRef }), []);
 }
@@ -114,25 +114,23 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
   const stageId = viewerData?.stageId ?? viewerData?.panoramaUrl ?? null;
   const panoramaUrl = viewerData?.panoramaUrl ?? null;
   const markers = viewerData?.markers ?? NO_MARKERS;
-  // Las superficies de fondo comparten el canvas para quedar debajo de los lotes.
-  // Solo migran los números del panorama: la órbita recibe sus pins aparte.
+  // Lotes y sus números van a la capa WebGL; en PSV quedan solo los POIs (HTML).
+  // Manzanas y calles llegan aparte (surfaces) para dibujarse debajo de los
+  // lotes. La órbita recibe sus pins por su lado.
   const panoramaLayers = useMemo(() => {
-    if (!USE_WEBGL_LOTS) return { dom: markers };
     const dom = [];
     const lots = [];
-    const backdrop = [];
     const badges = [];
     for (const marker of markers) {
       if (isPanoramaLotShape(marker)) lots.push(marker);
-      else if (isPanoramaBackdrop(marker)) backdrop.push(marker);
       else if (isPanoramaBadge(marker)) badges.push(marker);
       else dom.push(marker);
     }
-    return { dom, lots, backdrop, badges };
+    return { dom, lots, badges };
   }, [markers]);
   const orbitLots = viewerData?.orbitLots ?? null;
   const orbitFocus = viewerData?.orbitFocus ?? null;
-  const orbitSurfaces = viewerData?.orbitSurfaces ?? null;
+  const surfaces = viewerData?.surfaces ?? NO_SURFACES;
   const orbitPins = viewerData?.orbitPins ?? null;
   const requestNonce = viewerData?.requestNonce ?? 0;
   const active = Boolean(panoramaUrl);
@@ -142,7 +140,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
   // pasar por setPanorama.
   const contentRef = useRef(null);
   useLayoutEffect(() => {
-    contentRef.current = { panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins, selectedLotId };
+    contentRef.current = { panoramaLayers, surfaces, orbitLots, orbitFocus, orbitPins, selectedLotId };
   });
   const appliedRef = useRef({});
   const applyContent = (viewer) => {
@@ -150,13 +148,17 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     const applied = appliedRef.current;
     const orbit = orbitRef.current;
     let markersOk = applied.markersOk ?? true;
-    if (next.panoramaLayers !== applied.panoramaLayers) {
-      const { dom, lots, backdrop, badges } = next.panoramaLayers;
+    const layersChanged = next.panoramaLayers !== applied.panoramaLayers;
+    const surfacesChanged = next.surfaces !== applied.surfaces;
+    const { dom, lots, badges } = next.panoramaLayers;
+    if (layersChanged) {
       markersOk = syncMarkers(viewer.getPlugin(MarkersPlugin), applied.panoramaLayers?.dom, dom);
-      lotLayerRef.current?.setMarkers(lots, backdrop, badges);
     }
-    if (next.orbitLots !== applied.orbitLots || next.orbitSurfaces !== applied.orbitSurfaces) {
-      orbit?.setLots(next.orbitLots, next.orbitSurfaces);
+    if (layersChanged || surfacesChanged) {
+      lotLayerRef.current?.setMarkers(lots, next.surfaces, badges);
+    }
+    if (next.orbitLots !== applied.orbitLots || surfacesChanged) {
+      orbit?.setLots(next.orbitLots, next.surfaces);
     }
     if (next.orbitFocus !== applied.orbitFocus) orbit?.setFocus(next.orbitFocus);
     if (next.orbitPins !== applied.orbitPins) orbit?.setPins(next.orbitPins);
@@ -189,7 +191,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     viewerRef.current = viewer;
     capTextureWidth();
 
-    const lotLayer = USE_WEBGL_LOTS ? createPanoramaLotLayer(viewer, { lite: isLite() }) : null;
+    const lotLayer = createPanoramaLotLayer(viewer, { lite: isLite() });
     lotLayerRef.current = lotLayer;
     const orbit = createLotOrbit(viewer, {
       onPick: (id) => callbacksRef.current.onLotPick?.(id, orbit),
@@ -210,33 +212,31 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     viewer.addEventListener('position-updated', handlePosition);
 
     const pointerListeners = new AbortController();
-    if (lotLayer) {
-      const canvas = viewer.renderer.container;
-      const { signal } = pointerListeners;
-      const clearPointer = () => lotLayer.setPointerHovered(null);
-      // PSV ya distingue un tap de un arrastre y proyecta el clic a la foto.
-      // El plugin escucha primero y se queda con los clics en sus propios POIs.
-      viewer.addEventListener('click', ({ data }) => {
-        if (orbit.active || !lotLayer.canPick() || data.rightclick) return;
-        const marker = lotLayer.pick(data);
-        const previous = appliedRef.current.selectedLotId;
-        if (previous && previous !== marker?.id) handleUnselect();
-        if (marker) handleSelect({ marker });
+    const canvas = viewer.renderer.container;
+    const { signal } = pointerListeners;
+    const clearPointer = () => lotLayer.setPointerHovered(null);
+    // PSV ya distingue un tap de un arrastre y proyecta el clic a la foto.
+    // El plugin escucha primero y se queda con los clics en sus propios POIs.
+    viewer.addEventListener('click', ({ data }) => {
+      if (orbit.active || !lotLayer.canPick() || data.rightclick) return;
+      const marker = lotLayer.pick(data);
+      const previous = appliedRef.current.selectedLotId;
+      if (previous && previous !== marker?.id) handleUnselect();
+      if (marker) handleSelect({ marker });
+    });
+    // Solo el mouse tiene hover. La órbita usa su propia capa de interacción.
+    canvas.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'mouse' || event.buttons || orbit.active || !lotLayer.canPick()) return;
+      const rect = viewer.container.getBoundingClientRect();
+      const point = viewer.dataHelper.viewerCoordsToSphericalCoords({
+        x: event.clientX - rect.left, y: event.clientY - rect.top,
       });
-      // Solo el mouse tiene hover. La órbita usa su propia capa de interacción.
-      canvas.addEventListener('pointermove', (event) => {
-        if (event.pointerType !== 'mouse' || event.buttons || orbit.active || !lotLayer.canPick()) return;
-        const rect = viewer.container.getBoundingClientRect();
-        const point = viewer.dataHelper.viewerCoordsToSphericalCoords({
-          x: event.clientX - rect.left, y: event.clientY - rect.top,
-        });
-        const marker = point && lotLayer.pick(viewer.dataHelper.sphericalCoordsToTextureCoords(point));
-        lotLayer.setPointerHovered(marker?.id ?? null);
-      }, { signal });
-      canvas.addEventListener('pointerleave', clearPointer, { signal });
-      canvas.addEventListener('pointerdown', clearPointer, { signal });
-      canvas.addEventListener('wheel', clearPointer, { signal, passive: true });
-    }
+      const marker = point && lotLayer.pick(viewer.dataHelper.sphericalCoordsToTextureCoords(point));
+      lotLayer.setPointerHovered(marker?.id ?? null);
+    }, { signal });
+    canvas.addEventListener('pointerleave', clearPointer, { signal });
+    canvas.addEventListener('pointerdown', clearPointer, { signal });
+    canvas.addEventListener('wheel', clearPointer, { signal, passive: true });
 
     return () => {
       pointerListeners.abort();
@@ -249,7 +249,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
       if (orbitRef.current === orbit) orbitRef.current = null;
       if (lotLayerRef.current === lotLayer) lotLayerRef.current = null;
       try { orbit.destroy(); } catch (_) { /* cleanup idempotente */ }
-      lotLayer?.destroy();
+      lotLayer.destroy();
       try { viewer.destroy(); } catch (_) { /* cleanup idempotente */ }
     };
   }, [active, containerRef, viewerRef, orbitRef, lotLayerRef]);
@@ -357,7 +357,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
     if (!viewer || !stageId || visibleStageRef.current !== stageId) return;
     applyContent(viewer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stageId, panoramaLayers, orbitLots, orbitFocus, orbitSurfaces, orbitPins, selectedLotId, viewerRef]);
+  }, [stageId, panoramaLayers, surfaces, orbitLots, orbitFocus, orbitPins, selectedLotId, viewerRef]);
 
   // Precarga conservadora: una sola candidata pequena, durante idle y nunca
   // en conexiones lentas. El browser/CDN sigue siendo el cache principal.

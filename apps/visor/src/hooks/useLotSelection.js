@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { poiFromAnnotation } from '../annotations.js';
 import { trackEvent, trackLotClick } from '../analytics.js';
-import { focusMarker, focusMarkerById, flyToMarker } from '../camera.js';
+import { focusMarker, flyToMarker } from '../camera.js';
 import { getLotPanelInsets } from './usePanelLayout.js';
 import { DEEP_LINK_LOT } from '../urlParams.js';
 import { annId } from '../lotData.js';
@@ -86,10 +85,10 @@ export function useLotSelection(handles, { annotationsById, stageId, stageNameBy
     if (viewMode === 'panorama' && viewer) {
       orbiting = Boolean(orbitRef.current?.select(id));
       if (!orbiting) {
-        // Con WebGL, la capa conserva el contorno que usa la cámara al encuadrar.
+        // La capa WebGL conserva el contorno que usa la cámara al encuadrar;
+        // un lote sin polígono en el panorama no tiene foco y la cámara no se mueve.
         const focus = lotLayerRef.current?.getFocus(id);
         if (focus) focusMarker(viewer, focus, getLotPanelInsets());
-        else focusMarkerById(viewer, id, getLotPanelInsets());
       }
     }
     setPanel(lotPanel(id, orbiting));
@@ -104,27 +103,14 @@ export function useLotSelection(handles, { annotationsById, stageId, stageNameBy
   }, [viewMode, viewerRef]);
 
   // Hover en una fila de la lista (escritorio): resalta el lote en la foto sin
-  // mover la cámara. La órbita y WebGL actualizan el resaltado de su capa.
+  // mover la cámara. La órbita y la capa WebGL actualizan su propio resaltado.
   const hoveredLotRef = useRef(null);
   const hoverLot = useCallback((id) => {
     if (hoveredLotRef.current === id) return;
     hoveredLotRef.current = id;
     orbitRef.current?.highlight(id);
-    if (lotLayerRef.current) {
-      lotLayerRef.current.setHovered(id);
-      return;
-    }
-    const viewer = viewerRef.current;
-    if (!viewer) return;
-    viewer.container.querySelectorAll('.is-row-hover').forEach((el) => el.classList.remove('is-row-hover'));
-    if (!id) return;
-    try {
-      for (const marker of viewer.getPlugin(MarkersPlugin).getMarkers()) {
-        const mid = String(marker.id);
-        if (mid === id || mid.startsWith(`${id}__border__`)) marker.domElement?.classList.add('is-row-hover');
-      }
-    } catch (_) { /* sin markers todavía */ }
-  }, [orbitRef, viewerRef, lotLayerRef]);
+    lotLayerRef.current?.setHovered(id);
+  }, [orbitRef, lotLayerRef]);
 
   // Cerrar la ficha (X, Esc, envío del form, cambio de etapa) vuelve al dron.
   useEffect(() => {
