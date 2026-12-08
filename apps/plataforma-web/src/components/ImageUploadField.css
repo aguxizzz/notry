@@ -1,0 +1,43 @@
+/* Card layout for the shared image picker. The preview keeps its size while the upload runs. */
+.image-upload-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-surface);
+  background: var(--color-surface);
+}
+
+.image-upload-card__label {
+  display: flex;
+  align-items: center;
+  min-height: calc(2lh + var(--space-xs));
+  padding: 4px var(--space-sm);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.image-upload-card__preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.image-upload-card__preview > img {
+  position: absolute;
+  inset: 0;
+}
+
+.image-upload-card .image-upload-card__action {
+  border: 0;
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  padding-inline: var(--space-xs);
+}
+
+.image-upload-card__error {
+  padding: 0 var(--space-sm) var(--space-xs);
+  overflow-wrap: anywhere;
+}

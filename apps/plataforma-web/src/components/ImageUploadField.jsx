@@ -1,9 +1,12 @@
+// Shared image picker for loteos and projects, with upload progress and preview.
 import React, { useRef, useState, useEffect } from 'react';
 import { uploadImage } from '../api/upload';
+import Button from '../ui/components/Button';
+import './ImageUploadField.css';
 
 const ACCEPTED = 'image/jpeg,image/png,image/webp,image/gif';
 
-export default function ImageUploadField({ value, thumbnailUrl, onUpload, onRemove, label, showLabel = true, apiFetch, uploadFn, onUploadEvent, kind }) {
+export default function ImageUploadField({ value, thumbnailUrl, onUpload, onRemove, label, showLabel = true, apiFetch, uploadFn, onUploadEvent, kind, layout }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
@@ -49,18 +52,24 @@ export default function ImageUploadField({ value, thumbnailUrl, onUpload, onRemo
   }
 
   const showSkeleton = previewSrc && !imgLoaded && !uploading;
+  const isCard = layout === 'card';
+  const pickFile = () => inputRef.current?.click();
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div className={isCard ? 'image-upload-card' : undefined} style={isCard ? undefined : { display: 'flex', flexDirection: 'column', gap: 6 }}>
       {showLabel && label && (
-        <span style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-medium)', color: 'var(--color-text)' }}>
+        <span
+          className={isCard ? 'form-label image-upload-card__label' : undefined}
+          style={isCard ? undefined : { fontSize: 'var(--text-sm)', fontWeight: 'var(--weight-medium)', color: 'var(--color-text)' }}
+        >
           {label}
         </span>
       )}
 
       <div
-        onClick={() => !uploading && inputRef.current?.click()}
-        style={{
+        className={isCard ? 'image-upload-card__preview' : undefined}
+        onClick={isCard || uploading ? undefined : pickFile}
+        style={isCard ? undefined : {
           position: 'relative',
           width: '100%',
           height: 100,
@@ -87,7 +96,7 @@ export default function ImageUploadField({ value, thumbnailUrl, onUpload, onRemo
         {previewSrc && (
           <img
             src={previewSrc}
-            alt="preview"
+            alt={isCard ? '' : 'preview'}
             onLoad={() => setImgLoaded(true)}
             onError={() => setImgLoaded(true)}
             style={{
@@ -98,7 +107,7 @@ export default function ImageUploadField({ value, thumbnailUrl, onUpload, onRemo
           />
         )}
 
-        {previewSrc && imgLoaded && !uploading && (
+        {!isCard && previewSrc && imgLoaded && !uploading && (
           <div
             className="image-upload-overlay"
             style={{
@@ -144,7 +153,7 @@ export default function ImageUploadField({ value, thumbnailUrl, onUpload, onRemo
               <circle cx="8.5" cy="8.5" r="1.5" />
               <polyline points="21 15 16 10 5 21" />
             </svg>
-            <span style={{ fontSize: 'var(--text-sm)' }}>Subir imagen</span>
+            <span style={{ fontSize: 'var(--text-sm)' }}>{isCard ? 'Sin imagen' : 'Subir imagen'}</span>
           </div>
         )}
 
@@ -165,8 +174,28 @@ export default function ImageUploadField({ value, thumbnailUrl, onUpload, onRemo
         )}
       </div>
 
+      {/* A persistent button keeps replacement discoverable on touch and with a keyboard. */}
+      {isCard && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="image-upload-card__action"
+          onClick={pickFile}
+          disabled={uploading}
+          aria-label={`${previewSrc ? 'Reemplazar' : 'Subir'}: ${label}`}
+        >
+          {uploading ? 'Subiendo…' : previewSrc ? 'Reemplazar' : 'Subir imagen'}
+        </Button>
+      )}
+
       {uploadError && (
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-danger)' }}>{uploadError}</span>
+        <span
+          className={isCard ? 'image-upload-card__error' : undefined}
+          style={{ fontSize: 'var(--text-xs)', color: 'var(--color-danger)' }}
+        >
+          {uploadError}
+        </span>
       )}
 
       <input

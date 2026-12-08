@@ -1,0 +1,227 @@
+/* Edit-loteo layout. Shared modal styles still supply the overlay, fields and buttons. */
+.loteo-edit-overlay {
+  --loteo-inset: clamp(var(--space-sm), 3vh, var(--space-lg));
+  --loteo-touch: 44px;
+  box-sizing: border-box;
+  padding:
+    max(var(--loteo-inset), env(safe-area-inset-top))
+    max(var(--loteo-inset), env(safe-area-inset-right))
+    max(var(--loteo-inset), env(safe-area-inset-bottom))
+    max(var(--loteo-inset), env(safe-area-inset-left));
+  height: 100vh;
+  height: 100dvh;
+  bottom: auto;
+  background: var(--color-overlay-bg);
+}
+
+.modal-card.loteo-edit {
+  display: flex;
+  flex-direction: column;
+  max-width: 63rem;
+  max-height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xl);
+}
+
+.loteo-edit > form {
+  /* Let the body shrink even when its contents are taller than the viewport. */
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.loteo-edit__header,
+.loteo-edit .modal-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-inline: var(--page-gutter);
+}
+
+.loteo-edit__header {
+  flex-shrink: 0;
+  justify-content: space-between;
+  padding-block: var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.loteo-edit__header > div { min-width: 0; }
+
+.loteo-edit__header h3 {
+  margin: 0;
+  font: var(--weight-bold) clamp(var(--text-lg), 3vw, var(--text-xl))/var(--leading-title) var(--font-primary);
+  letter-spacing: var(--tracking-title);
+}
+
+.loteo-edit__header .form-hint {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loteo-edit__close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--loteo-touch);
+  height: var(--loteo-touch);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.loteo-edit__close:hover:not(:disabled) {
+  background: var(--hover-outline-bg);
+  border-color: var(--hover-surface-border);
+}
+
+.loteo-edit__close:focus-visible,
+.loteo-edit__media .loading-gallery__actions button:focus-visible {
+  outline: 2px solid var(--accent-dark);
+  outline-offset: 1px;
+}
+
+.loteo-edit__close:disabled { opacity: .5; cursor: default; }
+
+.loteo-edit__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-dark) transparent;
+  scroll-padding-block: var(--space-xs);
+}
+
+.loteo-edit .modal-footer {
+  justify-content: flex-end;
+  margin-top: 0;
+  padding-block: var(--space-sm);
+}
+
+.loteo-edit .btn-sm { --btn-h: var(--loteo-touch); }
+
+.loteo-edit__pane {
+  min-width: 0;
+  padding: var(--space-md) var(--page-gutter) var(--space-lg);
+}
+
+.loteo-edit__pane h4 {
+  margin: 0 0 var(--space-md);
+  font: var(--weight-bold) var(--type-section-title)/1.2 var(--font-primary);
+  letter-spacing: -.025em;
+}
+
+.loteo-edit__pane > .form-group + .form-group { margin-top: var(--space-md); }
+
+.loteo-edit__pane .form-group input:not([type='file']) {
+  min-height: var(--loteo-touch);
+  font-size: 1rem;
+}
+
+.loteo-edit__pane .location-summary {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.loteo-edit__pane .loteo-location-field {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border);
+}
+
+.loteo-edit .status-message {
+  margin: var(--space-sm) var(--page-gutter);
+  overflow-wrap: anywhere;
+}
+
+.loteo-edit__media {
+  background: var(--color-surface-subtle);
+  border-top: 1px solid var(--color-border);
+}
+
+.loteo-edit__image-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+
+.loteo-edit__media .loading-gallery__head .form-label {
+  color: var(--color-text);
+  font: var(--weight-bold) var(--text-md)/1.25 var(--font-primary);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.loteo-edit__media .loading-gallery__count {
+  padding: 2px var(--space-xs);
+  border-radius: var(--radius-full);
+  background: var(--hover-outline-bg);
+  white-space: nowrap;
+}
+
+/* Match the prototype's simpler rows while keeping the shared gallery controls and uploads. */
+.loteo-edit__media .loading-gallery__list {
+  gap: var(--space-xs);
+  border: 0;
+  overflow: visible;
+}
+
+.loteo-edit__media .loading-gallery__row {
+  gap: var(--space-xs);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.loteo-edit__media .loading-gallery__index { display: none; }
+
+.loteo-edit__media .loading-gallery__thumb,
+.loteo-edit__media .loading-gallery__actions button {
+  width: var(--loteo-touch);
+  height: var(--loteo-touch);
+  border-radius: var(--radius-control);
+}
+
+.loteo-edit__media .loading-gallery__actions { gap: 0; }
+.loteo-edit__media .loading-gallery__add { width: fit-content; padding-inline: var(--space-sm); }
+
+@media (min-width: 46rem) {
+  .loteo-edit__panes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .loteo-edit__media { border-top: 0; border-left: 1px solid var(--color-border); }
+}
+
+@media (max-width: 35rem) {
+  .loteo-edit-overlay { padding: 0; }
+  .modal-card.loteo-edit { height: 100%; border-radius: 0; }
+  .loteo-edit__header { padding-block: max(var(--space-sm), env(safe-area-inset-top)) var(--space-sm); }
+  .loteo-edit .modal-footer { padding-bottom: max(var(--space-sm), env(safe-area-inset-bottom)); }
+
+  .loteo-edit__header, .loteo-edit__pane, .loteo-edit .modal-footer {
+    padding-left: max(var(--page-gutter), env(safe-area-inset-left));
+    padding-right: max(var(--page-gutter), env(safe-area-inset-right));
+  }
+
+  .loteo-edit .modal-footer .btn-sm { --btn-px: var(--space-xs); flex: 1; }
+}
+
+@media (max-width: 26rem) {
+  .loteo-edit__media .loading-gallery__row {
+    display: grid;
+    grid-template-columns: var(--loteo-touch) minmax(0, 1fr);
+  }
+  .loteo-edit__media .loading-gallery__actions { grid-column: 2; justify-content: flex-end; }
+}
+
+@media (max-height: 28rem) {
+  .loteo-edit__header { padding-block: max(6px, env(safe-area-inset-top)) 6px; }
+  .loteo-edit .modal-footer { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+}
