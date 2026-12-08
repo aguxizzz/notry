@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, Fragment } from 'react';
 import { getLoteBadgeSvg } from '../annotations.js';
 import { annId, annStatus, STATUS_FILL_COLORS, STATUS_FILL_FALLBACK } from '../lotData.js';
+import { polygonLabelPoint } from '../map3d/amenities.js';
 import './BlueprintViewer.css';
 
 // Por defecto el lote no lleva relleno de color (pedido del cliente, ver
@@ -428,8 +429,8 @@ export default function BlueprintViewer({
             if (pts.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return null;
             const ptsStr = pts.map((p) => `${p.x},${p.y}`).join(' ');
 
-            // Badge (código/número corto) en el centroide del lote, igual que
-            // en modo panorama (annotations.js). Sin badgeColors: vendido/
+            // Badge (código/número corto) en el centroide de área del lote, igual
+            // que en modo panorama (annotations.js). Sin badgeColors: vendido/
             // reservado/no disponible no muestran badge (pedido del cliente).
             // Con badgeColors: se muestra siempre, coloreado según estado.
             const label = !isPoi ? (loteLabels?.get?.(id) ?? loteLabels?.[id]) : null;
@@ -437,8 +438,7 @@ export default function BlueprintViewer({
             const showBadge = Boolean(label) && badgeStyle !== 'status_fill' && (badgeColors || !isUnavailableStatus);
             let badgeNode = null;
             if (showBadge) {
-              const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-              const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+              const [cx, cy] = polygonLabelPoint(pts.map((p) => [p.x, p.y]));
               const badge = getLoteBadgeSvg(label, badgeStyle, rawStatusKey, badgeColors);
               // El badge es de tamaño fijo en px de pantalla; en mobile el
               // blueprint suele quedar fiteado bastante angosto (portrait vs

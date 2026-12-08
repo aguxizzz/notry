@@ -1,6 +1,7 @@
 import { buildNormalizedBorders } from './normalizeLotBorders.js';
 import { POI_ICON_MARKERS } from './icons/poiIcons.js';
 import { annId, annStatus, annPoints, STATUS_COLORS, STATUS_FILL_COLORS, STATUS_FILL_FALLBACK } from './lotData.js';
+import { polygonLabelPoint } from './map3d/amenities.js';
 import './markers.css';
 
 /**
@@ -378,8 +379,9 @@ export function annotationsToMarkers(annotations, snapThreshold = 5, loteLabels 
           tooltip: null,
         }));
 
-        // Badge overlay (código/número corto) en el centroide del lote.
-        // Solo aparece si el lote tiene texto de chip (ver loteLabels.js).
+        // Badge overlay (código/número corto) en el centroide de área del lote,
+        // no en el promedio de vértices: una esquina curva tiene muchos puntos
+        // juntos y el promedio se iba para ese lado. Solo aparece si el lote tiene texto de chip (ver loteLabels.js).
         // Sin badgeColors: vendido/reservado/no disponible no muestran badge
         // (pedido del cliente). Con badgeColors: se muestra siempre, coloreado
         // según estado (ver BADGE_STATUS_FILL_COLORS).
@@ -389,11 +391,12 @@ export function annotationsToMarkers(annotations, snapThreshold = 5, loteLabels 
         const badgeMarkers = showBadge ? (() => {
           const badge = getLoteBadgeSvg(label, badgeStyle, statusKey, badgeColors);
           const badgeHeightPx = 30;
+          const [badgeX, badgeY] = polygonLabelPoint(points);
           return [{
             id: `${id}__badge`,
             visible: ann.visible !== false,
             html: badge.html,
-            position: { textureX: points.reduce((s, [x]) => s + x, 0) / points.length, textureY: points.reduce((s, [, y]) => s + y, 0) / points.length },
+            position: { textureX: badgeX, textureY: badgeY },
             size: { width: Math.round(badgeHeightPx * (badge.width / badge.height)), height: badgeHeightPx },
             anchor: 'center',
             tooltip: null,

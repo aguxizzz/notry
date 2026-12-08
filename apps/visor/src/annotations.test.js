@@ -16,6 +16,20 @@ describe('annotationsToMarkers — lotes', () => {
     expect(badge.position).toEqual({ textureX: 50, textureY: 50 });
   });
 
+  it('el badge queda centrado aunque una esquina curva tenga muchos vértices', () => {
+    // Cuadrado de 100 con la esquina de abajo a la derecha redondeada en 13
+    // puntos: el promedio de vértices se iría a ~(70, 70).
+    const arc = Array.from({ length: 13 }, (_, i) => {
+      const t = (i / 12) * (Math.PI / 2);
+      return [80 + 20 * Math.cos(t), 80 + 20 * Math.sin(t)];
+    });
+    const rounded = [[0, 0], [100, 0], ...arc, [0, 100]];
+    const markers = annotationsToMarkers([lot('a', { panorama_coordinates: rounded })], 0, new Map([['a', 'L1']]));
+    const { textureX, textureY } = byId(markers).a__badge.position;
+    expect(textureX).toBeCloseTo(49.5, 0);
+    expect(textureY).toBeCloseTo(49.5, 0);
+  });
+
   it('sin label no hay badge', () => {
     expect(annotationsToMarkers([lot('a')]).map((m) => m.id)).toEqual(['a', 'a__border__0']);
   });
