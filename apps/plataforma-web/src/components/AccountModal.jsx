@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { User, Users, Building2, Database, Layers, Wallet, LogOut, X } from 'lucide-react';
 import { PLATFORM_ROLE_LABELS } from '../constants/roles';
-import { Button } from '../ui/components';
+import { Button, PageScrollbar } from '../ui/components';
 import { UnsavedChangesContext } from '../hooks/useUnsavedChanges';
 import ProfileCard from './ProfileCard';
 import TeamPanel from './TeamPanel';
@@ -83,6 +83,7 @@ export default function AccountModal({
     }))
     .filter(group => group.items.length > 0);
   const modalRef = useRef(null);
+  const scrollRef = useRef(null);
 
   // Configuración no tiene botones de Guardar: los paneles registran acá sus
   // cambios pendientes (useUnsavedChanges) y, antes de cerrar el modal, cambiar
@@ -182,7 +183,11 @@ export default function AccountModal({
         </nav>
 
         <UnsavedChangesContext.Provider value={registry}>
-        <div className="account-modal-content">
+        <div className="account-modal-main">
+        <div className="account-modal-scroll">
+        <div ref={scrollRef} className="account-modal-content">
+        {/* Wrapper estable: PageScrollbar observa su alto. */}
+        <div className="account-modal-content-inner">
           {activeSection === 'perfil' && (
             <ProfileCard user={user} setUser={setUser} apiFetch={apiFetch} addToast={addToast} />
           )}
@@ -239,6 +244,10 @@ export default function AccountModal({
               onOrgCreated={onOrgCreated}
             />
           )}
+        </div>
+        </div>
+        <PageScrollbar scrollRef={scrollRef} />
+        </div>
         </div>
         </UnsavedChangesContext.Provider>
       </div>

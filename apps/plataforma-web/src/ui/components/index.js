@@ -9,6 +9,7 @@ export { default as FeedbackState } from './FeedbackState';
 export { default as Loader } from './Loader';
 export { default as PageHeader } from './PageHeader';
 export { default as PageLayout } from './PageLayout';
+export { default as PageScrollbar } from './PageScrollbar';
 export { default as Panel } from './Panel';
 export { default as Select } from './Select';
 export { default as SearchField } from './SearchField';

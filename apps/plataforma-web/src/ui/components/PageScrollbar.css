@@ -1,0 +1,67 @@
+/* Floating page scrollbar (PageScrollbar.jsx): thin thumb at rest, wider and gold on hover/drag,
+   fades out when the page is idle. */
+
+.page-scrollbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  /* The hit area is wider than the visible thumb so it's easy to grab. */
+  width: 14px;
+  z-index: 999; /* above the content, below the fixed sidebar (1000) and modals */
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  touch-action: none;
+}
+
+/* Visible while scrolling, while dragging, or when the cursor gets near the edge. */
+.page-scrollbar--active,
+.page-scrollbar:hover {
+  opacity: 1;
+}
+
+/* Element mode: sits over the right edge of a scroll box instead of the window. */
+.page-scrollbar--contained {
+  position: absolute;
+  z-index: 2;
+}
+
+.page-scrollbar--none {
+  display: none;
+}
+
+.page-scrollbar__thumb {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+  transition: width 0.15s ease, background-color 0.15s ease;
+  will-change: transform;
+  cursor: grab;
+}
+
+.page-scrollbar:hover .page-scrollbar__thumb,
+.page-scrollbar--dragging .page-scrollbar__thumb {
+  width: 8px;
+  background: var(--color-accent);
+}
+
+.page-scrollbar--dragging .page-scrollbar__thumb {
+  cursor: grabbing;
+}
+
+/* Touch devices already show their own overlay indicator; ours would only get in the way. */
+@media (pointer: coarse) {
+  .page-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-scrollbar,
+  .page-scrollbar__thumb {
+    transition: none;
+  }
+}

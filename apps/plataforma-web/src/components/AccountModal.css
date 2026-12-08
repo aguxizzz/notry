@@ -153,9 +153,32 @@
   color: var(--color-danger);
 }
 
+/* Columna derecha del modal. */
+.account-modal-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Caja relativa para que PageScrollbar (absoluto) quede sobre el borde del contenido. */
+.account-modal-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
 .account-modal-content {
+  height: 100%;
   padding: var(--space-lg);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  /* La barra nativa se reemplaza por PageScrollbar. */
+  scrollbar-width: none;
+}
+
+.account-modal-content::-webkit-scrollbar {
+  display: none;
 }
 
 /* Las secciones (Perfil/Equipo/Proyecto/Datos/Organizaciones) son <Panel> con
