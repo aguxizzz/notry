@@ -67,8 +67,9 @@
   left: 0;
   right: 0;
   height: 56px;
-  background: var(--color-dark-surface);
-  border-bottom: 1px solid var(--color-dark-border);
+  /* Light like the sidebar drawer it opens, so the phone layout reads as one surface. */
+  background: var(--panel-bg);
+  border-bottom: 1px solid var(--border-color);
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--space-md);
@@ -84,7 +85,7 @@
   min-height: 44px;
   background: transparent;
   border: none;
-  color: #888;
+  color: var(--text-muted);
   cursor: pointer;
   border-radius: var(--radius-sm);
   transition: color 0.2s ease, background 0.2s ease;
@@ -92,8 +93,8 @@
 }
 
 .mobile-topbar-hamburger:hover {
-  color: var(--color-surface);
-  background: rgba(197, 160, 89, 0.08);
+  color: var(--text-main);
+  background: var(--surface-hover);
 }
 
 .mobile-topbar-hamburger:focus-visible {
@@ -104,7 +105,8 @@
 .mobile-topbar-brand {
   font-weight: 900;
   letter-spacing: 0.15em;
-  color: var(--color-accent);
+  /* The plain gold is too faint as small text on white; the darker gold keeps it readable. */
+  color: var(--color-accent-dark);
   font-size: var(--text-sm);
   flex: 1;
   text-align: center;
@@ -113,7 +115,7 @@
 .mobile-topbar-user {
   font-size: var(--text-sm);
   font-weight: 600;
-  color: #888;
+  color: var(--text-muted);
   min-width: 44px;
   text-align: right;
 }

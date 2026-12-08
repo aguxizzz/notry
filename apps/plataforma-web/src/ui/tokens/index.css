@@ -154,9 +154,8 @@
   --z-dropdown: 1002; /* dropdowns/selects abren por encima de un modal */
   --z-toast: 1003;
 
-  /* === Dark surfaces (mobile topbar, sidebar, overlays) === */
+  /* === Dark surfaces (heatmap, overlays) === */
   --color-dark-surface: #0d0d0f;
-  --color-dark-border: rgba(255, 255, 255, 0.06);
   --color-toast-bg: rgba(26, 26, 42, 0.95);
   --color-overlay-bg: rgba(0, 0, 0, 0.5);
 
