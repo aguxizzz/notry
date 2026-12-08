@@ -243,7 +243,11 @@ export default function ProjectSettingsPanel({
       setBaseline(draftSnapshot);
       return true;
     } catch (err) {
-      setSaveError(err.message || 'Error al guardar');
+      // The inline error sits at the bottom of a long panel, out of view when saving
+      // from the "¿Guardar los cambios?" dialog; the toast makes the failure visible.
+      const message = err.message || 'Error al guardar';
+      setSaveError(message);
+      addToast?.(message, 'error');
       return false;
     }
   }
