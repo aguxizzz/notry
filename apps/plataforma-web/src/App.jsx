@@ -19,7 +19,7 @@ import LoteoFormModal from './components/modals/LoteoFormModal';
 import LoteoServicesModal from './components/modals/LoteoServicesModal';
 import AddProspectModal from './components/modals/AddProspectModal';
 import UpdateContactModal from './components/modals/UpdateContactModal';
-import { Badge, Button, ErrorBoundary, Loader, Select, EditEntityModal } from './ui/components';
+import { Badge, Button, ErrorBoundary, FeedbackState, Loader, Select, EditEntityModal } from './ui/components';
 import { API_BASE, EDITOR_URL, VISOR_URL } from './config';
 import { useSync } from './hooks/useSync';
 import { useActivityFeed } from './hooks/useActivityFeed';
@@ -105,7 +105,7 @@ function PlatformApp() {
     return stored && stored !== 'configuracion' && stored !== 'proyectos' ? stored : 'inicio';
   });
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const { token, user, setUser, isInitializing, handleLogin: authLogin, logout: authLogout } = useAuth();
+  const { token, user, setUser, isInitializing, sessionError, retrySession, handleLogin: authLogin, logout: authLogout } = useAuth();
   const [inventoryLots, setInventoryLots] = useState([]);
   const {
     inventoryLoading,
@@ -689,6 +689,22 @@ function PlatformApp() {
 
   if (isInitializing) {
     return <div className="app-loading"><Loader /></div>;
+  }
+
+  // The saved session could not be checked (server slow or down). Showing the login here
+  // would look like the session expired, so offer a retry with the token still saved.
+  if (sessionError) {
+    return (
+      <div className="app-loading">
+        <FeedbackState
+          role="alert"
+          tone="danger"
+          title={sessionError}
+          description="Tu sesión sigue guardada. Reintentá en unos segundos."
+          action={<Button variant="outline" onClick={retrySession}>Reintentar</Button>}
+        />
+      </div>
+    );
   }
 
   if (view === 'login') {

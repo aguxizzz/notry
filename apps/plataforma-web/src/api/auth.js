@@ -5,10 +5,11 @@ import { API_BASE } from '../config';
  * Uses raw fetch (not apiFetch) since we have the token directly here.
  *
  * @param {string} accessToken - Fresh access token from login
- * @param {number} [timeoutMs] - Abort the request after this many ms (Render free
- *   tier can take a while to wake up from a cold start; without a timeout the
- *   caller can be left waiting indefinitely)
- * @returns {Promise<Object>} User object
+ * @param {number} [timeoutMs] - Abort the request after this many ms (a backend stuck on
+ *   its database can hold the request open; without a timeout the caller can be left
+ *   waiting indefinitely). Session restore on reload passes a shorter one and retries.
+ * @returns {Promise<Object>} User object. On an HTTP error it throws with `status` set,
+ *   so the caller can tell a rejected token (401) from a slow or failing server.
  */
 export async function fetchCurrentUser(accessToken, timeoutMs = 20000) {
   const controller = new AbortController();
@@ -22,9 +23,12 @@ export async function fetchCurrentUser(accessToken, timeoutMs = 20000) {
       },
       signal: controller.signal,
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error('Error al obtener perfil');
-    return data;
+    if (!res.ok) {
+      const error = new Error('Error al obtener perfil');
+      error.status = res.status;
+      throw error;
+    }
+    return await res.json();
   } finally {
     clearTimeout(timer);
   }
