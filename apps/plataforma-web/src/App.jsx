@@ -14,8 +14,7 @@ import CobranzasView from './components/views/CobranzasView';
 import KanbanBoard from './components/KanbanBoard';
 import AnalisisView from './components/AnalisisView';
 import ConfirmDialog from './components/ConfirmDialog';
-import DeleteProspectDialog from './components/DeleteProspectDialog';
-import DeleteLoteoDialog from './components/DeleteLoteoDialog';
+import DeleteEntityDialog from './components/DeleteEntityDialog';
 import LoteoFormModal from './components/modals/LoteoFormModal';
 import LoteoServicesModal from './components/modals/LoteoServicesModal';
 import AddProspectModal from './components/modals/AddProspectModal';
@@ -957,9 +956,11 @@ function PlatformApp() {
         wide={true}
       />
 
-      <DeleteProspectDialog
+      {/* Both deletions use the same confirmation with entity-specific titles. */}
+      <DeleteEntityDialog
         isOpen={confirmDialogs.deleteProspectDialog.open}
-        prospect={confirmDialogs.deleteProspectDialog.prospect}
+        title="¿Eliminar prospecto?"
+        entityName={confirmDialogs.deleteProspectDialog.prospect?.name}
         loading={confirmDialogs.deleteProspectDialog.loading}
         onConfirm={confirmDialogs.handleDeleteProspectConfirm}
         onCancel={confirmDialogs.closeDeleteProspectDialog}
@@ -973,9 +974,10 @@ function PlatformApp() {
         onCancel={updateContactModal.closeUpdateContactModal}
       />
 
-      <DeleteLoteoDialog
+      <DeleteEntityDialog
         isOpen={deleteLoteoDialog.open}
-        loteo={deleteLoteoDialog.loteo}
+        title="¿Eliminar loteo?"
+        entityName={deleteLoteoDialog.loteo?.name}
         loading={deleteLoteoDialog.loading}
         onConfirm={handleDeleteLoteoConfirm}
         onCancel={closeDeleteLoteoDialog}

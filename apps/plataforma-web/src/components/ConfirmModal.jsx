@@ -4,8 +4,8 @@ import { Button } from '../ui/components';
 import '../ui/components/Modal.css';
 
 /**
- * Confirmación genérica con el mismo estilo que DeleteLoteoDialog / ConfirmDialog.
- * Reemplaza los window.confirm() para mantener consistencia visual en la app.
+ * Confirmación compartida para borrados y otras acciones de la plataforma.
+ * Los borrados de inventario y prospectos se muestran en su lugar dentro del árbol.
  */
 export default function ConfirmModal({
   isOpen,
@@ -16,11 +16,15 @@ export default function ConfirmModal({
   loading = false,
   onConfirm,
   onCancel,
+  inline = false,
+  manageFocus = true,
+  children,
 }) {
   const modalRef = useRef(null);
   const previousFocusRef = useRef(null);
 
   useEffect(() => {
+    if (!manageFocus) return;
     if (isOpen) {
       previousFocusRef.current = document.activeElement;
       const focusable = modalRef.current?.querySelectorAll(
@@ -30,11 +34,11 @@ export default function ConfirmModal({
     } else {
       previousFocusRef.current?.focus();
     }
-  }, [isOpen]);
+  }, [isOpen, manageFocus]);
 
   if (!isOpen) return null;
 
-  return createPortal(
+  const dialog = (
     <div className="modal-overlay" onClick={onCancel}>
       <div
         ref={modalRef}
@@ -52,6 +56,7 @@ export default function ConfirmModal({
         </div>
         <h3 className="confirm-title">{title}</h3>
         {message && <p className="confirm-message">{message}</p>}
+        {children}
         <div className="confirm-actions">
           <Button variant="outline" size="sm" onClick={onCancel} disabled={loading}>
             {cancelLabel}
@@ -61,7 +66,7 @@ export default function ConfirmModal({
           </Button>
         </div>
       </div>
-    </div>,
-    document.body
+    </div>
   );
+  return inline ? dialog : createPortal(dialog, document.body);
 }
