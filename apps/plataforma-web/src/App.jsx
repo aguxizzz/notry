@@ -209,6 +209,11 @@ function PlatformApp() {
     localStorage.setItem('owner_sub_view', ownerSubView);
   }, [ownerSubView]);
 
+  // Sections share the document scroll. Reset it before the new section is visible.
+  React.useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [ownerSubView]);
+
   // Orgs visor_only no tienen Inicio/Clientes/Cobranzas: si el usuario venía
   // de una sección ahora oculta (ej. persistida de un plan anterior), caer a Inventario.
   React.useLayoutEffect(() => {
