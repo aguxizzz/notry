@@ -167,7 +167,6 @@ export default function AnalisisView({
             <Panel as="section" className="loteo-activity-block" flush>
               <SectionHeader
                 className="analisis-activity-header"
-                eyebrow="Actividad por loteo"
                 title="Interés en el visor 360"
                 sub={`Visitantes que abrieron cada lote en el visor público — ${describePeriod(analisisLastDays)}`}
               />

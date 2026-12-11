@@ -22,7 +22,6 @@ borde antes que sombra y dorado como acento funcional.
 ```jsx
 <PageLayout>
   <PageHeader
-    eyebrow="Cartera"
     title="Cobranzas"
     description="Cuotas, vencimientos y saldo pendiente."
     actions={<Button>Nueva operación</Button>}

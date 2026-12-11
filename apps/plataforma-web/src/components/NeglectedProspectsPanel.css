@@ -12,14 +12,6 @@
   border-bottom: 1px solid var(--color-border-warm);
 }
 
-.cli-hero-head .section-header-eyebrow {
-  color: var(--color-accent-dark);
-}
-
-.cli-hero-head .section-header-eyebrow::before {
-  background: var(--color-accent);
-}
-
 .cli-hero-count {
   font-family: var(--font-primary);
   font-weight: 700;

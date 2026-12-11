@@ -1,8 +1,9 @@
 /* ── SectionHeader ──
-   Header de sección del sistema (V2: eyebrow dorado en mayúsculas SIN línea +
-   título + sub). Misma familia a distintas escalas via `tier`:
-     tier="section"  centro — eyebrow dorado pleno + H2 grande
-     tier="aside"    columna derecha — eyebrow dorado más chico + título chico
+   Header de sección del sistema: título + sub, sin eyebrow (se sacaron para
+   que cada bloque se explique con su descripción). Misma familia a distintas
+   escalas via `tier`:
+     tier="section"  centro — H2 grande
+     tier="aside"    columna derecha — título chico
    El label del sidebar izquierdo (tier 3, gris apagado) vive en Sidebar.css. */
 .section-header {
   display: flex;
@@ -15,24 +16,13 @@
   min-width: 0;
 }
 
-.section-header-eyebrow {
-  font-family: var(--font-primary);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--accent-color);
-  line-height: 1.2;
-  margin: 0;
-}
-
 .section-header-title {
   font-family: var(--font-primary);
   font-weight: var(--weight-black);
   color: var(--text-main);
   line-height: 1;
   letter-spacing: -0.03em;
-  margin: 7px 0 0;
+  margin: 0;
 }
 
 .section-header--section .section-header-title {
@@ -51,13 +41,7 @@
 }
 
 /* ── Tier aside (columna derecha) ── */
-.section-header--aside .section-header-eyebrow {
-  font-size: var(--text-xs);
-  letter-spacing: 0.16em;
-}
-
 .section-header--aside .section-header-title {
   font-size: var(--text-md);
   letter-spacing: -0.01em;
-  margin-top: 4px;
 }

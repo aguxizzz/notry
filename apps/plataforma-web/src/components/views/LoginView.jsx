@@ -30,7 +30,6 @@ export default function LoginView({ onLogin }) {
 
       <section className="login-card" aria-labelledby="login-title">
         <header className="login-header">
-          <p className="login-eyebrow">Acceso a la plataforma</p>
           <h1 id="login-title">Bienvenido de nuevo</h1>
           <p>Ingresá con los datos de tu organización.</p>
         </header>

@@ -285,7 +285,6 @@ export default function CobranzasView({
   return (
     <PageLayout className="cobranzas-view">
       <PageHeader
-        eyebrow="Cartera de contratos"
         title="Cobranzas"
         description="Cuotas, vencimientos y saldo pendiente en un único seguimiento."
         actions={

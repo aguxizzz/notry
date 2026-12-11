@@ -92,7 +92,6 @@ export default function EngagementCard({
     <Panel as="section" className="engagement-card" flush>
       <SectionHeader
         className="engagement-card-header"
-        eyebrow="Interacción"
         title="Cómo exploran el visor"
         sub={`Hábitos de los visitantes dentro del visor — ${describePeriod(analisisLastDays)} — ${selectedLoteo?.name ?? 'selecciona un loteo'}`}
       />

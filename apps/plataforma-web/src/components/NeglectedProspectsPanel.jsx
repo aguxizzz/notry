@@ -24,7 +24,6 @@ export default function NeglectedProspectsPanel({ prospects = [], onUpdateContac
     <Panel as="section" className="cli-hero">
       <SectionHeader
         className="cli-hero-head"
-        eyebrow="Requiere acción"
         title="Seguimiento vencido"
         sub={`Contactos sin actualizar hace más de ${NEGLECTED_THRESHOLD_DAYS} días`}
         actions={<span className="cli-hero-count">{stale.length}</span>}

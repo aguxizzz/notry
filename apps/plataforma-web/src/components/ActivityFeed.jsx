@@ -23,7 +23,7 @@ function clockTime(ts) {
   return new Date(ts).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function ActivityFeed({ activities = [], sectionTitle = 'Actividad Reciente', sectionEyebrow = 'Registro', sectionSubtitle }) {
+export default function ActivityFeed({ activities = [], sectionTitle = 'Actividad Reciente', sectionSubtitle }) {
   const enriched = useMemo(
     () =>
       activities.map(e => {
@@ -58,7 +58,6 @@ export default function ActivityFeed({ activities = [], sectionTitle = 'Activida
       <SectionHeader
         tier="aside"
         className="activity-feed-header"
-        eyebrow={sectionEyebrow}
         title={sectionTitle}
         sub={sectionSubtitle}
       />

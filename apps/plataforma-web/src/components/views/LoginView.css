@@ -67,17 +67,6 @@
   margin-bottom: 30px;
 }
 
-.login-eyebrow {
-  margin: 0 0 13px;
-  color: var(--color-accent-dark);
-  font-family: var(--font-primary);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  line-height: 1.2;
-  letter-spacing: 0.19em;
-  text-transform: uppercase;
-}
-
 .login-header h1 {
   margin: 0;
   color: var(--color-text);

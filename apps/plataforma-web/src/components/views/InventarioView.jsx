@@ -197,7 +197,6 @@ export default function InventarioView({
     <ShellLayout className="inventario-shell">
       <PageLayout className="inventario-page">
         <PageHeader
-          eyebrow="Inventario comercial"
           title={isVisorOnly ? 'Lotes' : 'Inventario'}
           description={isVisorOnly
             ? `${stats.total} lotes registrados.`
@@ -334,7 +333,6 @@ export default function InventarioView({
                   <SectionHeader
                     tier="aside"
                     className="inv-mod-head"
-                    eyebrow="Control"
                     title="Pendientes operativos"
                     sub="Inconsistencias que requieren una acción"
                   />
@@ -371,7 +369,6 @@ export default function InventarioView({
               <SectionHeader
                 tier="aside"
                 className="inv-mod-head"
-                eyebrow="Ritmo"
                 title="Velocidad de venta"
                 sub="Lotes vendidos por mes"
               />
@@ -380,7 +377,7 @@ export default function InventarioView({
 
             {/* Precio promedio */}
             <Panel as="section" className="inv-mod">
-                <SectionHeader tier="aside" className="inv-mod-head" eyebrow="Valores" title="Precio promedio" sub="Valores de venta del inventario" />
+                <SectionHeader tier="aside" className="inv-mod-head" title="Precio promedio" sub="Valores de venta del inventario" />
                 <div className="inv-prices">
                   <div className="inv-prices-hero">
                     <div className="inv-k">Precio promedio por m²</div>

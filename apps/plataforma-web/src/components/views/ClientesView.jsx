@@ -541,7 +541,6 @@ export default function ClientesView({
       <ErrorBoundary label="Error al cargar prospectos">
         <PageLayout className="clientes-page">
           <PageHeader
-            eyebrow="Gestión comercial"
             title="Clientes"
             description="Organizá contactos, etapas y próximos seguimientos desde una sola cartera."
             actions={
@@ -604,7 +603,7 @@ export default function ClientesView({
 
           <div className="cli-row3">
             <Panel as="section" className="cli-mod cli-origins">
-              <SectionHeader tier="aside" className="cli-mod-head" eyebrow="Prospectos" title="Distribución por origen" sub="De dónde llegan tus prospectos" />
+              <SectionHeader tier="aside" className="cli-mod-head" title="Distribución por origen" sub="De dónde llegan tus prospectos" />
               {stats.origins.some(origin => origin.n > 0) ? (
                 <>
                   <div className="cli-summ">

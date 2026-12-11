@@ -3,9 +3,8 @@ import './SectionHeader.css';
 const TITLE_TAG = { section: 'h2', aside: 'h3' };
 
 // Header de sección del sistema. Ver SectionHeader.css para tiers y estilos.
-// Uso: <SectionHeader eyebrow="Dashboard" title="Métricas Clave" sub="…" />
+// Uso: <SectionHeader title="Métricas Clave" sub="…" />
 export default function SectionHeader({
-  eyebrow,
   title,
   sub,
   tier = 'section',
@@ -21,7 +20,6 @@ export default function SectionHeader({
   return (
     <div className={classes} {...rest}>
       <div className="section-header-text">
-        {eyebrow && <p className="section-header-eyebrow">{eyebrow}</p>}
         {title && <Title className="section-header-title">{title}</Title>}
         {sub && <p className="section-header-sub">{sub}</p>}
       </div>

@@ -99,7 +99,7 @@
   padding: var(--space-md) var(--space-lg);
 }
 
-/* Header de módulo secundario: usa <SectionHeader tier="aside"> (eyebrow + título).
+/* Header de módulo secundario: usa <SectionHeader tier="aside"> (título + sub).
    Acá sólo aportamos el espaciado inferior; el resto lo maneja SectionHeader.css. */
 .clientes-shell .cli-mod-head {
   margin-bottom: var(--space-md);

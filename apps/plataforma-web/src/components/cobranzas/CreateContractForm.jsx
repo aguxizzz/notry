@@ -302,7 +302,6 @@ export default function CreateContractForm({
 
       <header className="cob-create-header">
         <div>
-          <span className="cob-detail-eyebrow">Cobranzas · Alta</span>
           <h1>Nuevo contrato de cuotas</h1>
           <p>Definí la operación y revisá el plan estimado antes de confirmarla.</p>
         </div>
@@ -479,7 +478,6 @@ export default function CreateContractForm({
         </div>
 
         <aside className="cob-plan-preview">
-          <span className="cob-detail-eyebrow">Revisión</span>
           <h2>Plan estimado</h2>
 
           <div className="cob-plan-hero">

@@ -86,7 +86,6 @@ export default function BuyerAccessView({ invitationToken = '' }) {
 
       <section className="login-card" aria-labelledby="buyer-login-title">
         <header className="login-header">
-          <p className="login-eyebrow">Portal del comprador</p>
           <h1 id="buyer-login-title">{title}</h1>
           <p>{description}</p>
         </header>

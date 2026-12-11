@@ -100,7 +100,6 @@ export default function FunnelCard({
     <Panel as="section" className="funnel-card" flush>
       <SectionHeader
         className="funnel-card-header"
-        eyebrow="Embudo de conversión"
         title="Del ingreso al visor a la solicitud"
         sub={`Sesiones distintas — ${describePeriod(analisisLastDays)} —${selectedLoteo?.name ?? 'selecciona un loteo'}${selectedChannel ? ` — canal: ${CHANNEL_DISPLAY[selectedChannel] ?? selectedChannel}` : ''}`}
         actions={

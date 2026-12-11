@@ -136,7 +136,6 @@ function PaymentPanel({ installment, unitType, maxPayable, orgRate, loading, onC
     <aside className="cob-payment-panel" aria-labelledby="payment-panel-title">
       <div className="cob-payment-head">
         <div>
-          <span className="cob-detail-eyebrow">Registrar pago</span>
           <h3 id="payment-panel-title">Cuota #{installment.sequence_number}</h3>
         </div>
         <button type="button" className="cob-icon-btn" onClick={onCancel} aria-label="Cerrar registro de pago">
@@ -239,7 +238,6 @@ function PaymentHistory({ payments, unitType, onShowAll }) {
     <section className="cob-payment-history" aria-labelledby="payment-history-title">
       <div className="cob-section-heading">
         <div>
-          <span className="cob-detail-eyebrow">Movimientos registrados</span>
           <h2 id="payment-history-title">Historial de pagos</h2>
         </div>
         <History size={20} aria-hidden="true" />
@@ -287,7 +285,6 @@ function PaymentHistoryModal({ isOpen, onClose, payments, unitType }) {
       >
         <header className="cob-installments-modal__header">
           <div>
-            <span className="cob-detail-eyebrow">Movimientos registrados</span>
             <h2 id="payment-history-modal-title">Historial completo ({payments.length})</h2>
           </div>
           <button type="button" className="cob-icon-btn" onClick={onClose} aria-label="Cerrar historial completo">
@@ -374,7 +371,6 @@ function InstallmentsModal({ isOpen, onClose, installments, contract, currentIns
       >
         <header className="cob-installments-modal__header">
           <div>
-            <span className="cob-detail-eyebrow">Plan completo</span>
             <h2 id="installments-modal-title">Todas las cuotas ({installments.length})</h2>
           </div>
           <button type="button" className="cob-icon-btn" onClick={onClose} aria-label="Cerrar plan completo">
@@ -567,7 +563,6 @@ export default function ContractDetail({
         <section className="cob-installments">
           <div className="cob-section-heading">
             <div>
-              <span className="cob-detail-eyebrow">Seguimiento auditable</span>
               <h2>Plan de cuotas</h2>
             </div>
             <span className="cob-progress-copy">{progress.percentage}% cobrado</span>

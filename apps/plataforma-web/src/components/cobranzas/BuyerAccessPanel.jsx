@@ -126,7 +126,6 @@ export default function BuyerAccessPanel({ isOpen, onClose, apiFetch, contract, 
       >
         <header className="buyer-access-panel__header">
           <div>
-            <span className="buyer-access-panel__eyebrow">Portal del comprador</span>
             <h2 id="buyer-access-title">Habilitar acceso</h2>
           </div>
           <button ref={closeButtonRef} type="button" className="cob-icon-btn" onClick={onClose} aria-label="Cerrar">
@@ -171,7 +170,6 @@ export default function BuyerAccessPanel({ isOpen, onClose, apiFetch, contract, 
             {newInvitation && (
               <section className="buyer-access-panel__link" aria-labelledby="buyer-access-link-title">
                 <div>
-                  <span className="buyer-access-panel__eyebrow">Invitación lista</span>
                   <h3 id="buyer-access-link-title">Compartí este enlace una sola vez</h3>
                 </div>
                 <p>Vence el {dateTime(newInvitation.expires_at)}. Al crear otro, este enlace deja de funcionar.</p>

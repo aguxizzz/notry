@@ -90,7 +90,6 @@
   --type-section-title: var(--text-lg);
   --type-metric-hero: clamp(2.4rem, 5vw, 4.25rem); /* única excepción: número héroe */
   --tracking-title: -0.04em;
-  --tracking-eyebrow: 0.16em;
   --leading-title: 1.08;
 
   /* Font weights */

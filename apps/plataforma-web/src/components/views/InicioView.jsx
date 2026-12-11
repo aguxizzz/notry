@@ -50,7 +50,6 @@ function TodayLead({ pending }) {
   if (total === 0) {
     return (
       <div className="inicio-today inicio-today--clear">
-        <span className="inicio-today-eyebrow">Para hoy</span>
         <strong className="inicio-today-title">
           <CheckCircle2 size={22} aria-hidden="true" />
           Seguimiento al día
@@ -64,7 +63,6 @@ function TodayLead({ pending }) {
 
   return (
     <div className="inicio-today">
-      <span className="inicio-today-eyebrow">Para hoy</span>
       <strong className="inicio-today-title">
         <span className="inicio-today-count">{total}</span>
         {total === 1 ? 'prospecto para contactar' : 'prospectos para contactar'}
@@ -103,7 +101,6 @@ export default function InicioView({
     <ShellLayout className="inicio-shell">
       <PageLayout className="inicio-page">
         <PageHeader
-          eyebrow="Operación comercial"
           title="Inicio"
           description="El pulso de inventario, cartera y seguimiento para decidir qué mover hoy."
         />
@@ -143,7 +140,6 @@ export default function InicioView({
           <Panel className="kanban-section">
             <SectionHeader
               className="kanban-header"
-              eyebrow="Pipeline"
               title="Gestión de prospectos"
               sub="Arrastrá prospectos entre etapas para actualizar su seguimiento"
             />

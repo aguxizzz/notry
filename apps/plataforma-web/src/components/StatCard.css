@@ -37,27 +37,6 @@
   z-index: 0;
 }
 
-.stats-header-eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: var(--accent-color);
-  margin-bottom: var(--space-xs);
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  position: relative;
-  z-index: 1;
-}
-
-.stats-header-eyebrow::after {
-  content: '';
-  height: 1px;
-  width: 2rem;
-  background: color-mix(in srgb, var(--accent-color) 40%, transparent);
-}
-
 .stats-header h2 {
   font-family: var(--font-primary);
   font-size: var(--text-xl);
