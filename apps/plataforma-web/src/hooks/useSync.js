@@ -46,14 +46,14 @@ export function useSync(token, apiFetch, setters, addToast, hasUsableOrgContext 
       abortRef.current.abort();
     }
     abortRef.current = new AbortController();
+    const { signal } = abortRef.current;
 
     if (isInitial) setSyncLoading(true);
     setSyncError(null);
 
     try {
-      const res = await apiFetch(`${API_BASE}/sync`, {
-        signal: abortRef.current.signal,
-      });
+      const res = await apiFetch(`${API_BASE}/sync`, { signal });
+      if (signal.aborted) return;
 
       // ── Lots ──────────────────────────────────────────────────────────────
       // Merge instead of wholesale replace: identical data produces no
@@ -113,7 +113,7 @@ export function useSync(token, apiFetch, setters, addToast, hasUsableOrgContext 
       }
       lastSyncSuccessRef.current = true;
     } catch (err) {
-      if (err.name === 'AbortError') return; // Intentional cancel, not an error
+      if (signal.aborted || err.name === 'AbortError') return; // Intentional cancel, not an error
       console.error('[useSync]', err);
       const errorMessage = err.message || 'Error de conexión';
       setSyncError(errorMessage);
@@ -124,7 +124,8 @@ export function useSync(token, apiFetch, setters, addToast, hasUsableOrgContext 
       }
       lastSyncSuccessRef.current = false;
     } finally {
-      setSyncLoading(false);
+      // A cancelled request leaves the loader to the one that replaced it.
+      if (!signal.aborted) setSyncLoading(false);
     }
     // apiFetch must stay in the deps: it changes when a super_admin switches
     // the active org (X-Active-Org-Id header), and this callback needs the
