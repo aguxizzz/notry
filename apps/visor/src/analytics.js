@@ -3,6 +3,7 @@
 // una falla de red nunca debe afectar la experiencia del visitante.
 import { API_BASE } from './api/config.js';
 import { DRY_RUN } from './urlParams.js';
+import { resolveVisit } from './visitSession.js';
 
 const EVENTS_URL = `${API_BASE}/public/visor-events`;
 const LOT_CLICK_URL = `${API_BASE}/public/lots`;
@@ -17,16 +18,16 @@ function generateUuid() {
   });
 }
 
-export function getSessionId() {
+// Id de la visita para el próximo evento. Vence a los 30 min sin eventos
+// (visitSession.js); `renewed` avisa que arrancó una visita nueva.
+function nextVisit() {
   try {
-    let id = sessionStorage.getItem(SESSION_KEY);
-    if (!id) {
-      id = generateUuid();
-      sessionStorage.setItem(SESSION_KEY, id);
-    }
-    return id;
+    const visit = resolveVisit(sessionStorage.getItem(SESSION_KEY), Date.now(), generateUuid);
+    sessionStorage.setItem(SESSION_KEY, visit.value);
+    return visit;
   } catch (_) {
-    return generateUuid();
+    // Sin sessionStorage (modo privado viejo, iframe bloqueado): cada evento queda suelto.
+    return { id: generateUuid(), renewed: false };
   }
 }
 
@@ -60,18 +61,27 @@ const CHANNEL = detectOrigin();
 
 export function trackEvent(loteoId, eventType, target = {}) {
   if (!loteoId || DRY_RUN) return;
-  const body = {
-    loteo_id: loteoId,
-    session_id: getSessionId(),
-    event_type: eventType,
-    channel: CHANNEL,
-    target_type: target.type ?? null,
-    target_id: target.id ?? null,
-  };
+  const visit = nextVisit();
+  // Si la visita venció con la pestaña abierta, la nueva arranca con su propio
+  // session_start (en la etapa actual) para que el embudo tenga la entrada.
+  if (visit.renewed && eventType !== 'session_start') {
+    postEvent(loteoId, visit.id, 'session_start');
+  }
+  postEvent(loteoId, visit.id, eventType, target);
+}
+
+function postEvent(loteoId, sessionId, eventType, target = {}) {
   fetch(EVENTS_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      loteo_id: loteoId,
+      session_id: sessionId,
+      event_type: eventType,
+      channel: CHANNEL,
+      target_type: target.type ?? null,
+      target_id: target.id ?? null,
+    }),
   }).catch((err) => console.warn('POST visor event:', err));
 }
 
