@@ -10,7 +10,7 @@ const steps = (session_start, lote_click = 0, form_open = 0, form_submit = 0, wh
 const day = (overrides = {}) => ({
   funnel: {},
   hours: Array(24).fill(0),
-  depth: { sessions: 0, stages_sum: 0, duration_sum: 0, duration_count: 0 },
+  depth: { sessions: 0, stages_sum: 0, durations: null },
   stages: {},
   pois: {},
   lots: {},
@@ -28,16 +28,16 @@ const analytics = {
     '2026-10-16': day({
       funnel: { visor_direct: steps(2, 1), visor_google: steps(1, 1, 1, 1) },
       hours: Object.assign(Array(24).fill(0), { 21: 3 }),
-      depth: { sessions: 3, stages_sum: 3, duration_sum: 120, duration_count: 2 },
-      stages: { s1: { sessions: 3, dwell_sum: 60, dwell_count: 2 } },
+      depth: { sessions: 3, stages_sum: 3, durations: [0, 0, 1, 1, 0, 0] },
+      stages: { s1: { sessions: 3, dwell: [0, 1, 1, 0, 0, 0] } },
       pois: { p1: 2 },
       lots: { l1: [2, 1] },
     }),
     '2026-10-12': day({
       funnel: { visor_direct: steps(4, 2) },
       hours: Object.assign(Array(24).fill(0), { 9: 4 }),
-      depth: { sessions: 4, stages_sum: 4, duration_sum: 0, duration_count: 0 },
-      stages: { s1: { sessions: 4, dwell_sum: 0, dwell_count: 0 } },
+      depth: { sessions: 4, stages_sum: 4, durations: null },
+      stages: { s1: { sessions: 4, dwell: null } },
       lots: { l1: [1, 0], l2: [1, 0] },
     }),
     // Fuera de un período de 5 días, pero dentro del anterior.
@@ -81,8 +81,12 @@ test('la grilla de horarios ubica cada día en su día de la semana (lunes = 0)'
 
 test('profundidad, etapas, POIs y lotes se suman y promedian sobre el período', () => {
   const e = selectEngagement(analytics, 5);
-  assert.deepEqual(e.session_depth, { sessions_total: 7, avg_stages_per_session: 1, avg_duration_seconds: 60 });
-  assert.deepEqual(e.stage_visits, [{ stage_id: 's1', stage_name: 'Etapa 1', sessions: 7, avg_dwell_seconds: 30 }]);
+  assert.deepEqual(e.session_depth, {
+    sessions_total: 7,
+    avg_stages_per_session: 1,
+    active_time: { buckets: [0, 0, 1, 1, 0, 0], measured: 2, medianRange: '30–60 s' },
+  });
+  assert.deepEqual(e.stage_visits, [{ stage_id: 's1', stage_name: 'Etapa 1', sessions: 7, median_dwell_range: '10–30 s' }]);
   assert.deepEqual(e.poi_clicks, [{ poi_id: 'p1', poi_name: 'Club house', clicks: 2 }]);
   assert.deepEqual(e.lot_activity, [
     { lote_id: 'l1', sessions: 3, contacts: 1 },
@@ -90,6 +94,49 @@ test('profundidad, etapas, POIs y lotes se suman y promedian sobre el período',
   ]);
   assert.equal(e.lot_interest.lotes_con_click, 2);
   assert.equal(e.lot_interest.tasa_interaccion, 0.5);
+});
+
+test('los rangos de días medidos se suman antes de elegir la mediana, incluso en el rango abierto', () => {
+  const mixed = {
+    ...analytics,
+    days: {
+      ...analytics.days,
+      '2026-10-15': day({
+        depth: { sessions: 3, stages_sum: 3, durations: [0, 0, 0, 0, 0, 3] },
+        stages: { s1: { sessions: 3, dwell: [0, 0, 0, 0, 0, 3] } },
+      }),
+    },
+  };
+  const e = selectEngagement(mixed, 5);
+  assert.deepEqual(e.session_depth.active_time, {
+    buckets: [0, 0, 1, 1, 0, 3], measured: 5, medianRange: '≥10 min',
+  });
+  assert.equal(e.stage_visits[0].median_dwell_range, '≥10 min');
+  // Elegir Hoy vuelve a los rangos de ese día y no reutiliza los acumuladores.
+  assert.equal(selectEngagement(mixed, 1).session_depth.active_time.measured, 2);
+});
+
+test('los días sin tiempo activo y la respuesta de la API anterior conservan las visitas', () => {
+  const today = '2026-10-12';
+  const unmeasured = selectEngagement({ ...analytics, today }, 1);
+  assert.equal(unmeasured.session_depth.sessions_total, 4);
+  assert.equal(unmeasured.session_depth.active_time, null);
+  assert.equal(unmeasured.stage_visits[0].median_dwell_range, null);
+
+  // La API anterior tenía promedios que no representan tiempo activo.
+  const legacy = selectEngagement({
+    ...analytics,
+    today,
+    days: {
+      [today]: day({
+        depth: { sessions: 3, stages_sum: 3, duration_sum: 8640, duration_count: 1 },
+        stages: { s1: { sessions: 3, dwell_sum: 8640, dwell_count: 1 } },
+      }),
+    },
+  }, 1);
+  assert.equal(legacy.session_depth.sessions_total, 3);
+  assert.equal(legacy.session_depth.active_time, null);
+  assert.equal(legacy.stage_visits[0].median_dwell_range, null);
 });
 
 test('sin analítica devuelve null', () => {

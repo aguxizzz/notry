@@ -131,7 +131,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Listas de barras (etapas / POIs) ── */
+/* ── Listas de barras (duración / etapas / POIs) ── */
 .engagement-section + .engagement-section { margin-top: 16px; }
 
 .engagement-list-title {
@@ -186,7 +186,8 @@
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
-  white-space: nowrap;
+  /* El rango de tiempo puede bajar de línea si la pantalla es angosta. */
+  text-align: right;
 }
 
 @media (max-width: 1100px) {

@@ -1,8 +1,7 @@
 /**
  * Deriva las métricas de un período a partir de la respuesta de
  * /loteos/{id}/analytics (agregada por día, ver el docstring del endpoint).
- * Devuelve los mismos shapes que los viejos /funnel y /engagement, así los
- * componentes no se enteran del cambio.
+ * Adapta los totales y rangos del backend para el embudo y la tarjeta de exploración.
  *
  * Un período de N días son los N días calendario que terminan hoy (hora AR),
  * y su período anterior los N días previos. Cada sesión está en un solo día,
@@ -13,6 +12,28 @@
 export const describePeriod = (days) => (days === 1 ? 'hoy' : `los últimos ${days} días`);
 
 const STEPS = ['session_start', 'lote_click', 'form_open', 'form_submit', 'whatsapp_click'];
+
+// Mismo orden que TIME_BUCKET_EDGES en visor_analytics.py. El borde entra en el rango siguiente.
+export const TIME_RANGE_LABELS = ['<10 s', '10–30 s', '30–60 s', '1–3 min', '3–10 min', '≥10 min'];
+
+function addTimeBuckets(total, daily) {
+  // Tanto los días sin medición (null) como la API anterior (undefined) se omiten.
+  daily?.forEach((count, i) => { total[i] += count; });
+}
+
+/** Resume la muestra y ubica el percentil 50 en su rango acumulado. */
+function summarizeTime(buckets) {
+  const measured = buckets.reduce((sum, count) => sum + count, 0);
+  if (!measured) return null;
+
+  // Con solo los recuentos por rango, usamos el primer rango que alcanza el 50 %.
+  let cumulative = 0;
+  const medianIndex = buckets.findIndex(count => {
+    cumulative += count;
+    return cumulative * 2 >= measured;
+  });
+  return { buckets, measured, medianRange: TIME_RANGE_LABELS[medianIndex] };
+}
 
 // Mediodía UTC: sumar/restar días nunca cruza de fecha por husos u horario de verano.
 const toDate = (iso) => new Date(`${iso}T12:00:00Z`);
@@ -80,7 +101,7 @@ export function selectEngagement(analytics, days) {
   if (!analytics) return null;
   const dates = windowDays(analytics.today, 0, days);
 
-  const depth = { sessions: 0, stages_sum: 0, duration_sum: 0, duration_count: 0 };
+  const depth = { sessions: 0, stages_sum: 0, durations: TIME_RANGE_LABELS.map(() => 0) };
   const stages = {};
   const pois = {};
   const lots = {};
@@ -89,12 +110,13 @@ export function selectEngagement(analytics, days) {
   dates.forEach(date => {
     const day = analytics.days[date];
     if (!day) return;
-    Object.keys(depth).forEach(k => { depth[k] += day.depth[k]; });
+    depth.sessions += day.depth.sessions;
+    depth.stages_sum += day.depth.stages_sum;
+    addTimeBuckets(depth.durations, day.depth.durations);
     Object.entries(day.stages).forEach(([id, s]) => {
-      const acc = (stages[id] ??= { sessions: 0, dwell_sum: 0, dwell_count: 0 });
+      const acc = (stages[id] ??= { sessions: 0, dwell: TIME_RANGE_LABELS.map(() => 0) });
       acc.sessions += s.sessions;
-      acc.dwell_sum += s.dwell_sum;
-      acc.dwell_count += s.dwell_count;
+      addTimeBuckets(acc.dwell, s.dwell);
     });
     Object.entries(day.pois).forEach(([id, clicks]) => { pois[id] = (pois[id] ?? 0) + clicks; });
     Object.entries(day.lots).forEach(([id, [sessions, contacts]]) => {
@@ -120,7 +142,7 @@ export function selectEngagement(analytics, days) {
         stage_id: id,
         stage_name: name,
         sessions: s?.sessions ?? 0,
-        avg_dwell_seconds: s?.dwell_count ? Math.round((s.dwell_sum / s.dwell_count) * 10) / 10 : null,
+        median_dwell_range: s ? summarizeTime(s.dwell)?.medianRange ?? null : null,
       };
     }),
     poi_clicks: Object.entries(pois)
@@ -129,7 +151,7 @@ export function selectEngagement(analytics, days) {
     session_depth: {
       sessions_total: depth.sessions,
       avg_stages_per_session: depth.sessions ? Math.round((depth.stages_sum / depth.sessions) * 100) / 100 : 0,
-      avg_duration_seconds: depth.duration_count ? Math.round((depth.duration_sum / depth.duration_count) * 10) / 10 : null,
+      active_time: summarizeTime(depth.durations),
     },
     lot_interest: {
       total_lotes: totalLotes,

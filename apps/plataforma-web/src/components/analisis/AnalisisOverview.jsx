@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChartTooltip, alignFor } from '../../ui/components';
-import { formatNumber as fmt, formatPercent, formatDuration } from '../../utils/formatters';
+import { formatNumber as fmt, formatPercent } from '../../utils/formatters';
 import { describePeriod } from './analytics';
 import './AnalisisOverview.css';
 
@@ -260,7 +260,7 @@ export default function AnalisisOverview({
   const prevContacts = contactsOf(prev, hasWhatsapp);
   const conversion = sessions ? (contacts / sessions) * 100 : null;
   const prevConversion = prev?.sessions_total ? (prevContacts / prev.sessions_total) * 100 : null;
-  const avgDuration = engagementStats?.session_depth?.avg_duration_seconds ?? null;
+  const activeTime = engagementStats?.session_depth?.active_time;
 
   // Lotes con su actividad del período (sesiones/contactos). null si el
   // backend todavía no manda lot_activity.
@@ -348,9 +348,14 @@ export default function AnalisisOverview({
           <Delta current={conversion} previous={prevConversion} days={days} unit="pts" />
         </div>
         <div className="ov-kpi">
-          <span className="ov-kpi__label">Tiempo promedio en el visor</span>
-          <span className="ov-kpi__value">{formatDuration(avgDuration) ?? '—'}</span>
-          <span className="ov-kpi__delta">estimado, cota inferior</span>
+          <span className="ov-kpi__label">Tiempo activo mediano en el visor</span>
+          <span className="ov-kpi__value">{activeTime?.medianRange ?? '—'}</span>
+          {/* La muestra puede ser menor al total de visitas en períodos que incluyen días viejos. */}
+          {activeTime ? (
+            <span className="ov-kpi__delta">
+              {fmt(activeTime.measured)} {plural(activeTime.measured, 'visita medida', 'visitas medidas')}
+            </span>
+          ) : engagementStats && <span className="ov-kpi__delta">Sin datos de tiempo</span>}
         </div>
       </section>
 

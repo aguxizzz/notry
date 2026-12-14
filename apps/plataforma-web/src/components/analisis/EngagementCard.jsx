@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Panel, SectionHeader, Loader, ChartTooltip, alignFor } from '../../ui/components';
 import { getHeatColor } from '../../utils/heatColor';
-import { formatNumber as fmt, formatDuration } from '../../utils/formatters';
-import { describePeriod } from './analytics';
+import { formatNumber as fmt } from '../../utils/formatters';
+import { describePeriod, TIME_RANGE_LABELS } from './analytics';
 import './EngagementCard.css';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -15,7 +15,7 @@ function BarList({ rows }) {
       {rows.map((r) => (
         <li key={r.key} className="engagement-bar-row">
           <span className="engagement-bar-label">{r.label}</span>
-          <span className="engagement-bar-track">
+          <span className="engagement-bar-track" aria-hidden="true">
             <span className="engagement-bar-fill" style={{ width: max > 0 ? `${(r.value / max) * 100}%` : '0%' }} />
           </span>
           <span className="engagement-bar-value">{r.display}</span>
@@ -81,6 +81,7 @@ export default function EngagementCard({
 }) {
   const hasData = !!engagementStats;
   const sessionDepth = engagementStats?.session_depth ?? null;
+  const activeTime = sessionDepth?.active_time;
   const lotInterest = engagementStats?.lot_interest ?? null;
   const stageVisits = engagementStats?.stage_visits ?? [];
   const poiClicks = engagementStats?.poi_clicks ?? [];
@@ -104,11 +105,27 @@ export default function EngagementCard({
         <div className={`engagement-body${hourMatrix ? '' : ' engagement-body--single'}`}>
           {hourMatrix && (
             <div className="engagement-col">
-              <h4 className="engagement-section-title">Cuándo entran</h4>
-              <p className="engagement-section-sub">
-                Sesiones por día de la semana y hora. Útil para programar publicaciones y respuestas.
-              </p>
-              <HourGrid matrix={hourMatrix} />
+              <div className="engagement-section">
+                <h4 className="engagement-section-title">Cuándo entran</h4>
+                <p className="engagement-section-sub">
+                  Sesiones por día de la semana y hora. Útil para programar publicaciones y respuestas.
+                </p>
+                <HourGrid matrix={hourMatrix} />
+              </div>
+              {activeTime && (
+                <div className="engagement-section">
+                  <h4 className="engagement-section-title">Duración de las visitas</h4>
+                  <p className="engagement-section-sub">Visitas medidas por rango de tiempo activo</p>
+                  <BarList
+                    rows={activeTime.buckets.map((count, i) => ({
+                      key: TIME_RANGE_LABELS[i],
+                      label: TIME_RANGE_LABELS[i],
+                      value: count,
+                      display: fmt(count),
+                    }))}
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -134,14 +151,13 @@ export default function EngagementCard({
             {stageVisits.length > 1 && (
               <div className="engagement-section">
                 <h5 className="engagement-list-title">Navegación entre etapas</h5>
+                <p className="engagement-section-sub">Visitas y mediana de tiempo activo por etapa</p>
                 <BarList
                   rows={stageVisits.map((s) => ({
                     key: s.stage_id,
                     label: s.stage_name,
                     value: s.sessions,
-                    // Permanencia: aproximación v1 (gap entre eventos de
-                    // navegación), no una medición activa de tiempo.
-                    display: `${fmt(s.sessions)} ses.${s.avg_dwell_seconds != null ? ` · ${formatDuration(s.avg_dwell_seconds)}` : ''}`,
+                    display: `${fmt(s.sessions)} ses. · ${s.median_dwell_range ?? 'Sin datos'}`,
                   }))}
                 />
               </div>
