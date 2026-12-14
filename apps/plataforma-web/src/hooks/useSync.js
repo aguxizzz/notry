@@ -1,160 +1,92 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+// Loads the shared platform snapshot and keeps legacy writes in the same org cache.
+import { useState } from 'react';
+import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import { API_BASE } from '../config';
-import { reconcileById } from '../utils/reconcile';
+import { queryKeys } from '../queryClient';
 
-const SYNC_INTERVAL = 60000; // 60 seconds
+const SYNC_INTERVAL = 60_000;
+const EMPTY_LIST = [];
+const EMPTY_MAP = {};
+const EMPTY_SNAPSHOT = {
+  lots: EMPTY_LIST, loteos: EMPTY_LIST, prospectos: EMPTY_LIST,
+  dashboard: null, clicks: EMPTY_MAP, visorData: EMPTY_MAP, activityLogs: EMPTY_LIST,
+};
 
-/**
- * useSync — polls /api/v1/sync and distributes data to state setters.
- *
- * Fires immediately on mount, then every SYNC_INTERVAL ms.
- * Uses AbortController to cancel in-flight requests when token changes.
- * Gracefully handles per-section errors without failing the whole sync.
- * Error toasts are deduplicated: only shown on the first failure after a
- * successful sync, preventing spam from repeated poll failures.
- *
- * @param {string|null} token - Auth token (null while logged out)
- * @param {Function} apiFetch - The app's apiFetch wrapper
- * @param {Object} setters - Named state setters from App.jsx
- * @param {Function} addToast - Toast helper from App.jsx (only shows on first failure)
- * @param {boolean} hasUsableOrgContext - False for a super_admin with no active org selected yet
- */
-export function useSync(token, apiFetch, setters, addToast, hasUsableOrgContext = true) {
-  const {
-    setInventoryLots,
-    setInventoryLoteos,
-    setAllProspectosList,
-    setDashboardSummary,
-    setClicksCache,
-    setVisorDataCache,
-    setRawActivities,
-    shouldKeepLocal,
-  } = setters;
+function mergeRows(previous, incoming, section, shouldKeepLocal) {
+  if (incoming === undefined) return previous ?? EMPTY_LIST;
+  const previousById = new Map(previous?.map(row => [row.id, row]));
+  // Preserve edits that still use the legacy write path until they migrate.
+  return (incoming ?? EMPTY_LIST).map(row => {
+    const local = previousById.get(row.id);
+    return local && shouldKeepLocal(section, row) ? local : row;
+  });
+}
 
-  const [syncLoading, setSyncLoading] = useState(false);
-  const [syncError, setSyncError] = useState(null);
+function mergeSync(previous, response, shouldKeepLocal) {
+  // A failed section may be missing from a successful /sync response.
+  const clicks = { ...previous?.clicks };
+  for (const [id, items] of Object.entries(response.clicks ?? {})) {
+    clicks[id] = Array.isArray(items) ? [...items].sort((a, b) => b.clicks - a.clicks) : clicks[id] ?? EMPTY_LIST;
+  }
+  return {
+    synced: true,
+    lots: mergeRows(previous?.lots, response.lots?.error ? undefined : response.lots?.data, 'lots', shouldKeepLocal),
+    loteos: mergeRows(previous?.loteos, response.loteos?.error ? undefined : response.loteos?.data, 'loteos', shouldKeepLocal),
+    prospectos: mergeRows(previous?.prospectos, response.prospectos?.error ? undefined : response.prospectos?.data, 'prospectos', shouldKeepLocal),
+    dashboard: response.dashboard?.error || response.dashboard?.data === undefined
+      ? previous?.dashboard ?? null
+      : response.dashboard.data,
+    clicks,
+    visorData: { ...previous?.visorData, ...response.visor_data },
+    activityLogs: response.activity_logs?.data ?? previous?.activityLogs ?? EMPTY_LIST,
+  };
+}
 
-  const intervalRef = useRef(null);
-  const abortRef = useRef(null);
-  const lastSyncSuccessRef = useRef(true);
+export function useSync({ orgId, token, apiFetch, enabled, shouldKeepLocal }) {
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.sync(orgId);
+  const mutationKey = queryKeys.syncMutation(orgId);
+  const mutating = useIsMutating({ mutationKey });
+  const [dismissedError, setDismissedError] = useState(null);
+  const { data, error } = useQuery({
+    queryKey,
+    enabled,
+    queryFn: async ({ signal }) => {
+      // TanStack owns retries for this request and cancels it on scope changes.
+      const response = await apiFetch(`${API_BASE}/sync`, { signal, retries: 1 });
+      signal.throwIfAborted();
+      return mergeSync(queryClient.getQueryData(queryKey), response, shouldKeepLocal);
+    },
+    refetchInterval: mutating ? false : SYNC_INTERVAL,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
 
-  const doSync = useCallback(async (isInitial = false) => {
-    if (!token || !hasUsableOrgContext) return;
+  // These callbacks can outlive the render that started a legacy API request.
+  const isCurrentSession = () => enabled && localStorage.getItem('auth_token') === token;
+  const write = (update) => {
+    if (!isCurrentSession()) return;
+    queryClient.setQueryData(queryKey, current => update(current ?? EMPTY_SNAPSHOT));
+  };
+  const refresh = () => {
+    if (!isCurrentSession() || queryClient.isMutating({ mutationKey })) return;
+    return queryClient.refetchQueries({ queryKey, exact: true, type: 'active' });
+  };
 
-    // Cancel any in-flight request
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-    abortRef.current = new AbortController();
-    const { signal } = abortRef.current;
-
-    if (isInitial) setSyncLoading(true);
-    setSyncError(null);
-
-    try {
-      const res = await apiFetch(`${API_BASE}/sync`, { signal });
-      if (signal.aborted) return;
-
-      // ── Lots ──────────────────────────────────────────────────────────────
-      // Merge instead of wholesale replace: identical data produces no
-      // re-render or reorder (see utils/reconcile).
-      if (res.lots?.data !== undefined) {
-        const items = res.lots.data ?? [];
-        setInventoryLots(prev => reconcileById(prev, items, undefined,
-          shouldKeepLocal && ((p, inc) => shouldKeepLocal('lots', inc))));
-      }
-
-      // ── Loteos ───────────────────────────────────────────────────────────
-      if (res.loteos?.data !== undefined) {
-        const items = res.loteos.data ?? [];
-        setInventoryLoteos(prev => reconcileById(prev, items, undefined,
-          shouldKeepLocal && ((p, inc) => shouldKeepLocal('loteos', inc))));
-      }
-
-      // ── Prospectos (all, unfiltered — used by kanban) ───────────────────
-      if (res.prospectos?.data !== undefined) {
-        const items = res.prospectos.data ?? [];
-        setAllProspectosList(prev => reconcileById(prev, items, undefined,
-          shouldKeepLocal && ((p, inc) => shouldKeepLocal('prospectos', inc))));
-      }
-
-      // ── Dashboard ─────────────────────────────────────────────────────────
-      if (res.dashboard?.data !== undefined) {
-        setDashboardSummary(res.dashboard.data);
-      }
-
-      // ── Clicks per loteo (direct format match) ──────────────────────────
-      if (res.clicks) {
-        setClicksCache(prev => {
-          const next = { ...prev };
-          for (const [loteoId, clicksList] of Object.entries(res.clicks)) {
-            next[loteoId] = Array.isArray(clicksList)
-              ? [...clicksList].sort((a, b) => b.clicks - a.clicks)
-              : prev[loteoId] ?? [];
-          }
-          return next;
-        });
-      }
-
-      // ── Visor data per loteo (direct format match) ──────────────────────
-      if (res.visor_data) {
-        setVisorDataCache(prev => {
-          const next = { ...prev };
-          for (const [loteoId, visorData] of Object.entries(res.visor_data)) {
-            next[loteoId] = visorData ?? null;
-          }
-          return next;
-        });
-      }
-
-      // ── Activity Logs ─────────────────────────────────────────────────────
-      if (res.activity_logs?.data !== undefined && setRawActivities) {
-        setRawActivities(res.activity_logs.data ?? []);
-      }
-      lastSyncSuccessRef.current = true;
-    } catch (err) {
-      if (signal.aborted || err.name === 'AbortError') return; // Intentional cancel, not an error
-      console.error('[useSync]', err);
-      const errorMessage = err.message || 'Error de conexión';
-      setSyncError(errorMessage);
-      // Deduplicate: only toast on the first failure after a success.
-      // Subsequent polls while sync is broken stay silent until recovery.
-      if (lastSyncSuccessRef.current && typeof addToast === 'function') {
-        addToast(`Error de sincronización: ${errorMessage}`, 'error');
-      }
-      lastSyncSuccessRef.current = false;
-    } finally {
-      // A cancelled request leaves the loader to the one that replaced it.
-      if (!signal.aborted) setSyncLoading(false);
-    }
-    // apiFetch must stay in the deps: it changes when a super_admin switches
-    // the active org (X-Active-Org-Id header), and this callback needs the
-    // fresh closure so the next sync actually hits the newly selected org.
-  }, [token, apiFetch, hasUsableOrgContext]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (!token || !hasUsableOrgContext) {
-      setSyncLoading(false);
-      setSyncError(null);
-      lastSyncSuccessRef.current = true;
-      return;
-    }
-
-    // Initial sync (immediate, not from interval)
-    doSync(true);
-
-    // Polling interval
-    intervalRef.current = setInterval(() => doSync(false), SYNC_INTERVAL);
-
-    return () => {
-      clearInterval(intervalRef.current);
-      if (abortRef.current) abortRef.current.abort();
-    };
-  }, [token, hasUsableOrgContext, doSync]);
-
-  const refresh = useCallback(() => doSync(false), [doSync]);
-
-  const clearSyncError = useCallback(() => setSyncError(null), []);
-
-  return { syncLoading, syncError, refresh, clearSyncError };
+  return {
+    inventoryLots: data?.lots ?? EMPTY_LIST,
+    inventoryLoteos: data?.loteos ?? EMPTY_LIST,
+    allProspectosList: data?.prospectos ?? EMPTY_LIST,
+    dashboardSummary: data?.dashboard ?? null,
+    clicksCache: data?.clicks ?? EMPTY_MAP,
+    visorDataCache: data?.visorData ?? EMPTY_MAP,
+    activityLogs: data?.activityLogs ?? EMPTY_LIST,
+    syncLoading: enabled && !data?.synced && !error,
+    syncReady: enabled && Boolean(data?.synced),
+    syncError: enabled && error && error !== dismissedError ? error.message || 'Error de conexión' : null,
+    clearSyncError: () => setDismissedError(error),
+    refresh,
+    write,
+  };
 }

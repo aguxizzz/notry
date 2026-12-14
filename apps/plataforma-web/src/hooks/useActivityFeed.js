@@ -1,7 +1,24 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useLayoutEffect, useRef } from 'react';
 
-export function useActivityFeed() {
-  const [activities, setActivitiesState] = useState([]);
+const EMPTY_FEED = [];
+
+export function useActivityFeed(scope) {
+  const [feed, setFeed] = useState(null);
+  const currentScope = useRef(null);
+  useLayoutEffect(() => {
+    currentScope.current = scope;
+    return () => { currentScope.current = null; };
+  }, [scope]);
+
+  // Merge local activity only into the session and org that recorded it.
+  const setActivitiesState = useCallback(update => {
+    if (currentScope.current !== scope) return;
+    setFeed(current => {
+      const previous = current?.scope === scope ? current.activities : EMPTY_FEED;
+      const activities = update(previous);
+      return activities === previous ? current : { scope, activities };
+    });
+  }, [scope]);
 
   // Normalize a raw item from the API
   const normalizeItem = (item) => ({
@@ -21,7 +38,7 @@ export function useActivityFeed() {
     return `${activity.type}|${activity.description}`;
   };
 
-  // Called by useSync when fresh activity_logs data arrives — MERGE with existing
+  // Merge activity_logs from the snapshot with entries already shown locally.
   const handleRawActivities = useCallback((rawItems) => {
     const incoming = rawItems.map(normalizeItem);
     setActivitiesState(prev => {
@@ -40,7 +57,7 @@ export function useActivityFeed() {
       if (trulyNew.length === 0) return filtered; // no changes
       return [...trulyNew, ...filtered];
     });
-  }, []);
+  }, [setActivitiesState]);
 
   // High-level helper: optimistically push a single activity. Consumers should
   // pass a partial entry (`{ type, name?, description? }`); id/ts/isOptimistic
@@ -63,7 +80,7 @@ export function useActivityFeed() {
       if (existingIds.has(full.id)) return prev;
       return [full, ...prev];
     });
-  }, []);
+  }, [setActivitiesState]);
 
-  return { activities, handleRawActivities, addActivity };
+  return { activities: feed?.scope === scope ? feed.activities : EMPTY_FEED, handleRawActivities, addActivity };
 }

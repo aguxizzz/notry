@@ -11,7 +11,8 @@ function readRemoteImageDimensions(url) {
   });
 }
 
-export function useEditLoteoModal({ apiFetch, setInventoryLoteos, addToast, onUpdateLoteo, loteOwnerId, addActivity }) {
+// The edit service sends confirmed updates through the shared snapshot callback.
+export function useEditLoteoModal({ apiFetch, addToast, onUpdateLoteo, loteOwnerId, addActivity }) {
   const [editLoteoOpen, setEditLoteoOpen] = useState(false);
   const [editLoteoClosing, setEditLoteoClosing] = useState(false);
   const [editingLoteoId, setEditingLoteoId] = useState(null);
@@ -91,7 +92,6 @@ export function useEditLoteoModal({ apiFetch, setInventoryLoteos, addToast, onUp
         setEditLoteoClosing,
         setEditLoteoOpen,
         setEditingLoteoId,
-        setInventoryLoteos,
         onUpdateLoteo,
         loteOwnerId,
         addActivity,

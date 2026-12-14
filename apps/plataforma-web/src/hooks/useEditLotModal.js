@@ -1,17 +1,33 @@
+// Validates the lot editor and hands accepted changes to the optimistic cache.
 import { useState } from 'react';
-import { lotDetailsBody, patchLot } from '../api/lots';
+import { lotPatchBody, patchLot } from '../api/lots';
 import { API_BASE } from '../config';
 import { validateLotForm } from '../ui/forms/lotFields';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
-export function useEditLotModal({ apiFetch, onSuccess, onUpdateLot, loteOwnerId, addActivity }) {
+export function useEditLotModal({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
   const [editLotModalOpen, setEditLotModalOpen] = useState(false);
   const [editingLotId, setEditingLotId] = useState(null);
   const [editLotForm, setEditLotForm] = useState({ status: '', price: '', area_m2: '', comments: '' });
-  const [editLotLoading, setEditLotLoading] = useState(false);
   const [editLotError, setEditLotError] = useState(null);
   const [editLotClosing, setEditLotClosing] = useState(false);
   const [editLotOriginalLoteoId, setEditLotOriginalLoteoId] = useState(null);
   const [editLotHasGeometry, setEditLotHasGeometry] = useState(false);
+
+  const { isUpdating, submit } = useOptimisticMutation({
+    orgId,
+    section: 'lots',
+    activeId: editingLotId,
+    mutationFn: ({ id, body }) => patchLot({ apiFetch, editingLotId: id, body, loteOwnerId, addActivity }),
+    getUpdates: ({ body }, lot, snapshot) => {
+      if (!body.loteo_id || body.loteo_id === lot.loteo_id) return body;
+      // Keep the table's loteo name in step with the id while the server moves the lot.
+      const loteo = snapshot.loteos.find(item => item.id === body.loteo_id);
+      return { ...body, loteo_name: loteo?.name ?? null, coordinates_360: null, blueprint_coordinates: null };
+    },
+    onSuccess: () => addToast('Lote actualizado.', 'success'),
+    onError: error => addToast(`No se pudo guardar el lote. ${error.message}`, 'error'),
+  });
 
   const openEditLotModal = (lot) => {
     setEditLotForm({
@@ -57,8 +73,9 @@ export function useEditLotModal({ apiFetch, onSuccess, onUpdateLot, loteOwnerId,
     }, 200);
   };
 
-  const saveLotFromModal = async (e) => {
+  const saveLotFromModal = (e) => {
     e.preventDefault();
+    if (editLotClosing || !editingLotId) return;
     setEditLotError(null);
 
     // En edición el nombre se valida antes que el precio.
@@ -68,33 +85,8 @@ export function useEditLotModal({ apiFetch, onSuccess, onUpdateLot, loteOwnerId,
       return;
     }
 
-    setEditLotLoading(true);
-    try {
-      await patchLot({ apiFetch, editingLotId, editLotForm, loteOwnerId, addActivity });
-      const updates = { status: editLotForm.status };
-      if (editLotForm.name) updates.name = editLotForm.name;
-      if (editLotForm.loteo_id) updates.loteo_id = editLotForm.loteo_id;
-      if (editLotForm.price !== '') updates.price = parseFloat(editLotForm.price);
-      if (editLotForm.area_m2 !== '') updates.area_m2 = parseFloat(editLotForm.area_m2);
-      if (editLotForm.comments?.trim()) updates.comments = editLotForm.comments.trim();
-      else updates.comments = null;
-      Object.assign(updates, lotDetailsBody(editLotForm, true));
-      if (
-        editLotOriginalLoteoId != null &&
-        editLotForm.loteo_id &&
-        editLotForm.loteo_id !== editLotOriginalLoteoId
-      ) {
-        updates.coordinates_360 = null;
-        updates.blueprint_coordinates = null;
-      }
-      onUpdateLot?.(editingLotId, updates);
-      onSuccess?.();
-      closeEditLotModal();
-    } catch (err) {
-      setEditLotError(err.message);
-    } finally {
-      setEditLotLoading(false);
-    }
+    // La tabla cambia mientras se cierra el modal. Un rechazo llega por toast.
+    if (submit({ id: editingLotId, body: lotPatchBody(editLotForm) })) closeEditLotModal();
   };
 
   const editLotWillLoseGeometry =
@@ -107,7 +99,7 @@ export function useEditLotModal({ apiFetch, onSuccess, onUpdateLot, loteOwnerId,
     editLotModalOpen,
     editLotForm,
     setEditLotForm,
-    editLotLoading,
+    editLotLoading: !editLotClosing && isUpdating,
     editLotError,
     editLotClosing,
     editLotWillLoseGeometry,

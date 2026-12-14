@@ -1,4 +1,6 @@
+// Coordinates the platform session, synced data, and routed workspace views.
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Copy, Search, SlidersHorizontal, Pencil, Trash2, Check, X, AlertCircle, Menu, Eye, CircleCheck, CircleAlert, Info } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import AccountModal from './components/AccountModal';
@@ -39,13 +41,13 @@ import { useProspects } from './hooks/useProspects';
 import { usePendingMutations } from './hooks/usePendingMutations';
 import { useContracts } from './hooks/useContracts';
 import ShareProjectModal from './components/modals/ShareProjectModal';
-import { PAGE_SIZE, STATUS_DISPLAY, CATEGORY_DISPLAY, getProspectFields, getLotFields } from './constants';
+import { STATUS_DISPLAY, CATEGORY_DISPLAY, getProspectFields, getLotFields } from './constants';
 import { createApiFetch } from './api';
+import { createQueryClient } from './queryClient';
 import { createUploadFn } from './api/upload';
 import UploadProgressCard from './components/UploadProgressCard';
 import TopLoadingBar from './components/TopLoadingBar';
-import { fetchInventoryBg as fetchInventoryBgService } from './api/lots';
-import { fetchInventoryLoteos as fetchInventoryLoteosService, fetchInventoryLoteosBg as fetchInventoryLoteosBgService, deleteLoteo } from './api/loteos';
+import { deleteLoteo } from './api/loteos';
 import { buildAnalisisCallbacks } from './api/reports';
 import { fetchMyOrg } from './api/organizations';
 import { fetchProjects } from './api/projects';
@@ -106,16 +108,12 @@ function PlatformApp() {
   });
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const { token, user, setUser, isInitializing, sessionError, retrySession, handleLogin: authLogin, logout: authLogout } = useAuth();
-  const [inventoryLots, setInventoryLots] = useState([]);
+  const queryClient = useQueryClient();
   const {
-    inventoryLoading,
-    inventoryLoteosLoading, setInventoryLoteosLoading,
-    inventoryLoteos, setInventoryLoteos,
     inventorySearch, setInventorySearch,
     inventoryLoteosSearch, setInventoryLoteosSearch,
     inventoryLoteoFilter, setInventoryLoteoFilter,
     inventoryTab, setInventoryTab,
-    setInventoryLotsHasMore,
   } = useInventory();
 
   const {
@@ -124,16 +122,12 @@ function PlatformApp() {
     advisorsList,
   } = useProspects();
 
-  const [allProspectosList, setAllProspectosList] = useState([]);
   const [highlightedProspectId, setHighlightedProspectId] = useState(null);
-  const [clicksCache, setClicksCache] = useState({});
   const [clicksLoadingIds, setClicksLoadingIds] = useState(new Set()); // Track which loteos are loading clicks
-  const [visorDataCache, setVisorDataCache] = useState({}); // { loteoId: visorData }
   const [visorDataLoadingIds, setVisorDataLoadingIds] = useState(new Set()); // Track which loteos are loading visor data
   const [analyticsCache, setAnalyticsCache] = useState({}); // { loteoId: analítica diaria de /analytics }
   const [analyticsLoadingIds, setAnalyticsLoadingIds] = useState(new Set());
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [dashboardSummary, setDashboardSummary] = useState(null);
   const [analisisLastDays, setAnalisisLastDays] = useState(30);
   const [deleteLoteoDialog, setDeleteLoteoDialog] = useState({ open: false, loteo: null, loading: false });
   const [shareOpen, setShareOpen] = useState(false);
@@ -166,35 +160,41 @@ function PlatformApp() {
     }
   }, [activeOrgId]);
 
-  const filtersRef = React.useRef({
-    inventorySearch,
-    inventoryLoteosSearch,
-    prospectosSearch,
-    prospectosCategoryFilter,
-    inventoryLoteos,
-    inventoryLotsCount: 0,
-    prospectosCount: 0,
-  });
-
-  // ── Combined sync hook (replaces 8 separate polling intervals) ──────────────
-  // ── Helper functions ────────────────────────────────────────────────────────
-  React.useEffect(() => {
-    filtersRef.current = {
-      inventorySearch,
-      inventoryLoteosSearch,
-      prospectosSearch,
-      prospectosCategoryFilter,
-      inventoryLoteos,
-      inventoryLotsCount: inventoryLots.length,
-      prospectosCount: allProspectosList.length,
-    };
-  }, [inventorySearch, inventoryLoteosSearch, prospectosSearch, prospectosCategoryFilter, inventoryLoteos, inventoryLots.length, allProspectosList.length]);
-
   // ── Toast notifications ────────────────────────────────────────────────────────
   const { toasts, addToast, removeToast } = useToast();
 
-  // ── Activity Feed Hook (called early so addActivity is available for modal hooks) ──
-  const { activities, handleRawActivities, addActivity } = useActivityFeed({});
+  const logout = useCallback(() => {
+    // An account can share an org with the next account to log in.
+    queryClient.clear();
+    authLogout({
+      setView, setInventorySearch, setInventoryTab, setProspectosCategoryFilter,
+      setAnalyticsCache, setOrg, setProjects, setActiveOrgId,
+    });
+  }, [
+    queryClient, authLogout, setInventorySearch, setInventoryTab, setProspectosCategoryFilter,
+    setOrg, setProjects, setActiveOrgId,
+  ]);
+
+  // Super admins use the chosen org. Members authenticate before /sync starts.
+  const effectiveActiveOrgId = user?.role === 'super_admin' ? activeOrgId : null;
+  const hasUsableOrgContext = Boolean(token && user && (user.role !== 'super_admin' || effectiveActiveOrgId));
+  const syncOrgId = effectiveActiveOrgId ?? user?.org_id ?? null;
+  const apiFetch = useMemo(() => createApiFetch(token, () => {
+    // A late 401 from a legacy request belongs to the session that sent it.
+    if (localStorage.getItem('auth_token') === token) logout();
+  }, effectiveActiveOrgId), [token, logout, effectiveActiveOrgId]);
+
+  const { markPending, shouldKeepLocal } = usePendingMutations(apiFetch);
+  const {
+    inventoryLots, inventoryLoteos, allProspectosList, dashboardSummary,
+    clicksCache, visorDataCache, activityLogs,
+    syncLoading, syncError, refresh: refreshSync, clearSyncError, write: writeSync,
+  } = useSync({ orgId: syncOrgId, token, apiFetch, enabled: hasUsableOrgContext, shouldKeepLocal });
+  const { activities, handleRawActivities, addActivity } = useActivityFeed(apiFetch);
+
+  useEffect(() => {
+    handleRawActivities(activityLogs);
+  }, [activityLogs, handleRawActivities]);
 
   // Restore view when session is recovered from localStorage
   React.useEffect(() => {
@@ -222,22 +222,19 @@ function PlatformApp() {
     }
   }, [isVisorOnly, ownerSubView]);
 
-  // Note: All background polling is now handled by the useSync hook above.
-  // It fires immediately on login and every 60 seconds thereafter.
-
   // Reset filters when leaving the inventario view.
   // Filtering is derived client-side from inventoryLots via useMemo — no API call needed.
   React.useEffect(() => {
     if (ownerSubView === 'inventario') return;
     setInventorySearch('');
     setInventoryLoteoFilter('');
-  }, [ownerSubView]);
+  }, [ownerSubView, setInventorySearch, setInventoryLoteoFilter]);
 
   // Reset prospectos filters when leaving the clientes view.
   React.useEffect(() => {
     if (ownerSubView === 'clientes') return;
     setProspectosCategoryFilter('');
-  }, [ownerSubView]);
+  }, [ownerSubView, setProspectosCategoryFilter]);
 
   // ── Client-side filtered data (derived from useSync cache, no extra API calls) ──
   const filteredInventoryLots = useMemo(() => {
@@ -275,10 +272,6 @@ function PlatformApp() {
     }
   };
 
-  async function fetchInventoryLoteos() {
-    fetchInventoryLoteosService({ apiFetch, setInventoryLoteosLoading, setInventoryLoteos });
-  }
-
   const openDeleteProspectDialog = (prospect) => {
     confirmDialogs.openDeleteProspectDialog(prospect);
   };
@@ -291,106 +284,66 @@ function PlatformApp() {
     const orgIdParam = (user?.role === 'super_admin' && activeOrgId) ? `&orgId=${encodeURIComponent(activeOrgId)}` : '';
     window.open(`${EDITOR_URL}/?data=${encodeURIComponent(dataUrl)}&token=${encodeURIComponent(token)}${orgIdParam}`, '_blank');
 
-    // Refresh data when user returns from editor.
-    // Reads current filter values at event time via filtersRef to avoid stale closure.
+    // Refresh the full snapshot once the operator returns from the editor tab.
     const onFocus = () => {
-      fetchInventoryLoteosBg();
-      fetchInventoryBgService({ apiFetch, setInventoryLots, setInventoryLotsHasMore, PAGE_SIZE, name: filtersRef.current.inventorySearch, addToast });
+      if (document.visibilityState !== 'visible') return;
+      refreshSync();
       document.removeEventListener('visibilitychange', onFocus);
     };
     document.addEventListener('visibilitychange', onFocus);
   };
 
-  // Called by external triggers (openEditor focus, saveLotFromModal, handleDeleteConfirm).
-  // No internal AbortController — callers pass their own if needed.
-  const fetchInventoryBg = async (name) => {
-    fetchInventoryBgService({ apiFetch, setInventoryLots, setInventoryLotsHasMore, PAGE_SIZE, name, addToast });
-  };
-
-  const fetchInventoryLoteosBg = async () => {
-    fetchInventoryLoteosBgService({ apiFetch, setInventoryLoteos, addToast });
-  };
-
-
-  // Pending-mutation registry: protects optimistic edits from being clobbered
-  // by a sync that hasn't propagated the change yet (see usePendingMutations).
-  const { markPending, shouldKeepLocal } = usePendingMutations();
-
-  // Helper: Update dashboard cache based on current prospects list
-  // Avoids backend call; calculates derived metrics locally
-  const updateDashboardFromProspects = (prospectos) => {
-    setDashboardSummary(prev => prev ? { ...prev, total_prospectos: prospectos.length } : null);
+  // Keep the dashboard count and prospect list consistent in a single cache write.
+  const writeProspects = (update) => {
+    writeSync(current => {
+      const prospectos = update(current.prospectos);
+      const dashboard = current.dashboard && { ...current.dashboard, total_prospectos: prospectos.length };
+      return { ...current, prospectos, dashboard };
+    });
   };
 
   const updateProspectCategory = (prospectId, newCategory) => {
-    markPending('prospectos', prospectId, { category: newCategory });
-    setAllProspectosList(prev => {
-      const updated = prev.map(p => p.id === prospectId ? { ...p, category: newCategory } : p);
-      // Update dashboard cache locally (no API call)
-      updateDashboardFromProspects(updated);
-      return updated;
-    });
+    updateProspect(prospectId, { category: newCategory });
   };
 
   const updateProspectLastContact = (prospectId) => {
     const now = new Date().toISOString();
-    markPending('prospectos', prospectId, { last_contact: now });
-    setAllProspectosList(prev =>
-      prev.map(p => p.id === prospectId ? { ...p, last_contact: now } : p)
-    );
+    updateProspect(prospectId, { last_contact: now });
   };
 
   const updateProspect = (prospectId, updates) => {
     markPending('prospectos', prospectId, updates);
-    setAllProspectosList(prev =>
+    writeProspects(prev =>
       prev.map(p => p.id === prospectId ? { ...p, ...updates } : p)
     );
   };
 
-  const updateLot = (lotId, updates) => {
-    markPending('lots', lotId, updates);
-    setInventoryLots(prev =>
-      prev.map(lot => lot.id === lotId ? { ...lot, ...updates } : lot)
-    );
-  };
-
   const addLoteo = (newLoteo) => {
-    setInventoryLoteos(prev => [...prev, newLoteo]);
+    writeSync(current => ({ ...current, loteos: [...current.loteos, newLoteo] }));
   };
 
   const updateLoteo = (loteoId, updates) => {
     markPending('loteos', loteoId, updates);
-    setInventoryLoteos(prev =>
-      prev.map(loteo => loteo.id === loteoId ? { ...loteo, ...updates } : loteo)
-    );
+    writeSync(current => ({
+      ...current,
+      loteos: current.loteos.map(loteo => loteo.id === loteoId ? { ...loteo, ...updates } : loteo),
+    }));
   };
 
   const removeLoteoFromList = (loteoId) => {
-    setInventoryLoteos(prev => prev.filter(loteo => loteo.id !== loteoId));
+    writeSync(current => ({ ...current, loteos: current.loteos.filter(loteo => loteo.id !== loteoId) }));
   };
 
   const addLot = (newLot) => {
-    setInventoryLots(prev => [...prev, newLot]);
+    writeSync(current => ({ ...current, lots: [...current.lots, newLot] }));
   };
 
   const addProspect = (newProspect) => {
-    setAllProspectosList(prev => {
-      const updated = [...prev, newProspect];
-      updateDashboardFromProspects(updated);
-      return updated;
-    });
+    writeProspects(prev => [...prev, newProspect]);
   };
 
   const removeProspect = (prospectId) => {
-    setAllProspectosList(prev => {
-      const updated = prev.filter(p => p.id !== prospectId);
-      updateDashboardFromProspects(updated);
-      return updated;
-    });
-  };
-
-  const handleDeleteConfirm = async () => {
-    await confirmDialogs.handleDeleteConfirm(fetchInventoryBg);
+    writeProspects(prev => prev.filter(p => p.id !== prospectId));
   };
 
   const openDeleteLoteoDialog = (loteo) => {
@@ -424,35 +377,6 @@ function PlatformApp() {
     }
   };
 
-  // Wrapped logout for child components that call it with no arguments.
-  // Defined before apiFetch so it can be passed as the logout callback.
-  // Wrapped in useCallback to prevent unnecessary recreations that would cause apiFetch to be recreated.
-  // The auth hook exposes stable setters, but React Compiler cannot infer that
-  // contract through the wrapper. Keep this callback stable for apiFetch.
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const logout = useCallback(() => authLogout({
-    setView, setInventoryLots, setInventoryLotsHasMore, setInventorySearch,
-    setInventoryTab, setInventoryLoteos,
-    setAllProspectosList, setProspectosCategoryFilter,
-    setClicksCache, setVisorDataCache,
-    setAnalyticsCache, setDashboardSummary,
-    setOrg, setProjects, setActiveOrgId,
-  }), []);
-
-  // Solo super_admin manda X-Active-Org-Id; el backend lo ignora para cualquier
-  // otro rol, pero no lo mandamos ni así para no depender de esa garantía.
-  const effectiveActiveOrgId = user?.role === 'super_admin' ? activeOrgId : null;
-  // Para cualquier fetch org-scoped: un lote_owner siempre tiene contexto (su
-  // propia org, vía membership); un super_admin lo tiene recién cuando eligió
-  // una org en el OrgSwitcher. Sin esto, dispararíamos requests que el backend
-  // rechaza con 400 (falta X-Active-Org-Id) antes de que elija una.
-  // Requires `user` (not just token): both on reload (token read from localStorage
-  // synchronously, user resolved later via async /users/me) and on fresh login
-  // (setToken then, after an awaited fetch, setUser) there's a render where token
-  // is set but user is still null. `user?.role !== 'super_admin'` reads as true in
-  // that gap regardless of the real role, wrongly allowing org-scoped requests
-  // before we actually know the role/org.
-  const hasUsableOrgContext = Boolean(token && user && (user.role !== 'super_admin' || effectiveActiveOrgId));
   // Para lote_owner, user.lote_owner_id (fijo, seteado al login) y org.lote_owner_id
   // (de la org activa) son el mismo valor. Para super_admin, user.lote_owner_id es
   // siempre null (no está atado a ninguna org por relación) — org.lote_owner_id es
@@ -467,23 +391,6 @@ function PlatformApp() {
   const effectiveOrgRole = user?.role === 'super_admin'
     ? (effectiveActiveOrgId ? 'owner' : null)
     : user?.org_role;
-
-  // apiFetch uses logout (no-arg) as the 401 handler
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const apiFetch = useMemo(
-    () => createApiFetch(token, logout, effectiveActiveOrgId),
-    [token, logout, effectiveActiveOrgId]
-  );
-
-  React.useEffect(() => {
-    if (ownerSubView !== 'inventario' || inventoryTab !== 'loteos' || !hasUsableOrgContext) return;
-    if (inventoryLoteos.length === 0) fetchInventoryLoteos();
-  }, [ownerSubView, inventoryTab, hasUsableOrgContext, inventoryLoteos.length]);
-
-  React.useEffect(() => {
-    if (!accountModalOpen || !hasUsableOrgContext) return;
-    if (inventoryLoteos.length === 0) fetchInventoryLoteos();
-  }, [accountModalOpen, hasUsableOrgContext, inventoryLoteos.length]);
 
   // uploadFn: XHR-based upload with WebP conversion + progress events
   const uploadFn = useMemo(() => createUploadFn(token, logout), [token, logout]);
@@ -514,12 +421,8 @@ function PlatformApp() {
   // ── Edit Lot Modal ──────────────────────────────────────────────────────────
   const editLotModal = useEditLotModal({
     apiFetch,
-    onSuccess: () => {
-      // No immediate refetch: optimistic updateLot + next sync (reconciled, with
-      // in-flight protection) cover it without a stale-overwrite revert.
-      addToast('Lote actualizado.', 'success');
-    },
-    onUpdateLot: updateLot,
+    orgId: syncOrgId,
+    addToast,
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
@@ -529,7 +432,7 @@ function PlatformApp() {
     apiFetch,
     onSuccess: () => {
       addToast('Lote creado.', 'success');
-      fetchInventoryBg(inventorySearch);
+      refreshSync();
     },
     onAddLot: addLot,
     loteOwnerId: activeLoteOwnerId,
@@ -541,7 +444,7 @@ function PlatformApp() {
     apiFetch,
     onSuccess: () => {
       addToast('Loteo creado.', 'success');
-      fetchInventoryLoteosBg();
+      refreshSync();
     },
     onAddLoteo: addLoteo,
     loteOwnerId: activeLoteOwnerId,
@@ -552,29 +455,17 @@ function PlatformApp() {
   // ── Edit Loteo Modal ──────────────────────────────────────────────────────────
   const editLoteoModal = useEditLoteoModal({
     apiFetch,
-    setInventoryLoteos,
     addToast,
-    // No onSuccess/refetch: saveEditLoteo handles the toast + optimistic update;
-    // the next sync (reconciled) confirms it.
+    // saveEditLoteo updates the cache after confirmation. The next poll refreshes it.
     addActivity,
     onUpdateLoteo: updateLoteo,
     loteOwnerId: activeLoteOwnerId,
   });
 
-  // Callbacks passed to AnalisisView so it can request data through the shared cache
+  // Individual report requests fill missing entries in the same org snapshot.
+  const setClicksCache = (update) => writeSync(current => ({ ...current, clicks: update(current.clicks) }));
+  const setVisorDataCache = (update) => writeSync(current => ({ ...current, visorData: update(current.visorData) }));
   const { handleAnalisisRequestClicks, handleAnalisisRequestVisorData, handleAnalisisRequestAnalytics } = buildAnalisisCallbacks({ apiFetch, setClicksCache, setVisorDataCache, setClicksLoadingIds, setVisorDataLoadingIds, setAnalyticsCache, setAnalyticsLoadingIds });
-
-  // ── Combined sync hook (must be after apiFetch and addToast) ─────────────────
-  const { syncLoading, syncError, refresh: refreshSync, clearSyncError } = useSync(token, apiFetch, {
-    setInventoryLots,
-    setInventoryLoteos,
-    setAllProspectosList,
-    setDashboardSummary,
-    setClicksCache,
-    setVisorDataCache,
-    setRawActivities: handleRawActivities,
-    shouldKeepLocal,
-  }, addToast, hasUsableOrgContext);
 
   // Pre-fetch org (configuracion) and projects on login, in parallel with /sync.
   // Not added to the sync endpoint because:
@@ -797,8 +688,8 @@ function PlatformApp() {
                   inventoryLoteos={inventoryLoteos}
                   filteredInventoryLoteos={filteredInventoryLoteos}
                   projects={projects}
-                  inventoryLoading={inventoryLoading}
-                  inventoryLoteosLoading={inventoryLoteosLoading}
+                  inventoryLoading={syncLoading}
+                  inventoryLoteosLoading={syncLoading}
                   inventoryTab={inventoryTab}
                   onTabChange={setInventoryTab}
                   inventorySearch={inventorySearch}
@@ -967,7 +858,7 @@ function PlatformApp() {
         isOpen={editProspectModal.editProspectModalOpen}
         isClosing={editProspectModal.editProspectClosing}
         title="Editar Prospecto"
-        fields={getProspectFields(inventoryLots, inventoryLoading)}
+        fields={getProspectFields(inventoryLots, syncLoading)}
         formData={editProspectModal.editProspectForm}
         onFormChange={(field, value) =>
           editProspectModal.setEditProspectForm(f => ({ ...f, [field]: value }))
@@ -1010,7 +901,7 @@ function PlatformApp() {
         isOpen={confirmDialogs.confirmDialog.open}
         lot={confirmDialogs.confirmDialog.lot}
         loading={confirmDialogs.confirmDialog.loading}
-        onConfirm={handleDeleteConfirm}
+        onConfirm={confirmDialogs.handleDeleteConfirm}
         onCancel={confirmDialogs.closeConfirmDialog}
       />
 
@@ -1089,9 +980,14 @@ function PlatformApp() {
 }
 
 function App() {
+  const [queryClient] = useState(createQueryClient);
   if (IS_BUYER_ACCESS) return <BuyerAccessView invitationToken={BUYER_INVITATION_TOKEN} />;
   if (IS_BUYER_PORTAL) return <BuyerPortalDataView />;
-  return <PlatformApp />;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <PlatformApp />
+    </QueryClientProvider>
+  );
 }
 
 export default App;

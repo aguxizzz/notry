@@ -1,23 +1,9 @@
 import { API_BASE } from '../config';
 import { logActivity } from './activityLogs';
 
-// fetchInventoryBg — fire-and-forget refresh, no loading state
-export async function fetchInventoryBg({ apiFetch, setInventoryLots, setInventoryLotsHasMore, PAGE_SIZE, name, status, addToast }) {
-  try {
-    const params = new URLSearchParams({ limit: PAGE_SIZE, offset: 0 });
-    if (name) params.set('name', name);
-    if (status) params.set('status', status);
-    const data = await apiFetch(`${API_BASE}/lots?${params}`);
-    setInventoryLots(data.items);
-    setInventoryLotsHasMore(data.items.length === PAGE_SIZE);
-  } catch (error) {
-    if (error.name !== 'AbortError') addToast(error.message, 'error');
-  }
-}
-
 // manzana/frente/fondo/orientación son opcionales. En el PATCH se mandan como
 // null cuando quedan vacíos (para poder borrarlos); en el POST se omiten.
-export function lotDetailsBody(form, sendNulls) {
+function lotDetailsBody(form, sendNulls) {
   const body = {};
   const manzana = form.manzana?.trim();
   if (manzana) body.manzana = manzana;
@@ -51,17 +37,20 @@ export async function createLot({ apiFetch, createLotForm, loteOwnerId, addActiv
   return res;
 }
 
-export async function patchLot({ apiFetch, editingLotId, editLotForm, loteOwnerId, addActivity }) {
-  const body = { status: editLotForm.status };
-  if (editLotForm.name) body.name = editLotForm.name;
-  if (editLotForm.loteo_id) body.loteo_id = editLotForm.loteo_id;
-  if (editLotForm.price !== '') body.price = parseFloat(editLotForm.price);
-  else body.price = null;
-  if (editLotForm.area_m2 !== '') body.area_m2 = parseFloat(editLotForm.area_m2);
-  else body.area_m2 = null;
-  if (editLotForm.comments?.trim()) body.comments = editLotForm.comments.trim();
-  else body.comments = null;
-  Object.assign(body, lotDetailsBody(editLotForm, true));
+// The optimistic edit uses the same values the server receives, including cleared fields.
+export function lotPatchBody(form) {
+  return {
+    status: form.status,
+    ...(form.name && { name: form.name }),
+    ...(form.loteo_id && { loteo_id: form.loteo_id }),
+    price: form.price === '' ? null : parseFloat(form.price),
+    area_m2: form.area_m2 === '' ? null : parseFloat(form.area_m2),
+    comments: form.comments?.trim() || null,
+    ...lotDetailsBody(form, true),
+  };
+}
+
+export async function patchLot({ apiFetch, editingLotId, body, loteOwnerId, addActivity }) {
   const res = await apiFetch(`${API_BASE}/lots/${editingLotId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

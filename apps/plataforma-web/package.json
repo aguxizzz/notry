@@ -15,6 +15,7 @@
     "@arcgis/core": "^5.1.26",
     "@photo-sphere-viewer/core": "^5.14.1",
     "@photo-sphere-viewer/markers-plugin": "^5.14.1",
+    "@tanstack/react-query": "^5.108.7",
     "lucide-react": "^0.577.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

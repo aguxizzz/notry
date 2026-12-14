@@ -1,27 +1,6 @@
 import { API_BASE } from '../config';
 import { logActivity } from './activityLogs';
 
-export async function fetchInventoryLoteos({ apiFetch, setInventoryLoteosLoading, setInventoryLoteos }) {
-  setInventoryLoteosLoading(true);
-  try {
-    const data = await apiFetch(`${API_BASE}/loteos?include_lotes=false&limit=50&offset=0`);
-    setInventoryLoteos(data.items);
-  } catch (error) {
-    console.error(error);
-  } finally {
-    setInventoryLoteosLoading(false);
-  }
-}
-
-export async function fetchInventoryLoteosBg({ apiFetch, setInventoryLoteos, addToast }) {
-  try {
-    const data = await apiFetch(`${API_BASE}/loteos?include_lotes=false&limit=50&offset=0`);
-    setInventoryLoteos(data.items);
-  } catch (error) {
-    if (error.name !== 'AbortError') addToast(error.message, 'error');
-  }
-}
-
 export async function createLoteo({ apiFetch, createLoteoForm, setCreateLoteoLoading, setCreateLoteoError, setCreateLoteoOpen, setCreateLoteoForm, onSuccess, onAddLoteo, loteOwnerId, addActivity }) {
   setCreateLoteoLoading(true);
   setCreateLoteoError(null);
@@ -105,7 +84,7 @@ export async function saveEditLoteo({ apiFetch, editingLoteoId, editLoteoForm, a
       logActivity({ apiFetch, activityType: 'loteo_updated', entityType: 'loteo', entityId: res.id, loteOwnerId, description: `Loteo "${res.name}" actualizado`, name: res.name, addActivity });
     }
     addToast('Loteo actualizado.', 'success');
-    // No immediate refetch: optimistic update + next sync (reconciled) cover it.
+    // The shared snapshot already has the update. The next poll confirms it.
     setEditLoteoClosing(true);
     setTimeout(() => {
       setEditLoteoOpen(false);

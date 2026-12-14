@@ -1,0 +1,30 @@
+// Covers edits and rollbacks against a snapshot shared by concurrent writes.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { updateSyncRow } from './syncRows.js';
+
+test('edits a lot without mutating the snapshot or replacing unrelated data', () => {
+  const first = { id: 'a', name: 'A1', price: '200' };
+  const second = { id: 'b', name: 'B1' };
+  const snapshot = { lots: [first, second], dashboard: { total_lotes: 2 } };
+
+  const edited = updateSyncRow(snapshot, 'lots', 'a', row => ({ ...row, name: 'A2', price: null }));
+
+  assert.deepEqual(edited.lots[0], { id: 'a', name: 'A2', price: null });
+  assert.equal(snapshot.lots[0].name, 'A1');
+  assert.equal(edited.lots[1], second);
+  assert.equal(edited.dashboard, snapshot.dashboard);
+});
+
+test('rolling back one lot preserves another edit and never restores a deleted lot', () => {
+  const previous = { id: 'a', name: 'A1' };
+  const editedSecond = { id: 'b', name: 'B2' };
+  const current = { lots: [{ id: 'a', name: 'A2' }, editedSecond] };
+
+  const restored = updateSyncRow(current, 'lots', 'a', () => previous);
+  assert.equal(restored.lots[0], previous);
+  assert.equal(restored.lots[1], editedSecond);
+
+  const afterDelete = { lots: [editedSecond] };
+  assert.equal(updateSyncRow(afterDelete, 'lots', 'a', () => previous), afterDelete);
+});

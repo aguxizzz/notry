@@ -123,14 +123,11 @@ export function useAuth() {
   /**
    * @param {Object} setters - app state setters to reset on logout (auth state is reset internally)
    */
-  function logout(setters) {
+  const logout = useCallback((setters) => {
     const {
       setView,
-      setInventoryLots, setInventoryLotsHasMore, setInventorySearch,
-      setInventoryStatusFilter, setInventoryTab, setInventoryLoteos,
-      setAllProspectosList, setProspectosCategoryFilter,
-      setToasts, setClicksCache, setVisorDataCache,
-      setAnalyticsCache, setDashboardSummary,
+      setInventorySearch, setInventoryTab, setProspectosCategoryFilter,
+      setAnalyticsCache,
       setOrg, setProjects, setActiveOrgId,
     } = setters;
 
@@ -142,22 +139,14 @@ export function useAuth() {
     setUser(null);
     setView('login');
     setActiveOrgId?.(null);
-    setInventoryLots([]);
-    setInventoryLotsHasMore(false);
+    // App clears the server snapshot. Reset only client-owned state here.
     setInventorySearch('');
-    setInventoryStatusFilter?.('');
     setInventoryTab('lotes');
-    setInventoryLoteos([]);
-    setAllProspectosList([]);
     setProspectosCategoryFilter('');
-    setToasts?.([]);
-    setClicksCache?.({});
-    setVisorDataCache({});
     setAnalyticsCache?.({});
-    setDashboardSummary(null);
     setOrg?.(null);
     setProjects?.([]);
-  }
+  }, []);
 
   return { token, user, setUser, isInitializing, sessionError, retrySession: restoreSession, handleLogin, logout };
 }

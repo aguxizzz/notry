@@ -1,5 +1,9 @@
-import { API_BASE } from '../config';
 import { getErrorMessage } from '../utils/errors';
+
+// Both the fetch wrapper and TanStack Query use the status to skip client errors.
+export function isClientError(error) {
+  return error?.status >= 400 && error?.status < 500;
+}
 
 /**
  * Creates an apiFetch function bound to the current token and logout handler.
@@ -13,8 +17,10 @@ import { getErrorMessage } from '../utils/errors';
 export function createApiFetch(token, logout, activeOrgId) {
   return async function apiFetch(url, opts = {}) {
     const { retries = 3, retryDelay = 500, ...fetchOpts } = opts;
+    // An interrupted write may already have reached the server.
+    const attempts = (fetchOpts.method ?? 'GET').toUpperCase() === 'GET' ? retries : 1;
 
-    for (let attempt = 1; attempt <= retries; attempt++) {
+    for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         const res = await fetch(url, {
           ...fetchOpts,
@@ -25,10 +31,12 @@ export function createApiFetch(token, logout, activeOrgId) {
             ...fetchOpts.headers,
           },
         });
+        // A response from an abandoned org view should not run its 401 handler.
+        fetchOpts.signal?.throwIfAborted();
 
         if (res.status === 401) {
           logout();
-          throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+          throw Object.assign(new Error('Sesión expirada. Inicia sesión nuevamente.'), { status: res.status });
         }
 
         if (res.ok) {
@@ -45,13 +53,13 @@ export function createApiFetch(token, logout, activeOrgId) {
           } catch {
             // Some gateways return a non-JSON error body; use the HTTP status.
           }
-          throw new Error(getErrorMessage(detail || `HTTP ${res.status}`));
+          throw Object.assign(new Error(getErrorMessage(detail || `HTTP ${res.status}`)), { status: res.status });
         }
       } catch (err) {
         const isAbort = err.name === 'AbortError';
-        const isLastAttempt = attempt === retries;
+        const isLastAttempt = attempt === attempts;
 
-        if (isAbort || isLastAttempt) throw err;
+        if (isAbort || isLastAttempt || isClientError(err)) throw err;
 
         await new Promise(r => setTimeout(r, retryDelay * Math.pow(2, attempt - 1)));
       }

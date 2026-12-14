@@ -1,32 +1,15 @@
 import { useState } from 'react';
 
 /**
- * useInventory — encapsulates inventory filter/pagination state.
- *
- * Manages filter and pagination state; data (inventoryLots, inventoryLoteos) is
- * managed by useSync in App.jsx. Extracted per the refactoring plan.
- *
- * Exposes filter state, tab state, loading state, and pagination state.
+ * Stores inventory filters and the selected tab. useSync owns the lists.
  */
 export function useInventory() {
-  const [inventoryLoading, setInventoryLoading] = useState(false);
-  const [inventoryLoteosLoading, setInventoryLoteosLoading] = useState(false);
   const [inventorySearch, setInventorySearch] = useState('');
   const [inventoryLoteosSearch, setInventoryLoteosSearch] = useState('');
   const [inventoryLoteoFilter, setInventoryLoteoFilter] = useState('');
   const [inventoryTab, setInventoryTab] = useState('lotes');
-  const [inventoryLotsHasMore, setInventoryLotsHasMore] = useState(false);
-  const [inventoryLotsLoadingMore, setInventoryLotsLoadingMore] = useState(false);
-  const [inventoryLoteos, setInventoryLoteos] = useState([]);
 
   return {
-    // State
-    inventoryLoading,
-    setInventoryLoading,
-    inventoryLoteosLoading,
-    setInventoryLoteosLoading,
-    inventoryLoteos,
-    setInventoryLoteos,
     inventorySearch,
     setInventorySearch,
     inventoryLoteosSearch,
@@ -35,9 +18,5 @@ export function useInventory() {
     setInventoryLoteoFilter,
     inventoryTab,
     setInventoryTab,
-    inventoryLotsHasMore,
-    setInventoryLotsHasMore,
-    inventoryLotsLoadingMore,
-    setInventoryLotsLoadingMore,
   };
 }

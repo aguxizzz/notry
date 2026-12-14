@@ -1,4 +1,4 @@
-import { useRef, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 
 /**
  * usePendingMutations — protects optimistic edits from being clobbered by a
@@ -14,21 +14,23 @@ import { useRef, useCallback } from 'react';
  */
 const PENDING_TTL = 10000; // 10s safety fallback
 
-export function usePendingMutations() {
-  // { [entity]: Map<id, { fields, ts }> }
-  const ref = useRef({});
+export function usePendingMutations(scope) {
+  // A late write from the previous API client must not protect rows in the new org.
+  const [registry] = useState(() => new WeakMap());
 
   const markPending = useCallback((entity, id, fields) => {
-    if (!ref.current[entity]) ref.current[entity] = new Map();
-    ref.current[entity].set(id, { fields, ts: Date.now() });
-  }, []);
+    if (!registry.has(scope)) registry.set(scope, new Map());
+    const pendingByEntity = registry.get(scope);
+    if (!pendingByEntity.has(entity)) pendingByEntity.set(entity, new Map());
+    pendingByEntity.get(entity).set(id, { fields, ts: Date.now() });
+  }, [registry, scope]);
 
   /**
    * shouldKeepLocal — true if the local optimistic row should win over the
    * incoming server row (i.e. the server hasn't caught up yet).
    */
   const shouldKeepLocal = useCallback((entity, incomingItem, getId = (x) => x.id) => {
-    const map = ref.current[entity];
+    const map = registry.get(scope)?.get(entity);
     if (!map) return false;
     const id = getId(incomingItem);
     const pending = map.get(id);
@@ -43,7 +45,7 @@ export function usePendingMutations() {
     // Server now reflects every expected field → mutation confirmed.
     // Loose equality tolerates number/string formatting differences.
     const confirmed = Object.keys(pending.fields).every(
-      (k) => incomingItem[k] == pending.fields[k] // eslint-disable-line eqeqeq
+      (k) => incomingItem[k] == pending.fields[k]
     );
     if (confirmed) {
       map.delete(id);
@@ -51,7 +53,7 @@ export function usePendingMutations() {
     }
 
     return true; // keep local optimistic value
-  }, []);
+  }, [registry, scope]);
 
   return { markPending, shouldKeepLocal };
 }

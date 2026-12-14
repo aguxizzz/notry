@@ -17,7 +17,7 @@ export function usePatchProspect({ onError, apiFetch, loteOwnerId, addActivity }
     setPatchingIds(prev => new Set([...prev, id]));
 
     try {
-      // apiFetch already retries with backoff, sets Authorization/X-Active-Org-Id,
+      // apiFetch sets Authorization/X-Active-Org-Id,
       // and calls logout() on a 401 — no need to duplicate any of that here.
       await apiFetch(`${API_BASE}/prospects/${id}`, {
         method: 'PATCH',

@@ -10,16 +10,16 @@ export function useConfirmDialogs({ apiFetch, addToast, onSuccess, onRemoveProsp
     setConfirmDialog({ open: true, lot, loading: false });
   };
 
-  const handleDeleteConfirm = async (fetchInventoryBg) => {
+  const handleDeleteConfirm = async () => {
     const lot = confirmDialog.lot;
     if (!lot) return;
     setConfirmDialog(prev => ({ ...prev, loading: true }));
     try {
       await deleteLot({ apiFetch, lotId: lot.id, lotName: lot.name, loteOwnerId, addActivity });
       addToast(`Lote "${lot.name}" eliminado.`, 'success');
-      await fetchInventoryBg();
+      // Refresh the full snapshot once before closing the confirmation.
+      await onSuccess?.();
       setConfirmDialog({ open: false, lot: null, loading: false });
-      onSuccess?.();
     } catch (err) {
       addToast(err.message, 'error');
       setConfirmDialog(prev => ({ ...prev, loading: false }));
