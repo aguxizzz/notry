@@ -59,29 +59,43 @@ export function detectOrigin() {
 // Calculado una vez: el referrer/query no cambian durante la sesión del visor (SPA).
 const CHANNEL = detectOrigin();
 
-export function trackEvent(loteoId, eventType, target = {}) {
+export function trackEvent(loteoId, eventType, target = {}, extra = {}) {
   if (!loteoId || DRY_RUN) return;
   const visit = nextVisit();
   // Si la visita venció con la pestaña abierta, la nueva arranca con su propio
   // session_start (en la etapa actual) para que el embudo tenga la entrada.
+  // Va por el mismo transporte que el evento, así no se pierde si es el envío del cierre.
   if (visit.renewed && eventType !== 'session_start') {
-    postEvent(loteoId, visit.id, 'session_start');
+    postEvent(loteoId, visit.id, 'session_start', {}, { beacon: extra.beacon });
   }
-  postEvent(loteoId, visit.id, eventType, target);
+  postEvent(loteoId, visit.id, eventType, target, extra);
 }
 
-function postEvent(loteoId, sessionId, eventType, target = {}) {
+// Segundos de atención en la etapa desde el envío anterior (activeTime.js).
+// Va por sendBeacon porque se manda justo cuando la pestaña se oculta o se cierra.
+export function trackActiveTime(loteoId, seconds) {
+  if (seconds < 1) return;
+  trackEvent(loteoId, 'active_time', {}, { activeSeconds: seconds, beacon: true });
+}
+
+function postEvent(loteoId, sessionId, eventType, target = {}, { activeSeconds = null, beacon = false } = {}) {
+  const body = JSON.stringify({
+    loteo_id: loteoId,
+    session_id: sessionId,
+    event_type: eventType,
+    channel: CHANNEL,
+    target_type: target.type ?? null,
+    target_id: target.id ?? null,
+    active_seconds: activeSeconds,
+  });
+  // sendBeacon sobrevive al cierre de la pestaña, pero entre dominios solo puede
+  // mandar text/plain sin preflight; el back lee el JSON igual (public.py).
+  if (beacon && navigator.sendBeacon?.(EVENTS_URL, new Blob([body], { type: 'text/plain' }))) return;
   fetch(EVENTS_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      loteo_id: loteoId,
-      session_id: sessionId,
-      event_type: eventType,
-      channel: CHANNEL,
-      target_type: target.type ?? null,
-      target_id: target.id ?? null,
-    }),
+    body,
+    keepalive: beacon,
   }).catch((err) => console.warn('POST visor event:', err));
 }
 

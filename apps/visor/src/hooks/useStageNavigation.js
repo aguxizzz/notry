@@ -1,6 +1,7 @@
 import { useReducer, useMemo, useCallback, useEffect, useRef } from 'react';
 import { trackEvent } from '../analytics.js';
 import { stageReducer, initialStageState } from '../stageNavigation.js';
+import { useActiveTime } from './useActiveTime.js';
 
 /**
  * Etapa visible, modo de vista y estado de carga (ver stageNavigation.js),
@@ -34,13 +35,17 @@ export function useStageNavigation(group) {
     return modes;
   }, [visor?.panoramaUrl, visor?.blueprintUrl, hasSatellite]);
 
-  // Un solo evento de inicio de sesión por visita, con la etapa de entrada.
+  // Un solo evento de inicio de sesión al abrir el visor, con la etapa de entrada.
+  // Si la visita vence con la pestaña abierta, el session_start nuevo lo manda analytics.js.
   const sessionStartedRef = useRef(false);
   useEffect(() => {
     if (sessionStartedRef.current || !currentStage?.id) return;
     sessionStartedRef.current = true;
     trackEvent(currentStage.id, 'session_start');
   }, [currentStage?.id]);
+
+  // Tiempo de atención por etapa (active_time), atado a la etapa elegida.
+  useActiveTime(currentStage?.id);
 
   const goToStage = useCallback((stageId) => {
     if (!stages.some((s) => s.id === stageId)) return;
