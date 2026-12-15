@@ -6,7 +6,7 @@ import { computeSimulation, formatArs, formatUcb, formatUsd } from './simulator.
 test('formatea las unidades de la respuesta pública', () => {
   assert.match(formatArs(180_000), /180\.000/);
   assert.equal(formatUcb(12.5), '12,5');
-  assert.equal(formatUsd(52_000), '$52,000');
+  assert.match(formatUsd(52_000), /^US\$\s52\.000$/);
 });
 
 // Mismo escenario que tests/test_public_simulator.py en notry-back: cemento a

@@ -10,8 +10,9 @@ export function formatUcb(value) {
   }).format(value);
 }
 
+// es-AR writes "US$ 12.000": a bare "$12,000" reads as pesos next to the ARS installments.
 export function formatUsd(value) {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('es-AR', {
     style: 'currency', currency: 'USD', maximumFractionDigits: 0,
   }).format(value);
 }
