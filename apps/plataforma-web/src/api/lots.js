@@ -25,6 +25,7 @@ export async function createLot({ apiFetch, createLotForm, loteOwnerId, addActiv
   if (createLotForm.loteo_id) body.loteo_id = createLotForm.loteo_id;
   if (createLotForm.status) body.status = createLotForm.status;
   if (createLotForm.comments?.trim()) body.comments = createLotForm.comments.trim();
+  if (createLotForm.image_urls?.length) body.image_urls = createLotForm.image_urls;
   Object.assign(body, lotDetailsBody(createLotForm, false));
   const res = await apiFetch(`${API_BASE}/lots`, {
     method: 'POST',
@@ -46,6 +47,8 @@ export function lotPatchBody(form) {
     price: form.price === '' ? null : parseFloat(form.price),
     area_m2: form.area_m2 === '' ? null : parseFloat(form.area_m2),
     comments: form.comments?.trim() || null,
+    // An untouched gallery must leave the server list alone. An empty array clears it.
+    ...(form.image_urls !== undefined && { image_urls: form.image_urls }),
     ...lotDetailsBody(form, true),
   };
 }

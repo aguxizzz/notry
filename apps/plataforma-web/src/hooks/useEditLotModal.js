@@ -1,5 +1,5 @@
 // Validates the lot editor and hands accepted changes to the optimistic cache.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { lotPatchBody, patchLot } from '../api/lots';
 import { API_BASE } from '../config';
 import { validateLotForm } from '../ui/forms/lotFields';
@@ -13,6 +13,7 @@ export function useEditLotModal({ apiFetch, orgId, addToast, loteOwnerId, addAct
   const [editLotClosing, setEditLotClosing] = useState(false);
   const [editLotOriginalLoteoId, setEditLotOriginalLoteoId] = useState(null);
   const [editLotHasGeometry, setEditLotHasGeometry] = useState(false);
+  const [photoDetails, setPhotoDetails] = useState({ urls: null, error: false });
 
   const { isUpdating, submit } = useOptimisticMutation({
     orgId,
@@ -29,7 +30,31 @@ export function useEditLotModal({ apiFetch, orgId, addToast, loteOwnerId, addAct
     onError: error => addToast(`No se pudo guardar el lote. ${error.message}`, 'error'),
   });
 
+  useEffect(() => {
+    if (!editingLotId || editLotClosing || isUpdating) return;
+    // El detalle confirma las fotos y trae la geometría que /sync omite.
+    const controller = new AbortController();
+    apiFetch(`${API_BASE}/lots/${editingLotId}`, { signal: controller.signal })
+      .then(fullLot => {
+        if (!controller.signal.aborted) {
+          setPhotoDetails({ urls: fullLot.image_urls ?? [], error: false });
+          setEditLotHasGeometry(
+            (fullLot.coordinates_360?.length > 0) || (fullLot.blueprint_coordinates?.length > 0)
+          );
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPhotoDetails(current => current.urls === null ? { ...current, error: true } : current);
+        }
+      });
+    return () => controller.abort();
+  }, [apiFetch, editingLotId, editLotClosing, isUpdating]);
+
   const openEditLotModal = (lot) => {
+    // Una lista vacía de /sync ya confirma que no hay fotos. Un snapshot anterior puede omitir el campo.
+    const urls = 'image_urls' in lot ? lot.image_urls ?? [] : null;
+    setPhotoDetails({ urls, error: false });
     setEditLotForm({
       name: lot.name || '',
       loteo_id: lot.loteo_id || '',
@@ -45,19 +70,7 @@ export function useEditLotModal({ apiFetch, orgId, addToast, loteOwnerId, addAct
     setEditLotError(null);
     setEditingLotId(lot.id);
     setEditLotOriginalLoteoId(lot.loteo_id || null);
-    // inventoryLots viene de /sync, que usa una proyección liviana sin
-    // coordinates_360/blueprint_coordinates (son arrays pesados que no tiene
-    // sentido pollear cada 60s). Se pide el detalle completo del lote para
-    // saber si tiene geometría dibujada y poder avisar si se pierde al
-    // cambiar de loteo.
     setEditLotHasGeometry(false);
-    apiFetch(`${API_BASE}/lots/${lot.id}`)
-      .then((fullLot) => {
-        setEditLotHasGeometry(
-          (fullLot.coordinates_360?.length > 0) || (fullLot.blueprint_coordinates?.length > 0)
-        );
-      })
-      .catch(() => {});
     setEditLotModalOpen(true);
   };
 
@@ -103,6 +116,8 @@ export function useEditLotModal({ apiFetch, orgId, addToast, loteOwnerId, addAct
     editLotError,
     editLotClosing,
     editLotWillLoseGeometry,
+    editLotPhotos: photoDetails.urls,
+    editLotPhotosError: photoDetails.error,
     openEditLotModal,
     closeEditLotModal,
     saveLotFromModal,

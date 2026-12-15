@@ -80,14 +80,6 @@ export const getLotFields = (loteos = []) => [
     type: 'group',
     fields: [
       {
-        name: 'area_m2',
-        label: 'Área (m²)',
-        type: 'number',
-        step: '0.01',
-        max: MAX_LOT_AREA_M2,
-        placeholder: 'Ej: 500',
-      },
-      {
         name: 'price',
         label: 'Precio',
         type: 'number',
@@ -95,11 +87,40 @@ export const getLotFields = (loteos = []) => [
         max: MAX_LOT_PRICE,
         placeholder: 'Ej: 100000',
       },
+      {
+        name: 'status',
+        label: 'Estado',
+        type: 'select',
+        options: [
+          { value: 'available', label: 'Disponible' },
+          { value: 'reserved', label: 'Reservado' },
+          { value: 'sold', label: 'Vendido' },
+          { value: 'unavailable', label: 'No disponible' },
+        ],
+      },
     ],
   },
   {
+    // Las observaciones van con los datos comerciales para dejar espacio a las fotos.
+    name: 'comments',
+    label: 'Observaciones',
+    type: 'textarea',
+    placeholder: 'Notas u observaciones sobre el lote...',
+    maxLength: MAX_LOT_COMMENTS_LENGTH,
+  },
+  {
+    // Las tres medidas comparten una fila para dejar sitio a las fotos.
     type: 'group',
+    pane: 'secondary',
     fields: [
+      {
+        name: 'area_m2',
+        label: 'Área (m²)',
+        type: 'number',
+        step: '0.01',
+        max: MAX_LOT_AREA_M2,
+        placeholder: 'Ej: 500',
+      },
       {
         name: 'frente',
         label: 'Frente (m)',
@@ -120,6 +141,7 @@ export const getLotFields = (loteos = []) => [
   },
   {
     type: 'group',
+    pane: 'secondary',
     fields: [
       {
         name: 'manzana',
@@ -138,23 +160,5 @@ export const getLotFields = (loteos = []) => [
         ],
       },
     ],
-  },
-  {
-    name: 'status',
-    label: 'Estado',
-    type: 'select',
-    options: [
-      { value: 'available', label: 'Disponible' },
-      { value: 'reserved', label: 'Reservado' },
-      { value: 'sold', label: 'Vendido' },
-      { value: 'unavailable', label: 'No disponible' },
-    ],
-  },
-  {
-    name: 'comments',
-    label: 'Observaciones',
-    type: 'textarea',
-    placeholder: 'Notas u observaciones sobre el lote...',
-    maxLength: MAX_LOT_COMMENTS_LENGTH,
   },
 ];

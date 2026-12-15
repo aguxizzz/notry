@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+// Gallery shared by the viewer loading screen and the lot photo form.
+import React, { useRef, useState } from 'react';
 import { ArrowUp, ArrowDown, X, ImagePlus } from 'lucide-react';
 import './LoadingGalleryField.css';
 
@@ -10,7 +11,11 @@ export const MAX_LOADING_GALLERY = 6;
 const GALLERY_MAX_SIZE = 1600;
 const ACCEPTED = 'image/jpeg,image/png,image/webp';
 
-export default function LoadingGalleryField({ value, onChange, uploadFn, onUploadEvent, label = 'Fotos de la pantalla de carga', hint, kind = 'galeria' }) {
+export default function LoadingGalleryField({
+  value, onChange, uploadFn, onUploadEvent, label = 'Fotos de la pantalla de carga',
+  hint, kind = 'galeria', maxPhotos = MAX_LOADING_GALLERY, showCaptions = true,
+  uploadLabel = 'Foto de carga', onUploadingChange, disabled = false,
+}) {
   const items = value ?? [];
   const inputRef = useRef(null);
   const [pending, setPending] = useState([]); // [{ id, preview }]
@@ -21,26 +26,32 @@ export default function LoadingGalleryField({ value, onChange, uploadFn, onUploa
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
-  useEffect(() => () => pending.forEach(p => URL.revokeObjectURL(p.preview)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const slotsLeft = maxPhotos - items.length - pending.length;
 
-  const slotsLeft = MAX_LOADING_GALLERY - items.length - pending.length;
+  function updateItems(next) {
+    // A second upload can finish before React renders the previous result.
+    itemsRef.current = next;
+    onChange(next);
+  }
 
   async function handleFiles(e) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!files.length) return;
+    if (!files.length || pending.length || disabled) return;
     setError(null);
 
     const accepted = files.slice(0, Math.max(slotsLeft, 0));
     if (accepted.length < files.length) {
-      setError(`Máximo ${MAX_LOADING_GALLERY} fotos: se agregaron ${accepted.length} de ${files.length}.`);
+      setError(`Máximo ${maxPhotos} fotos: se agregaron ${accepted.length} de ${files.length}.`);
     }
+    if (!accepted.length) return;
     const jobs = accepted.map(file => ({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) }));
+    onUploadingChange?.(true);
     setPending(prev => [...prev, ...jobs.map(({ id, preview }) => ({ id, preview }))]);
 
     // En serie para respetar el orden en que se eligieron.
     for (const job of jobs) {
-      onUploadEvent?.({ type: 'start', id: job.id, label: 'Foto de carga' });
+      onUploadEvent?.({ type: 'start', id: job.id, label: uploadLabel });
       try {
         const { url } = await uploadFn(job.file, {
           kind,
@@ -50,7 +61,7 @@ export default function LoadingGalleryField({ value, onChange, uploadFn, onUploa
           onUploadProgress: (percent) =>
             onUploadEvent?.({ type: 'progress', id: job.id, phase: 'uploading', percent: 50 + Math.round(percent / 2) }),
         });
-        onChange([...itemsRef.current, { url, caption: '' }]);
+        updateItems([...itemsRef.current, { url, caption: '' }]);
         onUploadEvent?.({ type: 'complete', id: job.id });
       } catch (err) {
         setError(err.message || 'No se pudo subir la foto');
@@ -60,26 +71,31 @@ export default function LoadingGalleryField({ value, onChange, uploadFn, onUploa
         setPending(prev => prev.filter(p => p.id !== job.id));
       }
     }
+    onUploadingChange?.(false);
   }
 
   const move = (index, delta) => {
     const next = [...items];
     const [item] = next.splice(index, 1);
     next.splice(index + delta, 0, item);
-    onChange(next);
+    updateItems(next);
   };
 
   const setCaption = (index, caption) =>
-    onChange(items.map((item, i) => (i === index ? { ...item, caption } : item)));
+    updateItems(items.map((item, i) => (i === index ? { ...item, caption } : item)));
 
-  const remove = (index) => onChange(items.filter((_, i) => i !== index));
+  const remove = (index) => updateItems(items.filter((_, i) => i !== index));
 
   return (
     <div className="loading-gallery">
-      <div className="loading-gallery__head">
-        <span className="form-label">{label}</span>
-        <span className="loading-gallery__count">{items.length + pending.length} / {MAX_LOADING_GALLERY}</span>
-      </div>
+      {(label || Number.isFinite(maxPhotos)) && (
+        <div className="loading-gallery__head">
+          {label && <span className="form-label">{label}</span>}
+          {Number.isFinite(maxPhotos) && (
+            <span className="loading-gallery__count">{items.length + pending.length} / {maxPhotos}</span>
+          )}
+        </div>
+      )}
       {hint && <p className="form-hint loading-gallery__hint">{hint}</p>}
 
       {(items.length > 0 || pending.length > 0) && (
@@ -88,7 +104,7 @@ export default function LoadingGalleryField({ value, onChange, uploadFn, onUploa
             <li key={item.url} className="loading-gallery__row">
               <span className="loading-gallery__index">{String(index + 1).padStart(2, '0')}</span>
               <img className="loading-gallery__thumb" src={item.url} alt="" loading="lazy" />
-              <input
+              {showCaptions && <input
                 type="text"
                 className="loading-gallery__caption"
                 value={item.caption ?? ''}
@@ -97,15 +113,16 @@ export default function LoadingGalleryField({ value, onChange, uploadFn, onUploa
                 maxLength={120}
                 aria-label={`Leyenda de la foto ${index + 1}`}
                 autoComplete="off"
-              />
+                disabled={disabled}
+              />}
               <div className="loading-gallery__actions">
-                <button type="button" onClick={() => move(index, -1)} disabled={index === 0} title="Subir" aria-label={`Subir foto ${index + 1}`}>
+                <button type="button" onClick={() => move(index, -1)} disabled={disabled || index === 0} title="Subir" aria-label={`Subir foto ${index + 1}`}>
                   <ArrowUp size={14} />
                 </button>
-                <button type="button" onClick={() => move(index, 1)} disabled={index === items.length - 1} title="Bajar" aria-label={`Bajar foto ${index + 1}`}>
+                <button type="button" onClick={() => move(index, 1)} disabled={disabled || index === items.length - 1} title="Bajar" aria-label={`Bajar foto ${index + 1}`}>
                   <ArrowDown size={14} />
                 </button>
-                <button type="button" className="is-danger" onClick={() => remove(index)} title="Quitar" aria-label={`Quitar foto ${index + 1}`}>
+                <button type="button" className="is-danger" onClick={() => remove(index)} disabled={disabled} title="Quitar" aria-label={`Quitar foto ${index + 1}`}>
                   <X size={14} />
                 </button>
               </div>
@@ -125,13 +142,13 @@ export default function LoadingGalleryField({ value, onChange, uploadFn, onUploa
       )}
 
       {slotsLeft > 0 && (
-        <button type="button" className="loading-gallery__add" onClick={() => inputRef.current?.click()} disabled={!uploadFn}>
+        <button type="button" className="loading-gallery__add" onClick={() => inputRef.current?.click()} disabled={!uploadFn || disabled || pending.length > 0}>
           <ImagePlus size={16} />
           {items.length || pending.length ? 'Agregar más fotos' : 'Agregar fotos'}
         </button>
       )}
 
-      {error && <span className="loading-gallery__error">{error}</span>}
+      {error && <span className="loading-gallery__error" role="alert">{error}</span>}
 
       <input ref={inputRef} type="file" accept={ACCEPTED} multiple hidden onChange={handleFiles} />
     </div>

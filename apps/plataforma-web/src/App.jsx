@@ -29,6 +29,7 @@ import { useAuth } from './hooks/useAuth';
 import { useToast } from './hooks/useToast';
 import { useEditLotModal } from './hooks/useEditLotModal';
 import { useCreateLotModal } from './hooks/useCreateLotModal';
+import LotFormModal from './components/modals/LotFormModal';
 import { useEditLoteoModal } from './hooks/useEditLoteoModal';
 import { useCreateLoteoModal } from './hooks/useCreateLoteoModal';
 import { useLoteoServicesModal } from './hooks/useLoteoServicesModal';
@@ -913,7 +914,7 @@ function PlatformApp() {
         addToast={addToast}
       />
 
-      <EditEntityModal
+      <LotFormModal
         isOpen={editLotModal.editLotModalOpen}
         isClosing={editLotModal.editLotClosing}
         title="Editar Lote"
@@ -926,6 +927,10 @@ function PlatformApp() {
         onClose={editLotModal.closeEditLotModal}
         loading={editLotModal.editLotLoading}
         error={editLotModal.editLotError}
+        photos={editLotModal.editLotPhotos}
+        photosError={editLotModal.editLotPhotosError}
+        uploadFn={uploadFn}
+        onUploadEvent={handleUploadEvent}
         warning={
           editLotModal.editLotWillLoseGeometry
             ? 'Este lote ya tiene geometría dibujada (plano y/o panorama 360). Si cambiás el loteo, esos datos se van a perder y vas a tener que volver a dibujarlos en el nuevo loteo.'
@@ -933,7 +938,7 @@ function PlatformApp() {
         }
       />
 
-      <EditEntityModal
+      <LotFormModal
         isOpen={createLotModal.createLotOpen}
         title="Crear Lote"
         fields={getLotFields(inventoryLoteos)}
@@ -945,6 +950,8 @@ function PlatformApp() {
         onClose={createLotModal.closeCreateLotModal}
         loading={createLotModal.createLotLoading}
         error={createLotModal.createLotError}
+        uploadFn={uploadFn}
+        onUploadEvent={handleUploadEvent}
       />
 
       <UploadProgressCard jobs={uploadJobs} />

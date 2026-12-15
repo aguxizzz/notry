@@ -1,4 +1,4 @@
-// Shared loteo form. Editing groups the existing fields into a scrollable two-pane dialog.
+// Shared loteo form. Both modes use the same scrollable two-pane dialog.
 import React, { useRef, useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { Button, Loader } from '../../ui/components';
@@ -44,29 +44,30 @@ export default function LoteoFormModal({
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
 
   const isCreate = mode === 'create';
-  const titleId = isCreate ? 'loteo-create-title' : 'loteo-edit-title';
+  const titleId = `loteo-${mode}-title`;
+  const slugHintId = `loteo-${mode}-slug-hint`;
   const hasCoords =
     formData.latitude !== '' && formData.latitude != null &&
     formData.longitude !== '' && formData.longitude != null;
 
   useEffect(() => {
-    if (!isOpen || (isCreate ? false : isClosing)) return;
+    if (!isOpen || isClosing) return;
     const previousFocus = document.activeElement;
     const focusable = modalRef.current?.querySelectorAll(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
     );
     if (focusable?.length > 0) focusable[0].focus();
-    // The edit dialog remains mounted briefly while its closing animation runs.
-    if (!isCreate) return () => previousFocus?.focus();
-  }, [isOpen, isClosing, isCreate]);
+    // Restore focus when the dialog closes, including when the exit animation starts.
+    return () => previousFocus?.focus();
+  }, [isOpen, isClosing]);
 
   useEffect(() => {
-    if (!isOpen || isCreate || !locationPickerOpen) return;
+    if (!isOpen || !locationPickerOpen) return;
     const trigger = locationButtonRef.current;
     locationPanelRef.current?.querySelector('button')?.focus();
     // Focus can return once React removes inert from the parent dialog.
     return () => trigger?.focus();
-  }, [isOpen, isCreate, locationPickerOpen]);
+  }, [isOpen, locationPickerOpen]);
 
   useEffect(() => {
     const body = scrollBodyRef.current;
@@ -79,7 +80,7 @@ export default function LoteoFormModal({
   const closeLocationPicker = () => setLocationPickerOpen(false);
 
   // The active dialog changes when the map opens, so Tab stays in the top layer.
-  function handleEditKeyDown(event) {
+  function handleKeyDown(event) {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape') {
       event.stopPropagation();
@@ -98,7 +99,7 @@ export default function LoteoFormModal({
     (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
   }
 
-  // Both modes use the same controls and upload callbacks, with a different reading order.
+  // Keep the data and location together in the reading order on narrow screens.
   const dataFields = (
     <>
       <div className="form-group">
@@ -121,13 +122,11 @@ export default function LoteoFormModal({
           value={formData.slug}
           onChange={e => onFieldChange('slug', e.target.value)}
           autoComplete="off"
-          aria-describedby={isCreate ? undefined : 'edit-loteo-slug-hint'}
+          aria-describedby={slugHintId}
         />
-        {!isCreate && (
-          <p className="form-hint" id="edit-loteo-slug-hint">
-            Se usa en el enlace del visor.
-          </p>
-        )}
+        <p className="form-hint" id={slugHintId}>
+          Se usa en el enlace del visor.
+        </p>
       </div>
     </>
   );
@@ -135,7 +134,7 @@ export default function LoteoFormModal({
     <div className="form-group">
       <ImageUploadField
         label="Imagen de portada"
-        layout={isCreate ? undefined : 'card'}
+        layout="card"
         value={formData.image_url}
         thumbnailUrl={formData.thumbnail_url}
         onUpload={({ url, thumbnailUrl, width, height }) => {
@@ -154,8 +153,8 @@ export default function LoteoFormModal({
   const planField = (
     <div className="form-group">
       <ImageUploadField
-        label={isCreate ? 'Blueprint' : 'Plano (blueprint)'}
-        layout={isCreate ? undefined : 'card'}
+        label="Plano (blueprint)"
+        layout="card"
         value={formData.blueprint_url}
         thumbnailUrl={formData.blueprint_thumbnail_url}
         onUpload={({ url, thumbnailUrl }) => {
@@ -196,6 +195,7 @@ export default function LoteoFormModal({
           variant="outline"
           size="sm"
           onClick={() => setLocationPickerOpen(true)}
+          disabled={loading || isClosing}
         >
           Seleccionar ubicación
         </Button>
@@ -211,52 +211,44 @@ export default function LoteoFormModal({
 
   return (
     <div
-      className={isCreate ? 'modal-overlay' : `modal-overlay loteo-edit-overlay${isClosing ? ' modal-overlay--closing' : ''}`}
-      onClick={isCreate || (!loading && !isClosing) ? onClose : undefined}
-      onKeyDown={isCreate ? undefined : handleEditKeyDown}
+      className={`modal-overlay modal-overlay--form${isClosing ? ' modal-overlay--closing' : ''}`}
+      onClick={loading || isClosing ? undefined : onClose}
+      onKeyDown={handleKeyDown}
     >
       <div
         ref={modalRef}
-        className={isCreate ? 'modal-card modal-card--wide' : 'modal-card loteo-edit'}
+        className="modal-card modal-form modal-form--panes loteo-edit"
         onClick={e => e.stopPropagation()}
         aria-labelledby={titleId}
-        aria-modal={!isCreate && locationPickerOpen ? undefined : true}
-        inert={!isCreate && locationPickerOpen ? true : undefined}
+        aria-modal={locationPickerOpen ? undefined : true}
+        inert={locationPickerOpen}
         role="dialog"
       >
-        {isCreate ? (
-          <h3 className="modal-title" id={titleId}>Nuevo Loteo</h3>
-        ) : (
-          <header className="loteo-edit__header">
-            <div>
-              <h3 id={titleId}>Editar loteo</h3>
-              <p className="form-hint" title={formData.name}>{formData.name}</p>
-            </div>
-            <button type="button" className="loteo-edit__close" aria-label="Cerrar" onClick={onClose} disabled={loading}>
-              <X size={18} aria-hidden="true" />
-            </button>
-          </header>
-        )}
+        <header className="modal-form__header">
+          <div>
+            <h3 id={titleId}>{isCreate ? 'Nuevo loteo' : 'Editar loteo'}</h3>
+            {!isCreate && <p className="form-hint" title={formData.name}>{formData.name}</p>}
+          </div>
+          <button type="button" className="modal-form__close" aria-label="Cerrar" onClick={onClose} disabled={loading}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
         <form onSubmit={onSubmit}>
-          {isCreate ? (
-            <>{dataFields}{coverField}{planField}{galleryField}{locationField}{errorMessage}</>
-          ) : (
-            <div className="loteo-edit__body" ref={scrollBodyRef}>
-              <div className="loteo-edit__panes">
-                <section className="loteo-edit__pane" aria-labelledby="loteo-edit-data">
-                  <h4 id="loteo-edit-data">Datos del loteo</h4>
-                  {dataFields}
-                  {locationField}
-                </section>
-                <section className="loteo-edit__pane loteo-edit__media" aria-labelledby="loteo-edit-media">
-                  <h4 id="loteo-edit-media">Imágenes del visor</h4>
-                  <div className="loteo-edit__image-pair">{coverField}{planField}</div>
-                  {galleryField}
-                </section>
-              </div>
-              {errorMessage}
+          <div className="modal-form__body" ref={scrollBodyRef}>
+            <div className="modal-form__panes">
+              <section className="modal-form__pane loteo-edit__pane" aria-labelledby={`loteo-${mode}-data`}>
+                <h4 id={`loteo-${mode}-data`}>Datos del loteo</h4>
+                {dataFields}
+                {locationField}
+              </section>
+              <section className="modal-form__pane modal-form__media loteo-edit__pane loteo-edit__media" aria-labelledby={`loteo-${mode}-media`}>
+                <h4 id={`loteo-${mode}-media`}>Imágenes del visor</h4>
+                <div className="loteo-edit__image-pair">{coverField}{planField}</div>
+                {galleryField}
+              </section>
             </div>
-          )}
+            {errorMessage}
+          </div>
           <div className="modal-footer">
             <Button
               type="button"

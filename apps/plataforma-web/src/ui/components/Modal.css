@@ -72,7 +72,7 @@
   border-radius: var(--radius-lg);
   padding: var(--space-md) var(--space-lg) var(--space-md);
   width: 100%;
-  max-width: 420px;
+  max-width: var(--modal-card-width, 420px);
   box-shadow: var(--shadow-offset);
 }
 
@@ -99,6 +99,185 @@
 
 .modal-card--wide {
   max-width: 520px;
+}
+
+/* Form dialogs share the same viewport limits and keep their actions in view. */
+.modal-overlay--form {
+  --modal-form-inset: clamp(var(--space-sm), 3vh, var(--space-lg));
+  --modal-form-touch: 44px;
+  padding:
+    max(var(--modal-form-inset), env(safe-area-inset-top))
+    max(var(--modal-form-inset), env(safe-area-inset-right))
+    max(var(--modal-form-inset), env(safe-area-inset-bottom))
+    max(var(--modal-form-inset), env(safe-area-inset-left));
+  height: 100vh;
+  height: 100dvh;
+  bottom: auto;
+  background: var(--color-overlay-bg);
+}
+
+.modal-card.modal-form {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-xl);
+}
+
+.modal-form > form {
+  /* The fields can shrink and scroll while the footer keeps its natural height. */
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.modal-form__header,
+.modal-form .modal-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-inline: var(--page-gutter);
+}
+
+.modal-form__header {
+  flex-shrink: 0;
+  justify-content: space-between;
+  padding-block: var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.modal-form__header > div { min-width: 0; }
+
+.modal-form__header h3 {
+  margin: 0;
+  font: var(--weight-bold) clamp(var(--text-lg), 3vw, var(--text-xl))/var(--leading-title) var(--font-primary);
+  letter-spacing: var(--tracking-title);
+}
+
+.modal-form__close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--modal-form-touch);
+  height: var(--modal-form-touch);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.modal-form__close:hover:not(:disabled) {
+  background: var(--hover-outline-bg);
+  border-color: var(--hover-surface-border);
+}
+
+.modal-form__close:focus-visible {
+  outline: 2px solid var(--accent-dark);
+  outline-offset: 1px;
+}
+
+.modal-form__close:disabled { opacity: .5; cursor: default; }
+
+.modal-form__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-dark) transparent;
+  scroll-padding-block: var(--space-xs);
+}
+
+.modal-form__fields {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.modal-form__fields .form-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+}
+
+.modal-form__fields > .form-group { margin-top: 0; }
+
+.modal-form__row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.modal-form__pane {
+  min-width: 0;
+  padding: var(--space-md) var(--page-gutter) var(--space-lg);
+}
+
+.modal-form--panes { --modal-card-width: 63rem; }
+
+.modal-form__pane > h4 {
+  margin: 0 0 var(--space-md);
+  font: var(--weight-bold) var(--type-section-title)/1.2 var(--font-primary);
+  letter-spacing: -.025em;
+}
+
+.modal-form__fields + h4 { margin-top: var(--space-md); }
+
+.modal-form__media {
+  background: var(--color-surface-subtle);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Keep data before photos in reading order when the panes stack. */
+@media (min-width: 46rem) {
+  .modal-form__panes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .modal-form__panes--balanced { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modal-form__media { border-top: 0; border-left: 1px solid var(--color-border); }
+}
+
+.modal-form__pane .form-group input:not([type='file']),
+.modal-form__fields .select-trigger {
+  min-height: var(--modal-form-touch);
+  font-size: 1rem;
+}
+
+.modal-form .status-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal-form__body > .status-message {
+  margin: var(--space-sm) var(--page-gutter);
+}
+
+.modal-form .modal-footer {
+  justify-content: flex-end;
+  margin-top: 0;
+  padding-block: var(--space-sm);
+}
+
+.modal-form .modal-footer .btn-sm { --btn-h: var(--modal-form-touch); }
+
+@media (max-width: 35rem) {
+  .modal-overlay--form { padding: 0; }
+  .modal-card.modal-form { max-width: none; height: 100%; border-radius: 0; }
+  .modal-form__header { padding-block: max(var(--space-sm), env(safe-area-inset-top)) var(--space-sm); }
+  .modal-form .modal-footer { padding-bottom: max(var(--space-sm), env(safe-area-inset-bottom)); }
+
+  .modal-form__header, .modal-form__pane, .modal-form .modal-footer {
+    padding-left: max(var(--page-gutter), env(safe-area-inset-left));
+    padding-right: max(var(--page-gutter), env(safe-area-inset-right));
+  }
+
+  .modal-form .modal-footer .btn-sm { --btn-px: var(--space-xs); flex: 1; }
+  .modal-form .modal-footer-actions { flex: 1; }
+}
+
+@media (max-height: 28rem) {
+  .modal-form__header { padding-block: max(6px, env(safe-area-inset-top)) 6px; }
+  .modal-form .modal-footer { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
 }
 
 /* Delete Confirmation Modal */

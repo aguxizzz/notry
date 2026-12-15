@@ -1,12 +1,16 @@
-import { useEffect, useRef } from 'react';
-import { Loader, Button } from './index';
+// Renders field-driven forms for lots and prospects using the shared scrollable dialog layout.
+import { useEffect, useId, useRef } from 'react';
+import { X } from 'lucide-react';
+import Button from './Button';
 import Select from './Select';
+import './Modal.css';
 
 export default function EditEntityModal({
   isOpen,
   isClosing,
   title,
   fields,
+  secondaryFields = [],
   formData,
   onFormChange,
   onSubmit,
@@ -17,9 +21,12 @@ export default function EditEntityModal({
   secondaryActions = [],
   submitLabel = 'Guardar',
   wide = false,
+  media,
 }) {
   const modalRef = useRef(null);
+  const scrollBodyRef = useRef(null);
   const previousActiveElementRef = useRef(null);
+  const titleId = useId();
 
   useEffect(() => {
     if (isOpen && !isClosing) {
@@ -49,39 +56,54 @@ export default function EditEntityModal({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    // Show validation and save errors even in a short viewport.
+    const body = scrollBodyRef.current;
+    if (error && body) body.scrollTop = body.scrollHeight;
+  }, [error]);
+
   if (!isOpen) return null;
 
   return (
     <div
-      className={`modal-overlay${isClosing ? ' modal-overlay--closing' : ''}`}
-      onClick={onClose}
+      className={`modal-overlay modal-overlay--form${isClosing ? ' modal-overlay--closing' : ''}`}
+      onClick={loading || isClosing ? undefined : onClose}
     >
       <div
         ref={modalRef}
-        className={`modal-card${wide ? ' modal-card--wide' : ''}`}
+        className={`modal-card modal-form${wide ? ' modal-card--wide' : ''}${media ? ' modal-form--panes' : ''}`}
         onClick={e => e.stopPropagation()}
         aria-modal="true"
         role="dialog"
-        aria-labelledby="modal-title"
+        aria-labelledby={titleId}
       >
-        <h3 className="modal-title" id="modal-title">{title}</h3>
+        <header className="modal-form__header">
+          <h3 id={titleId}>{title}</h3>
+          <button type="button" className="modal-form__close" aria-label="Cerrar" onClick={onClose} disabled={loading || isClosing}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
         <form onSubmit={onSubmit}>
-          {fields.map((field, idx) => {
-            if (field.type === 'group') {
-              if (field.fields.length === 1) {
-                return renderField(field.fields[0], formData, onFormChange);
-              }
-              return (
-                <div key={idx} className="form-row-2">
-                  {field.fields.map(f => renderField(f, formData, onFormChange))}
+          <div className="modal-form__body" ref={scrollBodyRef}>
+            <div className={media ? 'modal-form__panes modal-form__panes--balanced' : undefined}>
+              <div className="modal-form__pane">
+                <div className="modal-form__fields">
+                  {/* Keep the geometry warning close to the selector near the top. */}
+                  {warning && <div className="status-message warning" role="alert">{warning}</div>}
+                  {renderFieldRows(fields, formData, onFormChange)}
                 </div>
-              );
-            }
-            return renderField(field, formData, onFormChange, idx);
-          })}
-
-          {warning && <div className="status-message warning">{warning}</div>}
-          {error && <div className="status-message error">{error}</div>}
+              </div>
+              {media && (
+                <div className="modal-form__pane modal-form__media">
+                  <div className="modal-form__fields">
+                    {renderFieldRows(secondaryFields, formData, onFormChange)}
+                  </div>
+                  {media}
+                </div>
+              )}
+            </div>
+            {error && <div className="status-message error" role="alert">{error}</div>}
+          </div>
 
           <div className="modal-footer">
             {secondaryActions.length > 0 && (
@@ -107,14 +129,14 @@ export default function EditEntityModal({
                 variant="outline"
                 size="sm"
                 onClick={onClose}
-                disabled={loading}
+                disabled={loading || isClosing}
               >
                 Cancelar
               </Button>
               <Button
                 type="submit"
                 size="sm"
-                disabled={loading}
+                disabled={loading || isClosing}
                 loading={loading}
               >
                 {submitLabel}
@@ -125,6 +147,19 @@ export default function EditEntityModal({
       </div>
     </div>
   );
+}
+
+// Render both panes with the same inputs and allow an explicit three-field row.
+function renderFieldRows(fields, formData, onFormChange) {
+  return fields.map((field, index) => {
+    if (field.type !== 'group') return renderField(field, formData, onFormChange);
+    if (field.fields.length === 1) return renderField(field.fields[0], formData, onFormChange);
+    return (
+      <div key={index} className={field.fields.length === 3 ? 'modal-form__row-3' : 'form-row-2'}>
+        {field.fields.map(item => renderField(item, formData, onFormChange))}
+      </div>
+    );
+  });
 }
 
 const NUMBER_INPUT_ALLOWED_CONTROL_KEYS = [
