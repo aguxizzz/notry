@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ArrowUpRight, CircleCheck, Info, MapPinned, Minus, Plus } from 'lucide-react';
-import { API_BASE, VISOR_URL, fetchSimulatorConfig, fetchSimulatorConfigBySlug } from './api/simulator.js';
-import { computeSimulation, formatArs, formatMonthYear, formatUcb } from './simulator.js';
+import { API_BASE, VISOR_URL } from './api/simulator.js';
+import { useSimulatorConfig } from './hooks/useSimulatorConfig.js';
+import { useSimulatorState } from './hooks/useSimulatorState.js';
+import { createQueryClient } from './queryClient.js';
+import { computeSimulation, formatArs, formatMonthYear, formatUcb, monthlyRange, writingSchedule } from './simulator.js';
 
-const MIN_MONTHLY = 80_000;
-const MAX_MONTHLY = 500_000;
-const STEP_MONTHLY = 10_000;
 const PROJECT_ID = import.meta.env.VITE_NOTRY_PROJECT_ID;
 // Deploy multi-proyecto: /<slug> resuelve el proyecto en runtime contra el backend.
 // Sin slug en la URL, cae al proyecto fijo del deploy (compatibilidad con el modo mono-proyecto).
@@ -26,57 +27,38 @@ function MonthInput({ value, onChange }) {
   );
 }
 
-function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
-  // The recording frame supplies the project because its URL is shared by several scenes.
+function Simulator({ projectSlug, onFrameStatus }) {
   const hasProjectIdentity = Boolean(projectSlug || PROJECT_ID);
-  const [monthlyArs, setMonthlyArs] = useState(180_000);
-  const [downPaymentArs, setDownPaymentArs] = useState(0);
-  const [planId, setPlanId] = useState(null);
-  const [project, setProject] = useState(null);
-  const [configurationError, setConfigurationError] = useState(hasProjectIdentity ? null : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.');
-  const [isLoadingConfiguration, setIsLoadingConfiguration] = useState(hasProjectIdentity);
+  const configQuery = useSimulatorConfig({ projectSlug, projectId: PROJECT_ID });
+  const project = configQuery.data ?? null;
+  const { selection, dispatch } = useSimulatorState(project);
+  const configurationError = hasProjectIdentity
+    ? configQuery.error?.message ?? null
+    : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.';
+  // isPending also covers the automatic retries: the error screen only shows after the last one.
+  const isLoadingConfiguration = hasProjectIdentity && configQuery.isPending;
 
+  // Values from the selection, not the raw state: a shared link may carry amounts out of range.
+  const { monthlyArs = 0, downPaymentArs = 0, planId = null } = selection ?? {};
+  const range = useMemo(() => (project ? monthlyRange(project) : null), [project]);
   const simulation = useMemo(
     () => (project && planId ? computeSimulation(project, { monthlyArs, downPaymentArs, planId }) : null),
     [project, planId, monthlyArs, downPaymentArs],
   );
   const leadLot = simulation?.candidates[0] ?? null;
-  const monthlyProgress = ((monthlyArs - MIN_MONTHLY) / (MAX_MONTHLY - MIN_MONTHLY)) * 100;
+  const monthlyProgress = range ? ((monthlyArs - range.min) / (range.max - range.min)) * 100 : 0;
   const writingThresholdUcb = leadLot?.writingThresholdUcb ?? null;
   const writingProgress = simulation && leadLot
     ? Math.min(100, (simulation.downPaymentUcb / writingThresholdUcb) * 100)
     : null;
   const writingRemainingUcb = writingProgress == null ? null : Math.max(0, writingThresholdUcb - simulation.downPaymentUcb);
-  const monthsToWritingThreshold = writingRemainingUcb != null && leadLot?.installmentUcb
-    ? Math.ceil(writingRemainingUcb / leadLot.installmentUcb)
-    : null;
-  const estimatedWritingDate = monthsToWritingThreshold > 0
-    ? new Date(new Date().setMonth(new Date().getMonth() + monthsToWritingThreshold))
-    : null;
+  const writing = leadLot ? writingSchedule(leadLot, simulation.downPaymentUcb) : null;
 
+  // Once per project, not on every background refetch of the same config.
+  const projectId = project?.id;
   useEffect(() => {
-    if (!hasProjectIdentity) {
-      return undefined;
-    }
-
-    const controller = new AbortController();
-    const loadConfig = projectSlug
-      ? fetchSimulatorConfigBySlug(projectSlug, { signal: controller.signal })
-      : fetchSimulatorConfig(PROJECT_ID, { signal: controller.signal });
-    loadConfig
-      .then((configuration) => {
-        setProject(configuration);
-        setPlanId(configuration.plans[0]?.id ?? null);
-        window.parent?.postMessage({ type: 'notry:simulator-ready', projectId: configuration.id }, '*');
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError') setConfigurationError(error.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoadingConfiguration(false);
-      });
-    return () => controller.abort();
-  }, [hasProjectIdentity, projectSlug]);
+    if (projectId) window.parent?.postMessage({ type: 'notry:simulator-ready', projectId }, '*');
+  }, [projectId]);
 
   useEffect(() => {
     if (isLoadingConfiguration) return;
@@ -88,7 +70,8 @@ function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
     return <main className="simulator-shell"><section className="simulator"><div className="panel empty-result"><h1>Preparando simulador…</h1><p>Estamos consultando la configuración comercial del proyecto.</p></div></section></main>;
   }
 
-  if (configurationError || !project) {
+  // A failed background refetch keeps the last config: only a first load without data is an error.
+  if (!project) {
     return <main className="simulator-shell"><section className="simulator"><div className="panel empty-result"><Info size={22} /><h1>No pudimos iniciar el simulador.</h1><p>{configurationError || 'El proyecto no está disponible.'}</p></div></section></main>;
   }
 
@@ -158,15 +141,15 @@ function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
                     id="monthly"
                     className="range"
                     type="range"
-                    min={MIN_MONTHLY}
-                    max={MAX_MONTHLY}
-                    step={STEP_MONTHLY}
+                    min={range.min}
+                    max={range.max}
+                    step={range.step}
                     value={monthlyArs}
                     style={{ '--range-progress': `${monthlyProgress}%` }}
-                    onChange={(event) => setMonthlyArs(Number(event.target.value))}
+                    onChange={(event) => dispatch({ type: 'setMonthly', value: Number(event.target.value) })}
                   />
                 </div>
-                <div className="range-labels"><span>{formatArs(MIN_MONTHLY)}</span><span>{formatArs(MAX_MONTHLY)}</span></div>
+                <div className="range-labels"><span>{formatArs(range.min)}</span><span>{formatArs(range.max)}</span></div>
                 <p className="unit-copy">{simulation ? <>Hoy equivale a <strong>{formatUcb(simulation.monthlyUcb)} UCB</strong> por mes.</> : 'Calculando capacidad en UCB…'}</p>
               </div>
             </div>
@@ -176,9 +159,9 @@ function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
               <div className="step-content">
                 <label>¿Querés sumar un anticipo?</label>
                 <div className="downpayment-row">
-                  <button type="button" className="icon-button" aria-label="Reducir anticipo" onClick={() => setDownPaymentArs(Math.max(0, downPaymentArs - 50_000))}><Minus size={16} /></button>
-                  <MonthInput value={downPaymentArs} onChange={setDownPaymentArs} />
-                  <button type="button" className="icon-button" aria-label="Aumentar anticipo" onClick={() => setDownPaymentArs(downPaymentArs + 50_000)}><Plus size={16} /></button>
+                  <button type="button" className="icon-button" aria-label="Reducir anticipo" onClick={() => dispatch({ type: 'setDownPayment', value: downPaymentArs - 50_000 })}><Minus size={16} /></button>
+                  <MonthInput value={downPaymentArs} onChange={(value) => dispatch({ type: 'setDownPayment', value })} />
+                  <button type="button" className="icon-button" aria-label="Aumentar anticipo" onClick={() => dispatch({ type: 'setDownPayment', value: downPaymentArs + 50_000 })}><Plus size={16} /></button>
                 </div>
                 {writingProgress != null ? (
                   <div className="writing-threshold">
@@ -206,7 +189,7 @@ function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
                         className={`plan${selected ? ' is-selected' : ''}`}
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => setPlanId(plan.id)}
+                        onClick={() => dispatch({ type: 'setPlan', planId: plan.id })}
                       >
                         <strong>{plan.installments} cuotas</strong>
                         <span>{plan.years} años de financiación</span>
@@ -234,13 +217,13 @@ function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
                   <div><span>Aporte inicial</span><strong>{formatArs(downPaymentArs)}</strong><small>{writingProgress == null ? 'referencia para tu consulta' : `${formatUcb(writingProgress)}% del umbral económico`}</small></div>
                   <div><span>Lotes disponibles</span><strong>{simulation.candidates.length}</strong><small>para conversar con un asesor</small></div>
                 </div>
-                {monthsToWritingThreshold != null && (
+                {writing && (
                   <div className="writing-estimate">
                     <span>Fecha estimada de escrituración</span>
-                    {monthsToWritingThreshold > 0 ? (
+                    {writing.months > 0 ? (
                       <>
-                        <strong>{formatMonthYear(estimatedWritingDate)}</strong>
-                        <small>a este ritmo, en {monthsToWritingThreshold} {monthsToWritingThreshold === 1 ? 'mes' : 'meses'}</small>
+                        <strong>{formatMonthYear(writing.date)}</strong>
+                        <small>a este ritmo, en {writing.months} {writing.months === 1 ? 'mes' : 'meses'}</small>
                       </>
                     ) : (
                       <>
@@ -264,6 +247,17 @@ function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
         </div>
       </section>
     </main>
+  );
+}
+
+/** Entry point for the deploy and for showcase, which mounts it directly: the query provider lives here. */
+function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
+  const [queryClient] = useState(createQueryClient);
+  // The recording frame supplies the project because its URL is shared by several scenes.
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Simulator projectSlug={projectSlug} onFrameStatus={onFrameStatus} />
+    </QueryClientProvider>
   );
 }
 

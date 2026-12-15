@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { computeSimulation, formatArs, formatUcb, formatUsd } from './simulator.js';
+import {
+  cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, formatArs,
+  formatUcb, formatUsd, monthlyRange, writingSchedule,
+} from './simulator.js';
 
 test('formatea las unidades de la respuesta pública', () => {
   assert.match(formatArs(180_000), /180\.000/);
@@ -28,6 +31,7 @@ test('un lote es compatible cuando la cuota entra en la capacidad mensual', () =
   assert.equal(result.candidates.length, 1);
   assert.equal(result.candidates[0].totalUcb, 1000);
   assert.equal(result.candidates[0].installmentUcb, 10);
+  assert.equal(result.candidates[0].installmentArs, 120_000);
   assert.equal(result.candidates[0].writingThresholdUcb, 100);
 });
 
@@ -40,4 +44,68 @@ test('el anticipo reduce la cuota financiada', () => {
   const result = computeSimulation(project, { monthlyArs: 180_000, downPaymentArs: 2_400_000, planId: '120' });
   assert.equal(result.downPaymentUcb, 200);
   assert.equal(result.candidates[0].installmentUcb, 8);
+});
+
+// Two lots on the same rates: 1.000 and 2.000 UCB.
+const twoLots = {
+  ...project,
+  name: 'Paseo Berlín',
+  lots: [
+    { id: 'a', name: 'Lote 1', sector: 'Mitte', area: 400, listPriceUsd: 12_000 },
+    { id: 'b', name: 'Lote 2', sector: 'Linden', area: null, listPriceUsd: 24_000 },
+  ],
+};
+
+test('el tope del slider es la cuota del lote más caro en el plazo más corto, redondeada', () => {
+  // $24.000.000 / 50 cuotas = $480.000 → redondeado a $500.000.
+  assert.deepEqual(monthlyRange(twoLots), { min: 0, max: 500_000, step: 10_000 });
+});
+
+test('el slider no queda en 0..0 sin lotes ni plazos', () => {
+  assert.equal(monthlyRange({ ...twoLots, lots: [], plans: [] }).max, 50_000);
+});
+
+test('el anticipo tiene como tope el precio del lote más caro', () => {
+  assert.equal(downPaymentCap(twoLots), 24_000_000);
+  assert.equal(downPaymentCap({ ...twoLots, lots: [] }), 0);
+});
+
+test('la opción más barata trae la cuota justa para alcanzarla', () => {
+  const option = cheapestOption(twoLots, { downPaymentArs: 0, planId: '120' });
+  assert.equal(option.lot.id, 'a');
+  assert.equal(option.monthlyArs, 120_000);
+  assert.equal(cheapestOption(twoLots, { downPaymentArs: 0, planId: 'no-existe' }), null);
+});
+
+test('los filtros vacíos no filtran y un lote sin superficie no pasa un mínimo', () => {
+  assert.equal(filterLots(twoLots.lots, {}).length, 2);
+  assert.deepEqual(filterLots(twoLots.lots, { sector: 'Linden' }).map((lot) => lot.id), ['b']);
+  assert.deepEqual(filterLots(twoLots.lots, { minArea: 300 }).map((lot) => lot.id), ['a']);
+  assert.deepEqual(filterLots(twoLots.lots, { maxPriceUsd: 20_000 }).map((lot) => lot.id), ['a']);
+});
+
+test('la escrituración cae el día 1 del mes en que se alcanza el umbral', () => {
+  // Umbral 100 UCB, cuota 10 UCB → 10 meses. El 31 de enero no debe saltar a marzo.
+  const lot = { writingThresholdUcb: 100, installmentUcb: 10 };
+  const { months, date } = writingSchedule(lot, 0, new Date(2026, 0, 31));
+  assert.equal(months, 10);
+  assert.deepEqual([date.getFullYear(), date.getMonth(), date.getDate()], [2026, 10, 1]);
+});
+
+test('con el umbral cubierto o pago de contado no hay fecha por esperar', () => {
+  assert.deepEqual(writingSchedule({ writingThresholdUcb: 100, installmentUcb: 10 }, 150), { months: 0, date: null });
+  assert.deepEqual(writingSchedule({ writingThresholdUcb: 100, installmentUcb: 0 }, 50), { months: 0, date: null });
+});
+
+test('el mensaje de consulta resume la simulación', () => {
+  const [lot] = computeSimulation(twoLots, { monthlyArs: 500_000, downPaymentArs: 0, planId: '120' }).candidates.slice(-1);
+  const message = consultationMessage(twoLots, lot, { downPaymentArs: 0, plan: twoLots.plans[0] });
+  assert.match(message, /Lote 1 de Mitte, Paseo Berlín \(400 m²\)/);
+  assert.match(message, /100 cuotas de 10 UCB/);
+});
+
+test('si el anticipo cubre el lote, el mensaje habla de contado por el precio, no por el anticipo', () => {
+  const [lot] = computeSimulation(twoLots, { monthlyArs: 0, downPaymentArs: 20_000_000, planId: '120' }).candidates;
+  const message = consultationMessage(twoLots, lot, { downPaymentArs: 20_000_000, plan: twoLots.plans[0] });
+  assert.match(message, /pago de contado por \$\s12\.000\.000/);
 });

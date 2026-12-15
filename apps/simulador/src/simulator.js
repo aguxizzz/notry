@@ -1,3 +1,6 @@
+// Pure money math and formatting for the simulator: everything the UI derives from the
+// project config and the buyer's choices. No React and no window, so node --test runs it.
+
 export function formatArs(value) {
   return new Intl.NumberFormat('es-AR', {
     style: 'currency', currency: 'ARS', maximumFractionDigits: 0,
@@ -35,10 +38,85 @@ export function computeSimulation(project, { monthlyArs, downPaymentArs, planId 
       const totalUcb = (lot.listPriceUsd * project.usdRateArs) / project.cementRateArs;
       const financedUcb = Math.max(totalUcb - downPaymentUcb, 0);
       const installmentUcb = financedUcb / plan.installments;
-      return { ...lot, totalUcb, installmentUcb, writingThresholdUcb: (totalUcb * project.writingThresholdPercent) / 100 };
+      // Pesos at today's cement price: only a reference, each due date uses that month's price.
+      const installmentArs = installmentUcb * project.cementRateArs;
+      return { ...lot, totalUcb, installmentUcb, installmentArs, writingThresholdUcb: (totalUcb * project.writingThresholdPercent) / 100 };
     })
     .filter((lot) => lot.installmentUcb <= monthlyUcb)
     .sort((a, b) => b.listPriceUsd - a.listPriceUsd);
 
   return { plan, monthlyUcb, downPaymentUcb, candidates };
+}
+
+const MONTHLY_STEP = 10_000;
+// The slider ceiling is rounded up to this, so its label reads as a round amount.
+const MONTHLY_CEILING_ROUNDING = 50_000;
+
+export function lotPriceArs(project, lot) {
+  return lot.listPriceUsd * project.usdRateArs;
+}
+
+/**
+ * Bounds of the monthly slider: from $0 (cash buyers) to what the priciest lot costs per month
+ * on the shortest plan without a down payment. It ignores the chosen plan on purpose, so the
+ * ceiling stays put when the buyer switches terms.
+ */
+export function monthlyRange(project) {
+  const shortest = Math.min(...project.plans.map((plan) => plan.installments));
+  const priciest = Math.max(0, ...project.lots.map((lot) => lotPriceArs(project, lot)));
+  const ceiling = shortest > 0 && Number.isFinite(shortest)
+    ? Math.ceil(priciest / shortest / MONTHLY_CEILING_ROUNDING) * MONTHLY_CEILING_ROUNDING
+    : 0;
+  // Never collapse to a 0..0 slider, even for a project without lots or plans.
+  return { min: 0, max: Math.max(ceiling, MONTHLY_CEILING_ROUNDING), step: MONTHLY_STEP };
+}
+
+/** A down payment above the priciest lot buys nothing more, so the input stops there. */
+export function downPaymentCap(project) {
+  return Math.max(0, ...project.lots.map((lot) => lotPriceArs(project, lot)));
+}
+
+/**
+ * Cheapest lot on the chosen plan and down payment, with the monthly amount that reaches it.
+ * Shown when the budget fits no lot. Null when there are no lots or the plan doesn't exist.
+ */
+export function cheapestOption(project, { downPaymentArs, planId }) {
+  // An unlimited budget lists every lot; candidates are sorted by descending price.
+  const { candidates } = computeSimulation(project, { monthlyArs: Infinity, downPaymentArs, planId });
+  const lot = candidates.at(-1);
+  return lot ? { lot, monthlyArs: Math.ceil(lot.installmentArs) } : null;
+}
+
+/**
+ * List filters: `sector`, `minArea` (m²) and `maxPriceUsd`. Empty values don't filter.
+ * A lot without a known area never passes a minimum-area filter.
+ */
+export function filterLots(lots, { sector, minArea, maxPriceUsd } = {}) {
+  return lots.filter((lot) => (!sector || lot.sector === sector)
+    && (!minArea || (lot.area != null && lot.area >= minArea))
+    && (!maxPriceUsd || lot.listPriceUsd <= maxPriceUsd));
+}
+
+/**
+ * When the buyer reaches the writing threshold with this candidate: `months` from now and the
+ * month it happens (`date`, null if it's already reached). A cash purchase reaches it on day one.
+ */
+export function writingSchedule(lot, downPaymentUcb, today = new Date()) {
+  const remainingUcb = Math.max(0, lot.writingThresholdUcb - downPaymentUcb);
+  const months = remainingUcb && lot.installmentUcb ? Math.ceil(remainingUcb / lot.installmentUcb) : 0;
+  if (!months) return { months: 0, date: null };
+  // Day 1 first: adding months to the 31st would skip into the next month.
+  const date = new Date(today.getFullYear(), today.getMonth() + months, 1);
+  return { months, date };
+}
+
+/** Message the buyer sends to the sales team (WhatsApp or copied), with what they simulated. */
+export function consultationMessage(project, lot, { downPaymentArs, plan }) {
+  const appliedArs = Math.min(lotPriceArs(project, lot), downPaymentArs);
+  const place = [lot.sector, project.name].filter(Boolean).join(', ');
+  const area = lot.area ? ` (${lot.area} m²)` : '';
+  const payment = lot.installmentUcb
+    ? `un anticipo de ${formatArs(appliedArs)} y ${plan.installments} cuotas de ${formatUcb(lot.installmentUcb)} UCB (${formatArs(lot.installmentArs)} a valores de hoy)`
+    : `un pago de contado por ${formatArs(appliedArs)}`;
+  return `Hola, me interesa el ${lot.name} de ${place}${area}. Simulé ${payment}. ¿Me confirmarían disponibilidad y condiciones?`;
 }
