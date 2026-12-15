@@ -10,7 +10,6 @@ const PROJECT_ID = import.meta.env.VITE_NOTRY_PROJECT_ID;
 // Deploy multi-proyecto: /<slug> resuelve el proyecto en runtime contra el backend.
 // Sin slug en la URL, cae al proyecto fijo del deploy (compatibilidad con el modo mono-proyecto).
 const PROJECT_SLUG = window.location.pathname.split('/').filter(Boolean)[0] || null;
-const HAS_PROJECT_IDENTITY = Boolean(PROJECT_SLUG || PROJECT_ID);
 
 function MonthInput({ value, onChange }) {
   return (
@@ -27,13 +26,15 @@ function MonthInput({ value, onChange }) {
   );
 }
 
-function App() {
+function App({ projectSlug = PROJECT_SLUG, onFrameStatus } = {}) {
+  // The recording frame supplies the project because its URL is shared by several scenes.
+  const hasProjectIdentity = Boolean(projectSlug || PROJECT_ID);
   const [monthlyArs, setMonthlyArs] = useState(180_000);
   const [downPaymentArs, setDownPaymentArs] = useState(0);
   const [planId, setPlanId] = useState(null);
   const [project, setProject] = useState(null);
-  const [configurationError, setConfigurationError] = useState(HAS_PROJECT_IDENTITY ? null : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.');
-  const [isLoadingConfiguration, setIsLoadingConfiguration] = useState(HAS_PROJECT_IDENTITY);
+  const [configurationError, setConfigurationError] = useState(hasProjectIdentity ? null : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.');
+  const [isLoadingConfiguration, setIsLoadingConfiguration] = useState(hasProjectIdentity);
 
   const simulation = useMemo(
     () => (project && planId ? computeSimulation(project, { monthlyArs, downPaymentArs, planId }) : null),
@@ -54,13 +55,13 @@ function App() {
     : null;
 
   useEffect(() => {
-    if (!HAS_PROJECT_IDENTITY) {
+    if (!hasProjectIdentity) {
       return undefined;
     }
 
     const controller = new AbortController();
-    const loadConfig = PROJECT_SLUG
-      ? fetchSimulatorConfigBySlug(PROJECT_SLUG, { signal: controller.signal })
+    const loadConfig = projectSlug
+      ? fetchSimulatorConfigBySlug(projectSlug, { signal: controller.signal })
       : fetchSimulatorConfig(PROJECT_ID, { signal: controller.signal });
     loadConfig
       .then((configuration) => {
@@ -75,7 +76,13 @@ function App() {
         if (!controller.signal.aborted) setIsLoadingConfiguration(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [hasProjectIdentity, projectSlug]);
+
+  useEffect(() => {
+    if (isLoadingConfiguration) return;
+    if (project) onFrameStatus?.('ready');
+    else onFrameStatus?.('error', configurationError);
+  }, [isLoadingConfiguration, project, configurationError, onFrameStatus]);
 
   if (isLoadingConfiguration) {
     return <main className="simulator-shell"><section className="simulator"><div className="panel empty-result"><h1>Preparando simulador…</h1><p>Estamos consultando la configuración comercial del proyecto.</p></div></section></main>;
