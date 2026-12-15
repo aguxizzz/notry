@@ -218,6 +218,8 @@ function ProspectosTable({ prospectos, filteredProspectos, onEditProspect, onDel
   const [expandedProspectId, setExpandedProspectId] = useState(null);
   const [sheetProspect, setSheetProspect] = useState(null);
   const mode = useRowActionsMode();
+  // Las celdas que abarcan toda la fila cuentan sólo las columnas visibles.
+  const columnCount = mode === 'inline' ? 7 : mode === 'accordion' ? 3 : 1;
   const baseData = filteredProspectos ?? prospectos;
   const { sort, handleSort, sorted, pageData, fillerRows, page, setPage, totalPages, total } =
     useTableSort(baseData, PROSPECT_SORT_ACCESSORS, { perPage: PROSPECTS_PER_PAGE });
@@ -257,7 +259,7 @@ function ProspectosTable({ prospectos, filteredProspectos, onEditProspect, onDel
 
   return (
     <div className="inventory-table-wrapper">
-      <table className="inventory-table">
+      <table className="inventory-table contacts-table">
         <caption className="sr-only">Lista de prospectos</caption>
         <thead>
           <tr>
@@ -273,7 +275,7 @@ function ProspectosTable({ prospectos, filteredProspectos, onEditProspect, onDel
         <tbody>
           {total === 0 ? (
             <tr>
-              <td colSpan={7} className="td-empty-row">No se encontraron prospectos.</td>
+              <td colSpan={columnCount} className="td-empty-row">No se encontraron prospectos.</td>
             </tr>
           ) : (
             <>
@@ -329,10 +331,10 @@ function ProspectosTable({ prospectos, filteredProspectos, onEditProspect, onDel
                     className="row-clickable"
                     onClick={(e) => handleRowClick(e, p)}
                   >
-                    <td colSpan={7} className="td-card">
+                    <td colSpan={columnCount} className="td-card">
                       <div className="row-card">
                         <div className="row-card-head">
-                          <span className="row-card-title">{p.name}</span>
+                          <span className="row-card-title" title={p.name}>{p.name}</span>
                           {categoryBadge}
                         </div>
                         <div className="row-detail-list">
@@ -367,11 +369,11 @@ function ProspectosTable({ prospectos, filteredProspectos, onEditProspect, onDel
                   onClick={(e) => handleRowClick(e, p)}
                   {...editableRowProps(mode, p.name, () => onEditProspect(p))}
                 >
-                  <td className="td-name">{p.name}</td>
-                  <td className="td-muted td-secondary">{p.email || '—'}</td>
-                  <td className="td-muted td-secondary">{p.phone || '—'}</td>
+                  <td className="td-name td-truncate" title={p.name}>{p.name}</td>
+                  <td className="td-muted td-secondary td-truncate" title={p.email || undefined}>{p.email || '—'}</td>
+                  <td className="td-muted td-secondary td-truncate" title={p.phone || undefined}>{p.phone || '—'}</td>
                   <td className="td-nowrap">{categoryBadge}</td>
-                  <td className="td-muted td-secondary td-nowrap">
+                  <td className="td-muted td-secondary td-truncate" title={ORIGIN_DISPLAY[p.origin]}>
                     {ORIGIN_DISPLAY[p.origin] ?? '—'}
                   </td>
                   <td className="td-muted">{lastContactNode}</td>
@@ -395,7 +397,7 @@ function ProspectosTable({ prospectos, filteredProspectos, onEditProspect, onDel
                 </tr>
                 {mode === 'accordion' && (
                   <tr className="row-actions-expand">
-                    <td colSpan={7}>
+                    <td colSpan={columnCount}>
                       <div className="row-actions-drawer" data-open={expandedProspectId === p.id}>
                         <div className="row-actions-drawer-inner">
                           <div className="row-actions-drawer-content">
@@ -444,7 +446,7 @@ function ProspectosTable({ prospectos, filteredProspectos, onEditProspect, onDel
             })}
             {Array.from({ length: fillerRows }).map((_, i) => (
               <tr key={`filler-${i}`} className="table-filler-row" aria-hidden="true">
-                <td colSpan={7}>&nbsp;</td>
+                <td colSpan={columnCount} />
               </tr>
             ))}
             </>

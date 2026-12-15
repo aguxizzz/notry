@@ -27,6 +27,8 @@
 .inventory-table {
   width: 100%;
   border-collapse: collapse;
+  /* Los encabezados determinan el ancho aunque cambien las filas visibles. */
+  table-layout: fixed;
 }
 
 .inventory-table thead tr {
@@ -46,10 +48,6 @@
 .inventory-table tbody tr {
   border-bottom: 1px solid var(--border-color);
   transition: background 0.15s ease;
-}
-
-.inventory-table tbody tr:last-child {
-  border-bottom: none;
 }
 
 .inventory-table tbody tr:hover {
@@ -88,6 +86,13 @@
   font-weight: 700;
 }
 
+/* Sólo texto plano: los botones y los paneles de detalle quedan libres. */
+.td-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .td-muted {
   color: var(--text-muted) !important;
   font-size: var(--text-base) !important;
@@ -107,18 +112,18 @@
 
 /* ── Filas de relleno ──
    Reservan el alto de las filas faltantes para que el pager no suba en la
-   última página. Alto igual al de una fila real (--btn-height-sm, el de los
-   botones de acción); content-box porque un <td> con el reset box-sizing:
-   border-box metería el padding dentro del alto y achicaría la fila. */
-.inventory-table tbody tr.table-filler-row {
-  border-bottom: none;
+   última página. El borde transparente conserva el espacio del separador. */
+.inventory-table-wrapper .inventory-table tr.table-filler-row[aria-hidden="true"] {
+  border-bottom: 1px solid transparent;
 }
-.inventory-table tbody tr.table-filler-row:hover {
+.inventory-table-wrapper .inventory-table tr.table-filler-row[aria-hidden="true"]:hover {
   background: transparent;
 }
-.table-filler-row td {
+
+/* El alto reservado corresponde al contenido, aparte del padding de la vista. */
+.inventory-table :is(.row-clickable > td:not(.td-card), .table-filler-row > td, .cob-contract-table-row > td) {
   box-sizing: content-box;
-  height: var(--btn-height-sm);
+  height: var(--table-row-content-height, var(--btn-height-sm));
 }
 
 /* ── Acciones responsive ──────────────────────────────────────────────
@@ -130,15 +135,11 @@
    - <768px ("drawer"): abre un RowActionsSheet (bottom sheet) en vez de
      expandir la fila, que en una pantalla angosta queda muy apretada. */
 @media (max-width: 1379px) {
-  /* !important: ActionBtn.css define `.td-actions { display: flex }` sin media
-     query y se carga después de este archivo (import a nivel de componente vs.
-     import global en index.css), así que gana el cascade por orden de fuente
-     a igual especificidad si no se fuerza acá. */
-  .td-actions,
+  .inventory-table .td-actions,
   .th-actions,
   .td-links,
   .th-links {
-    display: none !important;
+    display: none;
   }
 }
 
@@ -169,10 +170,19 @@
    de 3 clases a propósito: ActionBtn.css se carga después y si no pisaría el
    fondo de .action-btn.delete/.edit. */
 .inventory-table .td-actions {
-  justify-content: flex-end;
+  /* Mantener una celda real para que respete el ancho de su encabezado. */
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-size: 0;
+}
+
+.inventory-table .td-actions > .action-btn + .action-btn {
+  margin-left: var(--space-xs);
 }
 
 .inventory-table .td-actions .action-btn {
+  vertical-align: middle;
   background: transparent;
   color: var(--text-muted);
   opacity: 0;
@@ -235,7 +245,8 @@
    fantasma entre filas que antes no existía (el <tr> no se montaba). El
    borde de cierre real se agrega en `.row-actions-drawer-content` sólo
    mientras el panel está abierto. */
-.inventory-table tbody tr.row-actions-expand {
+/* El selector también gana sobre los bordes que aplica cada vista. */
+.inventory-table-wrapper .inventory-table tr.row-actions-expand {
   border-bottom: none;
 }
 
@@ -299,6 +310,8 @@
 
 .row-detail-value {
   min-width: 0;
+  /* Los nombres y correos largos se pueden leer completos al abrir la fila. */
+  overflow-wrap: anywhere;
   color: var(--text-main);
   text-align: right;
 }
@@ -422,6 +435,11 @@
 
 .th-sort-btn:hover {
   color: var(--text-main);
+}
+
+/* Reservar el mismo lugar para la flecha ascendente, descendente o inactiva. */
+.th-sort-btn svg {
+  flex: none;
 }
 
 .th-sortable.is-sorted .th-sort-btn {

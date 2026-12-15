@@ -1,11 +1,5 @@
 /* ── Action Buttons ── */
-/* Actions column */
-.td-actions {
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
+/* The table owns the actions column layout in table.css. */
 
 .action-btn {
   display: inline-flex;

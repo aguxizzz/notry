@@ -1,3 +1,4 @@
+// Searchable contract list. Opening a row shows the full payment details.
 import { ArrowRight, CalendarDays, Plus, WalletCards } from 'lucide-react';
 import {
   Button,
@@ -8,6 +9,7 @@ import {
   TablePager,
 } from '../../ui/components';
 import { useTableSort } from '../../hooks/useTableSort';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import {
   contractProgress,
   contractState,
@@ -59,15 +61,15 @@ function ContractTableRow({ item, onOpen }) {
       aria-label={`Abrir contrato de ${lot?.name || 'lote'} con ${prospect?.name || 'comprador'}`}
     >
       <td className="cob-contract-lot">
-        <strong>{lot?.name || 'Lote sin identificar'}</strong>
-        <span>{lot?.loteo_name || 'Loteo sin identificar'}</span>
+        <strong title={lot?.name}>{lot?.name || 'Lote sin identificar'}</strong>
+        <span title={lot?.loteo_name}>{lot?.loteo_name || 'Loteo sin identificar'}</span>
       </td>
       <td className="cob-contract-buyer">
         <div className="cob-contract-buyer-inner">
           <span className="cob-avatar" aria-hidden="true">{initials(prospect?.name)}</span>
           <div className="cob-contract-buyer-copy">
-            <strong>{prospect?.name || 'Comprador sin identificar'}</strong>
-            <span>{prospect?.phone || prospect?.email || 'Sin contacto'}</span>
+            <strong title={prospect?.name}>{prospect?.name || 'Comprador sin identificar'}</strong>
+            <span title={prospect?.phone || prospect?.email}>{prospect?.phone || prospect?.email || 'Sin contacto'}</span>
           </div>
         </div>
       </td>
@@ -105,6 +107,10 @@ export default function ContractsTable({
   onOpen,
   onCreate,
 }) {
+  // Match the columns hidden in CobranzasView.css so spanning rows fill the table.
+  const hideProgress = useMediaQuery('(max-width: 1220px)');
+  const hideDue = useMediaQuery('(max-width: 1056px)');
+  const columnCount = 6 - Number(hideProgress) - Number(hideDue);
   const { sort, handleSort, pageData, fillerRows, page, setPage, totalPages, total } = useTableSort(
     contracts,
     SORT_ACCESSORS,
@@ -159,7 +165,7 @@ export default function ContractsTable({
           <tbody>
             {total === 0 ? (
               <tr>
-                <td colSpan={6} className="td-empty-row">
+                <td colSpan={columnCount} className="td-empty-row">
                   <WalletCards size={25} />
                   <strong>{hasContracts ? 'No encontramos coincidencias' : 'Todavía no hay contratos'}</strong>
                   <span>
@@ -182,7 +188,7 @@ export default function ContractsTable({
                 ))}
                 {Array.from({ length: fillerRows }).map((_, index) => (
                   <tr key={`filler-${index}`} className="table-filler-row" aria-hidden="true">
-                    <td colSpan={6}>&nbsp;</td>
+                    <td colSpan={columnCount} />
                   </tr>
                 ))}
               </>

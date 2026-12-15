@@ -369,6 +369,7 @@
   gap: 8px;
   margin-bottom: 7px;
   font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .cob-contract-progress span {
@@ -432,18 +433,20 @@
 
 .cob-contract-table {
   min-width: 930px;
+  /* Dos líneas de datos, también en las filas de relleno del paginador. */
+  --table-row-content-height: 42px;
 }
 
-.cob-contract-table th:nth-child(1),
-.cob-contract-table td:nth-child(1) { width: 18%; }
-.cob-contract-table th:nth-child(2),
-.cob-contract-table td:nth-child(2) { width: 22%; }
-.cob-contract-table th:nth-child(3),
-.cob-contract-table td:nth-child(3) { width: 17%; }
-.cob-contract-table th:nth-child(4),
-.cob-contract-table td:nth-child(4) { width: 22%; }
-.cob-contract-table th:nth-child(5),
-.cob-contract-table td:nth-child(5) { width: 15%; }
+/* Estado recibe el espacio restante. La flecha conserva su propia columna. */
+.cob-contract-table th:nth-child(1) { width: 18%; }
+.cob-contract-table th:nth-child(2) { width: 22%; }
+.cob-contract-table th:nth-child(3) { width: 17%; }
+.cob-contract-table th:nth-child(4) { width: 22%; }
+.cob-contract-table th:last-child { width: 54px; }
+
+.cob-contract-table :is(th, .th-sort-btn, td) {
+  padding-inline: var(--space-sm);
+}
 
 .cob-contract-table .cob-contract-table-row {
   cursor: pointer;
@@ -461,7 +464,6 @@
 }
 
 .cob-contract-action {
-  width: 18px;
   color: color-mix(in srgb, var(--cob-muted) 60%, transparent);
   text-align: right;
 }
@@ -809,7 +811,8 @@
 
 .cob-installment-row {
   display: grid;
-  grid-template-columns: 72px 1.1fr 1.15fr 104px 128px;
+  /* Las dos columnas flexibles se alinean entre filas aunque varíe el monto. */
+  grid-template-columns: 72px minmax(0, 1.1fr) minmax(0, 1.15fr) 104px 128px;
   gap: var(--space-sm);
   align-items: center;
   min-height: 51px;
@@ -879,6 +882,10 @@
 .cob-installment-amount {
   font-family: var(--font-primary);
   font-weight: var(--weight-medium);
+}
+
+.cob-installment-amount {
+  overflow-wrap: anywhere;
 }
 
 .cob-installment-amount strong,
@@ -1728,10 +1735,6 @@
     overflow-x: auto;
   }
 
-  .cob-contract-table {
-    min-width: 900px;
-  }
-
   .cob-detail-layout.has-payment {
     grid-template-columns: 1fr;
   }
@@ -1755,6 +1758,10 @@
   .cob-contract-table {
     min-width: 760px;
   }
+
+  .cob-contract-table th:nth-child(1) { width: 23%; }
+  .cob-contract-table th:nth-child(2) { width: 29%; }
+  .cob-contract-table th:nth-child(4) { width: 24%; }
 }
 
 /* Mismo criterio que Avance: el detalle del contrato ya muestra la próxima
@@ -1768,6 +1775,9 @@
   .cob-contract-table {
     min-width: 560px;
   }
+
+  .cob-contract-table th:nth-child(1) { width: 32%; }
+  .cob-contract-table th:nth-child(2) { width: 36%; }
 }
 
 @media (max-width: 900px) {
@@ -1793,19 +1803,6 @@
 }
 
 @media (max-width: 720px) {
-  /* Lista de contratos en celular: quedan lote, comprador y estado; avance y
-     próximo pago se ven al abrir el contrato. */
-  .cob-contract-table .cob-th-progress,
-  .cob-contract-table .cob-th-due,
-  .cob-contract-table .cob-contract-progress,
-  .cob-contract-table .cob-contract-due {
-    display: none;
-  }
-  .cob-contract-table th:nth-child(n),
-  .cob-contract-table td:nth-child(n) {
-    width: auto;
-  }
-
   .cob-detail-header,
   .cob-create-header {
     align-items: stretch;

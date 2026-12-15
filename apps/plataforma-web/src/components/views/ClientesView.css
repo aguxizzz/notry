@@ -25,6 +25,36 @@
   padding: 0;
 }
 
+/* Nombre recibe el espacio sobrante. Categoría y fecha tienen sitio para
+   sus etiquetas, incluida la acción Registrar cuando aparece en escritorio. */
+.contacts-table th:nth-child(2) { width: 15%; }
+.contacts-table th:nth-child(3) { width: 114px; }
+.contacts-table th:nth-child(4) { width: 168px; }
+.contacts-table th:nth-child(5) { width: 12%; }
+.contacts-table th:nth-child(6) { width: 222px; }
+.contacts-table .th-actions { width: 150px; }
+
+@media (min-width: 1380px) {
+  .contacts-table { min-width: 1040px; }
+}
+
+@media (min-width: 768px) and (max-width: 1379px) {
+  .contacts-table th:nth-child(4),
+  .contacts-table th:nth-child(6) { width: 33%; }
+}
+
+@media (min-width: 768px) and (max-width: 1000px) {
+  /* Con el sidebar abierto, el espacio justo sigue alcanzando para el badge. */
+  .contacts-table { min-width: 490px; }
+  .clientes-shell .contacts-table :is(.th-sort-btn, .td-nowrap, .td-muted) {
+    padding-inline: var(--space-sm);
+  }
+}
+
+@media (max-width: 767px) {
+  .contacts-table thead { display: none; }
+}
+
 .clientes-shell .inventory-table thead th {
   background: var(--cli-subtle);
   padding: 11px var(--space-md);
@@ -488,8 +518,7 @@
   }
 }
 
-/* Estructura base de .inventory-table (incl. row-highlight, td-name, td-muted,
-   td-empty-row) → ui/components/table.css. .td-actions → ActionBtn.css. */
+/* Estructura y acciones de .inventory-table → ui/components/table.css. */
 
 .last-contact-cell {
   display: flex;
@@ -545,6 +574,7 @@
 .last-contact-register {
   display: inline-flex;
   align-items: center;
+  margin-left: auto;
   gap: 4px;
   min-height: var(--btn-height-sm);
   padding: 0 var(--space-xs);

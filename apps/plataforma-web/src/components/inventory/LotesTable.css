@@ -1,57 +1,38 @@
-/* LotesTable — estilos específicos de la tabla principal de lotes: filas de
-   relleno (reservan alto en la última página para que el pager no salte).
-   Los avatares de prospectos viven en ProspectAvatars.css. El resto de la
-   tabla usa estilos compartidos en ui/components/table.css. */
+/* LotesTable — anchos de columnas para el inventario de lotes.
+   La altura de fila y la paginación usan la base compartida en table.css. */
 
-/* Filas de relleno: reservan el alto de 10 filas en la última página para que
-   el pager no salte. Invisibles: sin borde, sin hover, sin contenido.
-   El borde se anula en el <tr> (no en el <td>): con border-collapse, un borde
-   "none" en la celda pierde contra el "1px solid" heredado del <tr> genérico
-   (gana el más ancho, no el más específico), así que hay que pisarlo al mismo
-   nivel. La altura se fija igual a la de una fila real (--btn-height-sm, la
-   de los botones de acción) para que el pager no suba al haber menos filas. */
-.inventario-shell .inventory-table tbody tr.lot-filler-row {
-  border-bottom: none;
-}
-/* Misma razón de especificidad que el borde: la regla genérica de hover
-   (línea de abajo, `tbody tr:hover`) tiene tantas clases como esta pero un
-   tipo de elemento más, así que gana por specificity a menos que se iguale
-   aquí agregando `tbody tr` también. */
-.inventario-shell .inventory-table tbody tr.lot-filler-row:hover {
-  background: transparent;
-}
-/* `height` en un <td> con box-sizing:border-box (reset global) cuenta el
-   padding adentro del alto, achicando el contenido real. Las filas de datos
-   nunca fijan `height` (su alto sale del contenido + padding, sin importar
-   box-sizing), así que acá hay que volver a content-box para que el cálculo
-   sea padding + alto, igual que en una fila real. */
-.inventario-shell .lot-filler-row td {
-  box-sizing: content-box;
-  height: var(--btn-height-sm);
+/* Área, estado y controles tienen espacio reservado. Nombre y loteo
+   comparten el ancho restante, incluso si traen códigos sin espacios. */
+.lotes-table th:nth-child(2) { width: 10%; }
+.lotes-table th:nth-child(3) { width: 13%; }
+/* Estado incluye el ancho de «No disponible» y el padding de la celda. */
+.lotes-table th:nth-child(4) { width: 144px; }
+.lotes-table th:nth-child(6) { width: 136px; }
+.lotes-table th:nth-child(7) { width: 11%; }
+.lotes-table .th-actions { width: 144px; }
+
+.inventario-shell .inventory-table.lotes-table thead th,
+.inventario-shell .inventory-table.lotes-table .th-sort-btn,
+.inventario-shell .inventory-table.lotes-table tbody td:not(.td-card, .td-empty-row) {
+  padding-inline: var(--space-sm);
 }
 
-/* ── Compactación responsive ────────────────────────────────────────────
-   Bajo 1379px (con o sin sidebar) las 5 columnas que quedan (Nombre, Área,
-   Precio, Estado, Loteo) con el padding de escritorio (32px por lado) y el
-   badge de 92px sumaban ~730px de mínimo, más de lo disponible: el wrapper
-   scrolleaba en horizontal y Estado/Loteo quedaban fuera de vista. Se achica
-   el padding lateral y el badge para que la tabla encoge en vez de scrollear. */
-@media (max-width: 1379px) {
-  .inventario-shell .inventory-table.lotes-table thead th.th-sortable .th-sort-btn,
-  .inventario-shell .inventory-table.lotes-table tbody td:not(.td-card):not(.td-empty-row) {
-    padding-left: var(--space-sm);
-    padding-right: var(--space-sm);
-  }
-  /* Nombres sin espacios (códigos tipo "lote0001aa") no se parten solos y
-     fijaban el ancho mínimo de la columna. */
-  .inventario-shell .lotes-table .td-name,
-  .inventario-shell .lotes-table .td-loteo {
-    overflow-wrap: anywhere;
-  }
+/* Una etiqueta de estado larga debe conservar el alto de la fila. */
+.inventario-shell .lotes-table .badge {
+  white-space: nowrap;
+}
+
+@media (min-width: 1380px) {
+  .lotes-table { min-width: 1000px; }
+}
+
+@media (min-width: 768px) and (max-width: 1379px) {
+  .lotes-table { min-width: 520px; }
+  .lotes-table th:nth-child(2) { width: 76px; }
+  .lotes-table th:nth-child(3) { width: 96px; }
+
   .inventario-shell .lotes-table .badge {
     min-width: 0;
-    padding-left: var(--space-sm);
-    padding-right: var(--space-sm);
   }
 }
 

@@ -15,6 +15,8 @@ export default function LoteosTable({ loteos, filteredLoteos, projects, loading,
   const [expandedLoteoId, setExpandedLoteoId] = useState(null);
   const [sheetLoteo, setSheetLoteo] = useState(null);
   const mode = useRowActionsMode();
+  // Los encabezados de sección cubren el ancho de las columnas visibles.
+  const columnCount = mode === 'inline' ? 5 : mode === 'accordion' ? 3 : 1;
   const data = filteredLoteos ?? loteos;
   const rows = buildLoteoRows(data, projects);
   return (
@@ -40,27 +42,27 @@ export default function LoteosTable({ loteos, filteredLoteos, projects, loading,
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="td-empty-row">No se encontraron loteos.</td>
+                <td colSpan={columnCount} className="td-empty-row">No se encontraron loteos.</td>
               </tr>
             ) : (
               rows.map(row => {
                 if (row.variant === 'section-gap') {
                   return (
                     <tr key={row.key} className="loteo-section-gap" aria-hidden="true">
-                      <td colSpan={7} />
+                      <td colSpan={columnCount} />
                     </tr>
                   );
                 }
                 if (row.variant === 'section-header') {
                   return (
                     <tr key={row.key} className={`loteo-section-row is-${row.kind}`}>
-                      <td colSpan={7} className="td-section-header">
+                      <td colSpan={columnCount} className="td-section-header">
                         <div className="section-header-inner">
                           <span className="section-header-kicker">
                             {row.kind === 'project' && <Layers size={12} aria-hidden="true" />}
                             {row.kind === 'project' ? 'Proyecto' : row.label}
                           </span>
-                          {row.kind === 'project' && <span className="section-header-name">{row.label}</span>}
+                          {row.kind === 'project' && <span className="section-header-name td-truncate" title={row.label}>{row.label}</span>}
                           <span className="section-header-count">
                             {row.count} {row.count === 1 ? 'loteo' : 'loteos'}
                           </span>

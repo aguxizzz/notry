@@ -81,10 +81,10 @@ export default function LoteoRow({ row, mode, isExpanded, onToggleExpand, onOpen
   if (mode === 'drawer') {
     return (
       <tr className={rowClass.join(' ')} onClick={handleRowClick}>
-        <td colSpan={7} className="td-card">
+        <td className="td-card">
           <div className="row-card">
             <div className="row-card-head">
-              <span className="row-card-title">{loteo.name}</span>
+              <span className="row-card-title" title={loteo.name}>{loteo.name}</span>
             </div>
             <div className="row-card-cta">
               <button
@@ -115,7 +115,7 @@ export default function LoteoRow({ row, mode, isExpanded, onToggleExpand, onOpen
       onClick={handleRowClick}
       {...editableRowProps(mode, loteo.name, () => onEditLoteo(loteo))}
     >
-      <td className="td-name">{loteo.name}</td>
+      <td className="td-name td-truncate" title={loteo.name}>{loteo.name}</td>
       <td className="td-secondary">
         {loteo.image_url ? (
           <button
@@ -222,7 +222,7 @@ export default function LoteoRow({ row, mode, isExpanded, onToggleExpand, onOpen
     </tr>
     {mode === 'accordion' && (
       <tr className="row-actions-expand">
-        <td colSpan={7}>
+        <td colSpan={3}>
           <div className="row-actions-drawer" data-open={isExpanded}>
             <div className="row-actions-drawer-inner">
               <div className="row-actions-drawer-content">

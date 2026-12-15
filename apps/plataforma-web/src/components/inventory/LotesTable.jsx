@@ -20,6 +20,8 @@ export default function LotesTable({ lots, filteredLots, onEditLot, onDeleteLot,
   const [expandedLotId, setExpandedLotId] = useState(null);
   const [sheetLot, setSheetLot] = useState(null);
   const mode = useRowActionsMode();
+  // El estado vacío, las tarjetas y el acordeón abarcan las columnas visibles.
+  const columnCount = mode === 'inline' ? 8 : mode === 'accordion' ? 5 : 1;
   const baseData = filteredLots ?? lots;
   const { sort, handleSort, pageData, fillerRows, page, setPage, totalPages, total } =
     useTableSort(baseData, LOT_SORT_ACCESSORS, { perPage: LOTS_PER_PAGE });
@@ -72,7 +74,7 @@ export default function LotesTable({ lots, filteredLots, onEditLot, onDeleteLot,
         <tbody>
           {total === 0 ? (
             <tr>
-              <td colSpan={8} className="td-empty-row">No se encontraron lotes.</td>
+              <td colSpan={columnCount} className="td-empty-row">No se encontraron lotes.</td>
             </tr>
           ) : (
             <>
@@ -106,10 +108,10 @@ export default function LotesTable({ lots, filteredLots, onEditLot, onDeleteLot,
                     className="row-clickable"
                     onClick={(e) => handleRowClick(e, lot)}
                   >
-                    <td colSpan={8} className="td-card">
+                    <td colSpan={columnCount} className="td-card">
                       <div className="row-card">
                         <div className="row-card-head">
-                          <span className="row-card-title">{lot.name}</span>
+                          <span className="row-card-title" title={lot.name}>{lot.name}</span>
                           {statusBadge}
                         </div>
                         <div className="row-detail-list">
@@ -147,11 +149,11 @@ export default function LotesTable({ lots, filteredLots, onEditLot, onDeleteLot,
                   onClick={(e) => handleRowClick(e, lot)}
                   {...editableRowProps(mode, lot.name, () => onEditLot(lot))}
                 >
-                  <td className="td-name">{lot.name}</td>
-                  <td>{areaText}</td>
-                  <td>{priceText}</td>
+                  <td className="td-name td-truncate" title={lot.name}>{lot.name}</td>
+                  <td className="td-truncate" title={areaText}>{areaText}</td>
+                  <td className="td-truncate" title={priceText}>{priceText}</td>
                   <td>{statusBadge}</td>
-                  <td className="td-loteo">{lot.loteo_name}</td>
+                  <td className="td-loteo td-truncate" title={lot.loteo_name}>{lot.loteo_name}</td>
                   <td className="td-secondary">{prospectosNode}</td>
                   <td className="td-secondary">{notasNode}</td>
                   <td className="td-actions">
@@ -174,7 +176,7 @@ export default function LotesTable({ lots, filteredLots, onEditLot, onDeleteLot,
                 </tr>
                 {mode === 'accordion' && (
                   <tr className="row-actions-expand">
-                    <td colSpan={8}>
+                    <td colSpan={columnCount}>
                       <div className="row-actions-drawer" data-open={expandedLotId === lot.id}>
                         <div className="row-actions-drawer-inner">
                           <div className="row-actions-drawer-content">
@@ -212,8 +214,8 @@ export default function LotesTable({ lots, filteredLots, onEditLot, onDeleteLot,
               );
             })}
             {Array.from({ length: fillerRows }).map((_, i) => (
-              <tr key={`filler-${i}`} className="lot-filler-row" aria-hidden="true">
-                <td colSpan={8}>&nbsp;</td>
+              <tr key={`filler-${i}`} className="table-filler-row" aria-hidden="true">
+                <td colSpan={columnCount} />
               </tr>
             ))}
             </>

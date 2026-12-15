@@ -3,15 +3,14 @@
    NO está scopeado bajo .inventario-shell porque la tabla puede reusarse fuera
    del shell de inventario (ej. si después se mueve a otra vista). */
 
-/* Layout: las acciones viven en un inner wrapper para no romper border-collapse.
-   La regla td-actions es display:flex (genérica en table.css) que rompe el
-   border-collapse de las filas agrupadas; restauramos table-cell acá y movemos
-   el flex a un wrapper interno (mismo patrón que td-links / loteo-link-actions). */
-.loteos-table .td-actions {
-  display: table-cell;
-  vertical-align: middle;
-  text-align: right; /* equivale al justify-content: flex-end de las otras tablas */
-}
+/* Cada grupo de botones tiene su ancho aun si el loteo no tiene imágenes. */
+.loteos-table th:nth-child(2) { width: 136px; }
+.loteos-table th:nth-child(3) { width: 146px; }
+.loteos-table .th-links { width: 190px; }
+.loteos-table .th-actions { width: 220px; }
+.loteos-table .th-tablet-link { width: 140px; }
+
+.loteos-table .loteo-link-actions { vertical-align: middle; }
 
 /* Entre 768 y 1379px table.css oculta Acciones, Links y las columnas
    secundarias (Imagen/Blueprint). En Loteos, Visor y Editor son lo que más se
@@ -27,6 +26,10 @@
   .loteos-table .th-tablet-link {
     display: table-cell;
   }
+}
+
+@media (max-width: 767px) {
+  .loteos-table thead { display: none; }
 }
 
 /* Secciones: cada bloque abre con una franja de encabezado (proyecto en tono
@@ -54,6 +57,7 @@
 }
 .section-header-kicker {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
@@ -72,6 +76,7 @@
   color: var(--text-main);
 }
 .section-header-count {
+  flex-shrink: 0;
   padding: 1px 9px;
   border-radius: 999px;
   font-size: var(--text-xs);

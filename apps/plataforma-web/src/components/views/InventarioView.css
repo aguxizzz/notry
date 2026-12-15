@@ -481,9 +481,6 @@
   color: var(--color-text);
 }
 
-/* td-actions uses display:flex which removes it from table-cell formatting and
-   breaks border-collapse for group rows. Restore table-cell here and move flex
-   to an inner wrapper (same pattern as td-links / loteo-link-actions). */
 /* .loteos-table*, .loteo-section-*, .td-section-header, .section-header-*,
    .row-card-cta* → inventory/LoteosTable.css */
 
@@ -594,15 +591,6 @@
 .inventario-shell .inventory-table-wrapper {
   padding: 0;
 }
-
-/* Filas de relleno: reservan el alto de 10 filas en la última página para que
-   el pager no salte. Invisibles: sin borde, sin hover, sin contenido.
-   El borde se anula en el <tr> (no en el <td>): con border-collapse, un borde
-   "none" en la celda pierde contra el "1px solid" heredado del <tr> genérico
-   (gana el más ancho, no el más específico), así que hay que pisarlo al mismo
-   nivel. La altura se fija igual a la de una fila real (--btn-height-sm, la
-   de los botones de acción) para que el pager no suba al haber menos filas. */
-/* .lot-filler-row → inventory/LotesTable.css */
 
 /* ── Paginador de la tabla de lotes ── */
 /* Pager → estilo base compartido (.table-pager en ui/components/table.css). */
