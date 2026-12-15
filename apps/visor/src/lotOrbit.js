@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { annId, annStatus, annPoints, STATUS_COLORS } from './lotData.js';
 import './lotOrbit.css';
 import { perfMark, perfTime } from './perfTrace.js';
+import { badgeShrink } from './panoramaBadgeLayer.js';
 
 // La altura del dron solo fija la unidad de la escena: con suelo plano todo
 // escala junto, así que no cambia lo que se ve.
@@ -103,6 +104,8 @@ export function markersToOrbitPins(markers) {
         anchor: marker.anchor ?? 'center',
         className: marker.className ?? '',
         opacity: Number(marker.style?.opacity ?? 1),
+        // Lot width/height at the chip (texture px), so the copy shrinks like the WebGL chip.
+        room: marker.data?.lotBadge?.room ?? null,
       };
     });
 }
@@ -612,10 +615,17 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
       }
       fragment.appendChild(el);
       const [x, y] = def.pixel;
+      const toDir = (px, py) => dirFromAngles((px / pano.fullWidth - 0.5) * Math.PI * 2, (0.5 - py / pano.fullHeight) * Math.PI);
+      const room = def.room && def.size ? def.room : null;
       pins.push({
         def,
         el,
-        dir: dirFromAngles((x / pano.fullWidth - 0.5) * Math.PI * 2, (0.5 - y / pano.fullHeight) * Math.PI),
+        dir: toDir(x, y),
+        // Ends of the lot's horizontal and vertical chords through the chip.
+        roomDirs: room && [
+          toDir(x - room.w / 2, y), toDir(x + room.w / 2, y),
+          toDir(x, y - room.h / 2), toDir(x, y + room.h / 2),
+        ],
         shift: def.anchor.startsWith('bottom') ? '-100%' : '-50%',
         shown: null,
       });
@@ -625,6 +635,28 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
 
   const pinWorld = new THREE.Vector3();
   const pinNdc = new THREE.Vector3();
+  const roomA = new THREE.Vector3();
+  const roomB = new THREE.Vector3();
+  // Angle the chord a→b spans from the camera, in radians; null if one end is
+  // over the horizon.
+  function roomAngle(dirA, dirB) {
+    if (!groundPoint(dirA, level, roomA) || !groundPoint(dirB, level, roomB)) return null;
+    return roomA.sub(camera.position).angleTo(roomB.sub(camera.position));
+  }
+
+  // Same rule as the WebGL chip (angle × pixels per radian, like its shader),
+  // so at the drone pose the copy has exactly the panorama size. Close to the
+  // lot in orbit the room grows and the chip goes back to full size.
+  function chipShrink(pin, height) {
+    if (!pin.roomDirs) return null;
+    const [l, r, t, b] = pin.roomDirs;
+    const w = roomAngle(l, r);
+    const h = roomAngle(t, b);
+    if (w === null || h === null) return null;
+    const pxPerRad = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    return badgeShrink([w * pxPerRad, h * pxPerRad], [pin.def.size.width, pin.def.size.height]);
+  }
+
   function placePins() {
     if (pinsDirty) perfTime(`órbita: buildPins (${pinDefs.length})`, buildPins);
     const { width, height } = viewer.state.size;
@@ -644,6 +676,8 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
         opacity *= 1 - THREE.MathUtils.smoothstep(far, 2.5, 5);
         if (selected && pin.def.badgeOf !== selected.id) opacity *= 0.55;
       }
+      const shrink = opacity > 0.01 ? chipShrink(pin, height) : null;
+      if (shrink) opacity *= shrink.fade;
       const shown = opacity > 0.01;
       if (shown !== pin.shown) {
         pin.el.style.display = shown ? '' : 'none';
@@ -652,7 +686,8 @@ export function createLotOrbit(viewer, { onPick, getInsets, onHeading, mipmaps =
       if (!shown) continue;
       const x = ((pinNdc.x + 1) / 2) * width;
       const y = ((1 - pinNdc.y) / 2) * height;
-      pin.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${pin.shift})`;
+      const scale = shrink ? ` scale(${shrink.scale.toFixed(3)})` : '';
+      pin.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${pin.shift})${scale}`;
       pin.el.style.opacity = opacity.toFixed(2);
     }
   }

@@ -13,6 +13,26 @@ const MIN_SCALE = 0.5;
 const HIDE_SCALE = 0.4;
 const glsl = (n) => n.toFixed(3);
 
+/**
+ * Same shrink rule as the vertex shader, for the HTML copies of the chips that
+ * the orbit draws (they must match the panorama when the flight starts and ends).
+ * @param {[number, number]} roomPx lot width/height at the chip, in screen pixels
+ * @param {[number, number]} chipPx full capsule size, in CSS pixels
+ * @returns {{ scale: number, fade: number }} fade is 1 visible, 0 hidden
+ */
+export function badgeShrink(roomPx, chipPx) {
+  const wanted = Math.min(
+    (roomPx[0] * ROOM_FILL[0]) / chipPx[0],
+    (roomPx[1] * ROOM_FILL[1]) / chipPx[1],
+    1,
+  );
+  return {
+    scale: Math.max(wanted, MIN_SCALE),
+    fade: THREE.MathUtils.smoothstep(wanted, HIDE_SCALE, MIN_SCALE),
+  };
+}
+
+// The scale math below is badgeShrink in GLSL: change both together.
 const VERTEX = /* glsl */ `
   uniform vec2 uViewport;
   attribute vec3 iCenter;
