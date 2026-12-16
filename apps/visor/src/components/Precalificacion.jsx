@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { trackEvent } from '../analytics.js';
 import { API_BASE } from '../api/config.js';
 import { DRY_RUN } from '../urlParams.js';
+// Reglas de nombre y teléfono compartidas con la consulta del simulador.
+import { isValidPersonName, isValidPhone, normalizePersonNameInput, normalizePhoneInput } from '../contactFields.js';
 import './Precalificacion.css';
 
 // Formulario de precalificación de la ficha del lote (LotPanel/LotFloat) y su
@@ -16,20 +18,6 @@ const IconWarning = () => (
     <circle cx="12" cy="16.3" r="1" fill="currentColor" stroke="none" />
   </svg>
 );
-
-const PHONE_ALLOWED = /^\+?[0-9][0-9\s().-]*$/;
-const PERSON_NAME_ALLOWED = /^[\p{L}][\p{L}\p{M}\s.'-]*$/u;
-
-const normalizePhoneInput = (value) => String(value ?? '').replace(/[^0-9+\s().-]/g, '');
-const isValidPhone = (value) => {
-  const phone = String(value ?? '').trim();
-  const digits = phone.replace(/\D/g, '');
-  return PHONE_ALLOWED.test(phone) && digits.length >= 7 && digits.length <= 15;
-};
-const isValidPersonName = (value) => {
-  const name = String(value ?? '').trim().replace(/\s+/g, ' ');
-  return name.length >= 2 && name.length <= 255 && PERSON_NAME_ALLOWED.test(name);
-};
 
 // Datos de ejemplo para el modo showcase (grabación) — evita tener que
 // tipear en cámara, el operador solo hace click.
@@ -108,7 +96,7 @@ export function PrecalificacionForm({ lotDetail, onClose, origin, loteoId, submi
             name="nombre"
             placeholder="Ingrese su nombre completo"
             value={nombre}
-            onChange={(e) => setNombre(e.target.value.replace(/[^\p{L}\p{M}\s.'-]/gu, ''))}
+            onChange={(e) => setNombre(normalizePersonNameInput(e.target.value))}
             onFocus={trackFirstInteraction}
             autoComplete="off"
             required

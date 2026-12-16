@@ -3,6 +3,8 @@ import { SERVICE_DEFS } from '../serviceDefs.js';
 import { formatPoiDistance } from '../annotations.js';
 import { annId, lotStatus, lotArea, fmtArea, lotManzana, lotMedidas, STATUSES } from '../lotData.js';
 import { trackEvent } from '../analytics.js';
+// Compartido con el simulador, que arma el mismo link para la consulta.
+import { whatsappUrl } from '../contactFields.js';
 import { STATUS_LABEL } from '../lotFormat.js';
 import { I } from '../icons/uiIcons.js';
 import './LotPanel.css';
@@ -33,16 +35,12 @@ export const Ico = ({ d, filled = false }) => (
   />
 );
 
-function waLink(phone, text) {
-  return `https://wa.me/${String(phone).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
-}
-
 // Link a WhatsApp que registra el click. `track` es el detalle del evento.
 export function WhatsAppLink({ phone, text, loteoId, track, className, children, ...rest }) {
   return (
     <a
       className={className}
-      href={waLink(phone, text)}
+      href={whatsappUrl(phone, text)}
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => trackEvent(loteoId, 'whatsapp_click', track)}
