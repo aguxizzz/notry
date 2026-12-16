@@ -8,9 +8,10 @@ import './Dialog.css';
  * Controlled by `open`. `onClose` runs however it closes (Escape, backdrop, X button), so the
  * parent only flips its state there. `variant="sheet"` slides it up from the bottom on phones.
  * Without `title` there's no header row: the content brings its own heading and close button,
- * and `label` names the dialog for screen readers.
+ * and `label` names the dialog for screen readers. A new `scrollKey` scrolls it back to the top,
+ * for a dialog that changes content while open (lot detail → consultation).
  */
-export default function Dialog({ open, onClose, title, label = title, variant, children }) {
+export default function Dialog({ open, onClose, title, label = title, variant, scrollKey, children }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -18,6 +19,10 @@ export default function Dialog({ open, onClose, title, label = title, variant, c
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  useEffect(() => {
+    ref.current.scrollTop = 0;
+  }, [scrollKey]);
 
   return (
     <dialog

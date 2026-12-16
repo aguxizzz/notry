@@ -1,0 +1,46 @@
+/* Consultation step: form, the message to send and the sent / lot-gone states. */
+.consultation__action { width: 100%; margin-top: 20px; }
+.sim-form .consultation__action { margin-top: 24px; }
+/* Same box for the WhatsApp preview (blockquote) and the copy fallback (textarea). */
+.consultation__message { display: block; width: 100%; margin: 16px 0 0; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-bg); font-size: var(--text-sm); line-height: 1.45; }
+textarea.consultation__message { min-height: 150px; resize: vertical; }
+.sim-dialog .consultation__error { margin-top: 12px; color: var(--color-danger-hover); font-size: var(--text-sm); }
+.consultation__done { text-align: center; }
+.consultation__done h3 { margin: 12px 0 0; font: 700 var(--text-lg) var(--font-primary); letter-spacing: var(--tracking-title); }
+
+/* Sending: the button keeps full color (a disabled button fades to half) with a spinner by the label. */
+.sim-form .consultation__action[aria-busy='true'] { opacity: 1; cursor: progress; }
+.consultation__spinner { width: 18px; height: 18px; border: 2.5px solid rgb(26 26 42 / .22); border-top-color: currentColor; border-radius: 50%; }
+
+/* Sent badge: green circle with a check. Static unless motion is welcome (below). */
+.sent-badge { width: 76px; height: 76px; margin: 6px auto 0; }
+.sent-badge__circle { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--color-success-bg); color: var(--color-success-hover); }
+.sent-badge__circle svg { width: 38px; height: 38px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A light sweep across the gold while it sends. */
+  .sim-form .consultation__action[aria-busy='true'] {
+    background-image: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / .38) 50%, transparent 65%);
+    background-size: 250% 100%;
+    animation: consultation-sweep 1.3s linear infinite;
+  }
+  .consultation__spinner { animation: consultation-spin .8s linear infinite; }
+
+  /* Order: circle pops with a slight overshoot, check draws, the circle beats once, then the text.
+     The beat goes on the wrapper so it doesn't override the circle's pop. */
+  .sent-badge { animation: sent-beat .32s .68s ease-out; }
+  .sent-badge__circle { animation: sent-pop .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+  /* 24 ≈ the check's path length, so the dash starts fully hidden and draws to the end. */
+  .sent-badge__circle path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: sent-draw .38s .32s ease-out forwards; }
+  .consultation__done.is-sent > :not(.sent-badge) { animation: sent-rise .42s ease-out both; }
+  .consultation__done.is-sent > h3 { animation-delay: .45s; }
+  .consultation__done.is-sent > p { animation-delay: .52s; }
+  .consultation__done.is-sent > :is(a, button) { animation-delay: .6s; }
+
+  @keyframes consultation-sweep { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  @keyframes consultation-spin { to { transform: rotate(360deg); } }
+  @keyframes sent-pop { from { opacity: 0; transform: scale(.4); } }
+  @keyframes sent-draw { to { stroke-dashoffset: 0; } }
+  @keyframes sent-beat { 50% { transform: scale(1.08); } }
+  @keyframes sent-rise { from { opacity: 0; transform: translateY(8px); } }
+}

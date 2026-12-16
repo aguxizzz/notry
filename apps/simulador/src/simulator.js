@@ -26,6 +26,11 @@ export function formatInstallment(lot) {
   return lot.installmentArs ? formatArs(lot.installmentArs) : 'Contado';
 }
 
+/** "15 de diciembre": when a consultation was sent. */
+export function formatDayMonth(date) {
+  return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' }).format(date);
+}
+
 export function formatMonthYear(date) {
   const text = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -167,9 +172,26 @@ export function writingSchedule(lot, downPaymentUcb, today = new Date()) {
   return { months, date };
 }
 
+/**
+ * Numbers behind the lot detail: today's price in pesos, how much of the down payment it takes
+ * (never more than the price), what's left to pay in UCB and the down payment left over.
+ * `cash` is true when the down payment covers the whole lot.
+ */
+export function lotBreakdown(project, lot, downPaymentArs) {
+  const priceArs = lotPriceArs(project, lot);
+  const appliedArs = Math.min(priceArs, downPaymentArs);
+  return {
+    priceArs,
+    appliedArs,
+    balanceUcb: Math.max(0, lot.totalUcb - appliedArs / project.cementRateArs),
+    leftoverArs: downPaymentArs - appliedArs,
+    cash: !lot.installmentArs,
+  };
+}
+
 /** Message the buyer sends to the sales team (WhatsApp or copied), with what they simulated. */
 export function consultationMessage(project, lot, { downPaymentArs, plan }) {
-  const appliedArs = Math.min(lotPriceArs(project, lot), downPaymentArs);
+  const { appliedArs } = lotBreakdown(project, lot, downPaymentArs);
   const place = [lot.sector, project.name].filter(Boolean).join(', ');
   const area = lot.area ? ` (${lot.area} m²)` : '';
   const payment = lot.installmentUcb

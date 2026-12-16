@@ -37,16 +37,27 @@ function toProjectConfig(data) {
   };
 }
 
-/** Fetch wrapper that throws an Error carrying the HTTP `status`, so the query client can skip retries on 4xx. */
-async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
-  });
+/**
+ * Fetch wrapper that throws an Error carrying the HTTP `status`, so the query client can skip
+ * retries on 4xx. `fallbackMessage` is the copy when the back sends no readable detail or the
+ * request never got an answer (offline): then the error has no `status`.
+ */
+async function request(path, { fallbackMessage = 'No pudimos consultar el simulador.', ...options } = {}) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+      ...options,
+    });
+  } catch (error) {
+    // An aborted query isn't an error to show: TanStack Query expects the AbortError as is.
+    if (error.name === 'AbortError') throw error;
+    throw new Error(fallbackMessage);
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     // FastAPI validation errors (422) send `detail` as a list: only a string is readable copy.
-    const message = typeof data?.detail === 'string' ? data.detail : 'No pudimos consultar el simulador.';
+    const message = typeof data?.detail === 'string' ? data.detail : fallbackMessage;
     throw Object.assign(new Error(message), { status: response.status });
   }
   return data;
@@ -60,4 +71,27 @@ export async function fetchSimulatorConfig(projectId, options) {
 export async function fetchSimulatorConfigBySlug(slug, options) {
   const data = await request(`/public/projects/by-slug/${slug}/simulator`, options);
   return toProjectConfig(data);
+}
+
+/**
+ * Sends the buyer's consultation: the back creates a prospect with origin `simulator` and writes
+ * the simulation into its notes, recalculated from these inputs (never from copy we send).
+ * A 404 or 409 means the lot is gone or no longer available.
+ */
+export async function submitConsultation({ lotId, name, phone, simulation }) {
+  return request('/public/pre-qualification', {
+    method: 'POST',
+    fallbackMessage: 'No pudimos enviar tu consulta. Revisá tu conexión e intentá de nuevo.',
+    body: JSON.stringify({
+      lote_id: lotId,
+      name,
+      phone,
+      origin: 'simulator',
+      simulation: {
+        plan_id: simulation.planId,
+        monthly_ars: simulation.monthlyArs,
+        down_payment_ars: simulation.downPaymentArs,
+      },
+    }),
+  });
 }

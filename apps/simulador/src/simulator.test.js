@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, filterOptions, formatArs, formatInstallment,
-  formatUcb, formatUsd, lotFacts, maxLotPriceUsd, monthlyRange, writingSchedule,
+  formatDayMonth, formatUcb, formatUsd, lotBreakdown, lotFacts, maxLotPriceUsd, monthlyRange, writingSchedule,
 } from './simulator.js';
 
 test('formatea las unidades de la respuesta pública', () => {
@@ -146,4 +146,28 @@ test('el precio máximo suma anticipo y todas las cuotas, en dólares de hoy', (
 test('la cuota de la etiqueta dice Contado cuando el anticipo cubre el lote', () => {
   assert.match(formatInstallment({ installmentArs: 120_000 }), /120\.000/);
   assert.equal(formatInstallment({ installmentArs: 0 }), 'Contado');
+});
+
+test('el detalle descuenta el anticipo del lote y deja el saldo en UCB', () => {
+  // Lote de $12.000.000 (1.000 UCB) con $1.200.000 de anticipo: quedan 900 UCB.
+  const [lot] = computeSimulation(project, { monthlyArs: 180_000, downPaymentArs: 1_200_000, planId: '120' }).candidates;
+  const breakdown = lotBreakdown(project, lot, 1_200_000);
+  assert.equal(breakdown.priceArs, 12_000_000);
+  assert.equal(breakdown.appliedArs, 1_200_000);
+  assert.equal(breakdown.balanceUcb, 900);
+  assert.equal(breakdown.leftoverArs, 0);
+  assert.equal(breakdown.cash, false);
+});
+
+test('si el anticipo pasa el precio, se aplica solo el precio y sobra el resto', () => {
+  const [lot] = computeSimulation(project, { monthlyArs: 0, downPaymentArs: 15_000_000, planId: '120' }).candidates;
+  const breakdown = lotBreakdown(project, lot, 15_000_000);
+  assert.equal(breakdown.appliedArs, 12_000_000);
+  assert.equal(breakdown.balanceUcb, 0);
+  assert.equal(breakdown.leftoverArs, 3_000_000);
+  assert.equal(breakdown.cash, true);
+});
+
+test('la fecha de la consulta se escribe con día y mes', () => {
+  assert.equal(formatDayMonth(new Date(2026, 11, 15)), '15 de diciembre');
 });

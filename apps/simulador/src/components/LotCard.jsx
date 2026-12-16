@@ -8,10 +8,10 @@ import './LotCard.css';
 /**
  * `lot` is a candidate from computeSimulation. `suggestedArs` is set only when it's out of budget:
  * the monthly amount that reaches it, offered as "Usar $X por mes" through `onUseMonthly`.
- * `onOpen` is the action for a lot in budget (null hides it); `openLabel` names it.
+ * `onOpen` opens the detail of a lot in budget (null hides the button).
  * `inactive`: hidden under the list, like the plan (see LotMap).
  */
-export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, onOpen, openLabel, inactive = false }) {
+export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, onOpen, inactive = false }) {
   const outOfBudget = suggestedArs != null;
   let note;
   if (outOfBudget) note = `Faltan ${formatArs(suggestedArs - monthlyArs)} / mes`;
@@ -34,7 +34,7 @@ export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, o
         </Button>
       ) : onOpen && (
         <Button className="lot-card__action lot-card__open" onClick={onOpen}>
-          {openLabel} <ArrowRight aria-hidden="true" />
+          Ver detalle <ArrowRight aria-hidden="true" />
         </Button>
       )}
     </div>

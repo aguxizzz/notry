@@ -1,14 +1,16 @@
 // Purchase simulator: loads the project's config, keeps the buyer's budget in the URL and lays
 // out header, budget panel (side panel on desktop, bottom sheet on phones) and the results area:
-// the plan with the chosen lot's card, or the filtered list.
+// the plan with the chosen lot's card, or the filtered list. A lot opens its detail and consultation.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Info, SlidersHorizontal } from 'lucide-react';
 import { API_BASE, VISOR_URL } from './api/simulator.js';
 import BudgetPanel from './components/BudgetPanel.jsx';
+import Consultation from './components/Consultation.jsx';
 import Dialog from './components/Dialog.jsx';
 import HowItWorks from './components/HowItWorks.jsx';
 import LotCard from './components/LotCard.jsx';
+import LotDetail from './components/LotDetail.jsx';
 import LotFilters from './components/LotFilters.jsx';
 import LotList from './components/LotList.jsx';
 import LotMap from './components/LotMap.jsx';
@@ -16,6 +18,7 @@ import SimulatorHeader from './components/SimulatorHeader.jsx';
 import ViewSwitch from './components/ViewSwitch.jsx';
 import { useImageSize } from './hooks/useImageSize.js';
 import { PHONE_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
+import { useSentConsultations } from './hooks/useSentConsultations.js';
 import { useSimulatorConfig } from './hooks/useSimulatorConfig.js';
 import { useSimulatorState } from './hooks/useSimulatorState.js';
 import { planLots } from './planLayout.js';
@@ -50,6 +53,12 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Lot modal: `{ step: 'detail' | 'consult', fromList, terms }`, null when closed.
+  const [detail, setDetail] = useState(null);
+  // Lives here, not in the form, so closing the modal or consulting another lot keeps what was typed.
+  const [contact, setContact] = useState({ name: '', phone: '' });
+  // Lots already consulted from this browser: one consultation per lot, also after a reload.
+  const { sent, markSent } = useSentConsultations(project?.id ?? null);
   const configurationError = hasProjectIdentity
     ? configQuery.error?.message ?? null
     : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.';
@@ -143,6 +152,19 @@ function Simulator({ projectSlug, onFrameStatus }) {
     dispatch({ type: 'selectLot', lotId });
     dispatch({ type: 'setView', view: 'plano' });
   };
+  // The modal keeps its own copy of the lot and terms: if a 409 refetches the config and the lot
+  // drops out of the candidates, the open modal still has what it was showing.
+  const openDetail = (lotId, fromList = false) => {
+    const lot = candidates.find((item) => item.id === lotId);
+    if (!lot) return;
+    dispatch({ type: 'selectLot', lotId });
+    setDetail({
+      step: 'detail',
+      fromList,
+      terms: { lot, plan: simulation.plan, downPaymentArs: deferred.downPaymentArs, downPaymentUcb: simulation.downPaymentUcb },
+    });
+  };
+  const detailLot = detail?.terms.lot;
 
   return (
     <div className="sim-app">
@@ -191,9 +213,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
               monthlyArs={monthlyArs}
               suggestedArs={count ? null : cheapest?.monthlyArs}
               onUseMonthly={applyMonthly}
-              // Step 6 turns this into "Ver detalle"; until then it keeps the old visor link.
-              onOpen={() => openLots()}
-              openLabel="Ver en el visor 360"
+              onOpen={() => openDetail(cardLot.id)}
               inactive={view === 'lista'}
             />
           )}
@@ -205,8 +225,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
               inBudget={count}
               cheapest={cheapest}
               monthlyArs={monthlyArs}
-              // Step 6 opens the lot's detail here; until then a row shows the lot on the plan.
-              onOpen={showMap ? locate : null}
+              onOpen={(lotId) => openDetail(lotId, true)}
               onLocate={showMap ? locate : null}
               onClearFilters={() => dispatch({ type: 'setFilters', filters: {} })}
               onUseMonthly={applyMonthly}
@@ -215,6 +234,38 @@ function Simulator({ projectSlug, onFrameStatus }) {
         </section>
       </main>
 
+      <Dialog
+        title={detail?.step === 'consult' ? 'Tu consulta' : detailLot?.name}
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        scrollKey={detail?.step}
+      >
+        {detail?.step === 'detail' && (
+          <LotDetail
+            project={project}
+            terms={detail.terms}
+            consulted={Boolean(sent[detailLot.id])}
+            onConsult={() => setDetail({ ...detail, step: 'consult' })}
+            // From the plan the lot is already in sight; from the list it's one tap away.
+            onLocate={detail.fromList && showMap && detailLot.outline ? () => { setDetail(null); locate(detailLot.id); } : null}
+            // Step 7 points this at the lot itself (?lote=); for now it opens every lot in budget.
+            onViewInVisor={project.viewerLoteoId ? () => openLots() : null}
+          />
+        )}
+        {detail?.step === 'consult' && (
+          <Consultation
+            project={project}
+            terms={detail.terms}
+            monthlyArs={deferred.monthlyArs}
+            contact={contact}
+            onContactChange={setContact}
+            sentEntry={sent[detailLot.id] ?? null}
+            onSent={markSent}
+            onBack={() => setDetail({ ...detail, step: 'detail' })}
+            onClose={() => setDetail(null)}
+          />
+        )}
+      </Dialog>
       <Dialog title="Cómo funciona" open={helpOpen} onClose={() => setHelpOpen(false)}>
         <HowItWorks project={project} />
       </Dialog>

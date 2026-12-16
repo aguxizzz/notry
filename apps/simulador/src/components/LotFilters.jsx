@@ -2,7 +2,6 @@
 // when the project's lots give it something to choose (see filterOptions in simulator.js).
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
 import { formatUsd } from '../simulator.js';
-import './LotFilters.css';
 
 /**
  * Uncontrolled: the selects start from `filters` and nothing changes until "Aplicar filtros".
@@ -19,7 +18,7 @@ export default function LotFilters({ options, filters, onApply, onClear }) {
 
   return (
     // Native selects on purpose: the phone's own picker, and no dropdown stuck under the dialog's top layer.
-    <form className="lot-filters" onSubmit={handleSubmit}>
+    <form className="sim-form" onSubmit={handleSubmit}>
       {options.sectors.length > 0 && (
         <>
           <label htmlFor="filter-sector">Sector</label>

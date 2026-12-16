@@ -19,30 +19,22 @@ function Empty({ title, children }) {
 /**
  * `lots`: candidates after the filters. `inBudget`: how many there were before them, to tell
  * "the filters hid everything" from "nothing fits". `cheapest` is cheapestOption()'s result.
- * `onOpen(lotId)` makes rows clickable; `onLocate(lotId)` (null without a plan) shows a lot on it.
+ * `onOpen(lotId)` opens a row's detail; `onLocate(lotId)` (null without a plan) shows a lot on it.
  */
 export default function LotList({ lots, inBudget, cheapest, monthlyArs, onOpen, onLocate, onClearFilters, onUseMonthly }) {
   if (lots.length) {
     return (
       <div className="lot-list">
-        {lots.map((lot) => {
-          const content = (
-            <>
-              <span className="lot-list__name">{lot.name}<small>{lotFacts(lot)}</small></span>
-              <span className="lot-list__payment">
-                {formatInstallment(lot)}
-                <small>{lot.installmentArs ? `${formatUcb(lot.installmentUcb)} UCB / mes` : formatUsd(lot.listPriceUsd)}</small>
-              </span>
-            </>
-          );
-          return onOpen ? (
-            <button key={lot.id} type="button" className="lot-list__row" onClick={() => onOpen(lot.id)}>
-              {content}<ArrowRight aria-hidden="true" />
-            </button>
-          ) : (
-            <div key={lot.id} className="lot-list__row">{content}</div>
-          );
-        })}
+        {lots.map((lot) => (
+          <button key={lot.id} type="button" className="lot-list__row" onClick={() => onOpen(lot.id)}>
+            <span className="lot-list__name">{lot.name}<small>{lotFacts(lot)}</small></span>
+            <span className="lot-list__payment">
+              {formatInstallment(lot)}
+              <small>{lot.installmentArs ? `${formatUcb(lot.installmentUcb)} UCB / mes` : formatUsd(lot.listPriceUsd)}</small>
+            </span>
+            <ArrowRight aria-hidden="true" />
+          </button>
+        ))}
       </div>
     );
   }

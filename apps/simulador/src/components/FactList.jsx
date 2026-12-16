@@ -1,4 +1,4 @@
-// Label/value rows for the modals: the reference rates now, the lot detail later.
+// Label/value rows for the modals: the reference rates in "Cómo funciona" and the lot detail.
 import './FactList.css';
 
 /** `rows` is a list of [label, value] pairs. */

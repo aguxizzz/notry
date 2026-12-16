@@ -1,0 +1,6 @@
+/* Lot detail modal: deed date block under the facts, full-width action, small print in between. */
+.lot-detail__deed { padding: 14px 16px; border-radius: var(--radius-control); background: var(--color-bg); }
+.lot-detail__deed b { font: 700 var(--text-base) var(--font-primary); }
+.sim-dialog .lot-detail__deed p { margin-top: 6px; font-size: var(--text-sm); }
+.sim-dialog .lot-detail__note { font-size: var(--text-sm); }
+.lot-detail__action { width: 100%; margin-top: 20px; }
