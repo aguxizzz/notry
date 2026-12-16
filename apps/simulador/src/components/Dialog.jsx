@@ -1,0 +1,42 @@
+// Modal built on the native <dialog>: the browser traps focus, closes on Escape, makes the
+// page behind inert and gives focus back on close. Used for the budget sheet and the modals.
+import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+import './Dialog.css';
+
+/**
+ * Controlled by `open`. `onClose` runs however it closes (Escape, backdrop, X button), so the
+ * parent only flips its state there. `variant="sheet"` slides it up from the bottom on phones.
+ * Without `title` there's no header row: the content brings its own heading and close button,
+ * and `label` names the dialog for screen readers.
+ */
+export default function Dialog({ open, onClose, title, label = title, variant, children }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      className={`sim-dialog${variant === 'sheet' ? ' sim-dialog--sheet' : ''}`}
+      aria-label={label}
+      onClose={onClose}
+      // The body fills the dialog box, so a click landing on <dialog> itself hit the backdrop.
+      onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+    >
+      <div className="sim-dialog__body">
+        {title && (
+          <div className="sim-dialog__head">
+            <h2>{title}</h2>
+            <button type="button" className="sim-icon-button" aria-label="Cerrar" onClick={() => ref.current.close()}><X /></button>
+          </div>
+        )}
+        {children}
+      </div>
+    </dialog>
+  );
+}

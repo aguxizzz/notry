@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, formatArs,
-  formatUcb, formatUsd, monthlyRange, writingSchedule,
+  formatUcb, formatUsd, maxLotPriceUsd, monthlyRange, writingSchedule,
 } from './simulator.js';
 
 test('formatea las unidades de la respuesta pública', () => {
@@ -108,4 +108,10 @@ test('si el anticipo cubre el lote, el mensaje habla de contado por el precio, n
   const [lot] = computeSimulation(twoLots, { monthlyArs: 0, downPaymentArs: 20_000_000, planId: '120' }).candidates;
   const message = consultationMessage(twoLots, lot, { downPaymentArs: 20_000_000, plan: twoLots.plans[0] });
   assert.match(message, /pago de contado por \$\s12\.000\.000/);
+});
+
+test('el precio máximo suma anticipo y todas las cuotas, en dólares de hoy', () => {
+  // $180.000 × 100 cuotas + $2.000.000 = $20.000.000 → USD 20.000.
+  assert.equal(maxLotPriceUsd(twoLots, { monthlyArs: 180_000, downPaymentArs: 2_000_000, planId: '120' }), 20_000);
+  assert.equal(maxLotPriceUsd(twoLots, { monthlyArs: 180_000, downPaymentArs: 0, planId: 'no-existe' }), 0);
 });

@@ -1,0 +1,13 @@
+// Label/value rows for the modals: the reference rates now, the lot detail later.
+import './FactList.css';
+
+/** `rows` is a list of [label, value] pairs. */
+export default function FactList({ rows }) {
+  return (
+    <dl className="fact-list">
+      {rows.map(([label, value]) => (
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+      ))}
+    </dl>
+  );
+}

@@ -71,6 +71,16 @@ export function monthlyRange(project) {
   return { min: 0, max: Math.max(ceiling, MONTHLY_CEILING_ROUNDING), step: MONTHLY_STEP };
 }
 
+/**
+ * Most a lot can cost in USD for this budget: down payment plus every installment, at today's
+ * rates. It doesn't look at the inventory, so it reads the same whether or not a lot fits.
+ */
+export function maxLotPriceUsd(project, { monthlyArs, downPaymentArs, planId }) {
+  const plan = project.plans.find((item) => item.id === planId);
+  if (!plan) return 0;
+  return (monthlyArs * plan.installments + downPaymentArs) / project.usdRateArs;
+}
+
 /** A down payment above the priciest lot buys nothing more, so the input stops there. */
 export function downPaymentCap(project) {
   return Math.max(0, ...project.lots.map((lot) => lotPriceArs(project, lot)));
