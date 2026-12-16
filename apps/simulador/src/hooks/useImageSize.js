@@ -1,4 +1,4 @@
-// Loads an image ahead of drawing it, to know its natural size (the plan's proportions) or that it
+// Loads and decodes an image ahead of drawing it, to know its natural size (the plan's proportions) or that it
 // failed (then the simulator hides the plan). The real <img> then comes from the browser cache.
 import { useEffect, useState } from 'react';
 
@@ -10,9 +10,13 @@ export function useImageSize(url) {
     if (!url) return undefined;
     let current = true;
     const image = new Image();
-    image.onload = () => current && setResult({ url, status: 'ready', width: image.naturalWidth, height: image.naturalHeight });
-    image.onerror = () => current && setResult({ url, status: 'error', width: 0, height: 0 });
     image.src = url;
+    // decode(), not onload: 'ready' waits until the pixels are decoded too, so the plan's first
+    // paint brings the drawing together with the tags instead of the tags alone for a few frames.
+    image.decode().then(
+      () => current && setResult({ url, status: 'ready', width: image.naturalWidth, height: image.naturalHeight }),
+      () => current && setResult({ url, status: 'error', width: 0, height: 0 }),
+    );
     return () => { current = false; };
   }, [url]);
 
