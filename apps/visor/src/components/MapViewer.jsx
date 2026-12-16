@@ -48,6 +48,7 @@ export default function MapViewer({
   latitude, longitude, annotations, loteLabels, geoSurfaces, geoCalibrationPoints,
   variant = 'satellite', selectedId, onMarkerSelect, usePanel, ref,
   pois, northOffset, panoramaWidth, selectedPoiId, onPoiSelect, buildingsUrl = null, amenityLabels = 'ground',
+  onMapStatus,
 }) {
   const containerRef = useRef(null);
   const sceneRef = useRef(null);
@@ -60,6 +61,12 @@ export default function MapViewer({
   }), []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Wait for the map imagery as well as the scene before exposing a ready frame.
+  useEffect(() => {
+    if (error) onMapStatus?.('error', error);
+    else if (!loading) onMapStatus?.('ready');
+  }, [error, loading, onMapStatus]);
 
   // The scene is built in one effect and fed from the others; these refs let
   // a freshly built scene pick up the current values right away. Synced in a

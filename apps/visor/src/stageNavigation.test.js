@@ -31,6 +31,16 @@ describe('initialStageState', () => {
     const state = initialStageState(group([planOnly('a')]));
     expect(state).toMatchObject({ viewMode: 'blueprint', committedStageId: 'a', pending: false, progress: 100 });
   });
+
+  // La grabación recibe el grupo de etapas después del primer render.
+  it('abre la etapa de entrada en satélite al recibir el grupo', () => {
+    const entry = pano('demo');
+    const stages = [pano('otra'), { ...entry, visor: { ...entry.visor, latitude: 0, longitude: 0 } }];
+    const state = stageReducer(initialStageState(null), {
+      type: 'group', group: group(stages, entry.id), initialViewMode: 'satellite',
+    });
+    expect(state).toMatchObject({ viewMode: 'satellite', committedStageId: entry.id, pending: false });
+  });
 });
 
 describe('stageReducer', () => {

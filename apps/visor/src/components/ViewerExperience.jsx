@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, lazy, Suspense } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { PoiPanel } from './PoiPanel.jsx';
 import { Compass } from './Compass.jsx';
 import { LotPanel } from './LotPanel.jsx';
@@ -36,12 +36,12 @@ const LOADING_FADE_MS = 1000;
  * Experiencia del visor: arma los hooks (datos, etapa, markers, selección,
  * cámara, layout) y decide qué vista y qué paneles se montan.
  */
-export default function ViewerExperience() {
+export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}) {
   const { group, loading, loadError, retry, earlyLogoUrl, earlyGallery } = useViewerGroup();
   const project = group?.project ?? null;
   useProjectTheme(project);
 
-  const nav = useStageNavigation(group);
+  const nav = useStageNavigation(group, initialViewMode);
   const { currentStage, viewMode } = nav;
   const visor = currentStage?.visor ?? null;
 
@@ -161,7 +161,8 @@ export default function ViewerExperience() {
 
   const entryReady = nav.committedStageId !== null && nav.committedStageId === currentStage?.id;
   useDeepLinkLot({ ready: entryReady, annotations: stage.annotations, openLot: openLotFromList });
-  const onboarding = useOnboarding({ ready: nav.committedStageId !== null, projectId: group?.projectId });
+  // El encuadre de grabación arranca libre de la bienvenida de primera visita.
+  const onboarding = useOnboarding({ ready: !onFrameStatus && nav.committedStageId !== null, projectId: group?.projectId });
 
   const loadingActive = loading || !group || !visor || (nav.committedStageId === null && !nav.stageError);
   const showLoading = useLingering(loadingActive, LOADING_FADE_MS);
@@ -169,7 +170,7 @@ export default function ViewerExperience() {
 
   // Misma key en las dos ramas de abajo: al pasar de "cargando datos" a
   // "cargando panorama" la galería sigue donde estaba en vez de reiniciarse.
-  const loadingScreen = showLoading && (
+  const loadingScreen = (onFrameStatus ? loadingActive : showLoading) && (
     <LoadingScreen
       key="loading-screen"
       logoUrl={project?.logo_primary ?? earlyLogoUrl}
@@ -178,6 +179,13 @@ export default function ViewerExperience() {
       done={!loadingActive}
     />
   );
+
+  useEffect(() => {
+    if (loadError) onFrameStatus?.('error', loadError);
+    else if (currentStage && initialViewMode === 'satellite' && !nav.availableViewModes.includes('satellite')) {
+      onFrameStatus?.('error', 'El loteo no tiene vista satelital.');
+    }
+  }, [loadError, currentStage, initialViewMode, nav.availableViewModes, onFrameStatus]);
 
   if (loadError) {
     return (
@@ -274,6 +282,7 @@ export default function ViewerExperience() {
         <Suspense fallback={null}>
           <MapViewer
             ref={mapRef}
+            onMapStatus={onFrameStatus}
             variant={viewMode}
             latitude={visor.latitude}
             longitude={visor.longitude}

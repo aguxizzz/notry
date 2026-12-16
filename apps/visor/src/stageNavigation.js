@@ -23,20 +23,24 @@ function showStage(state, stage, viewMode) {
   return { ...next, committedStageId: stage?.id ?? null, pending: false, progress: 100 };
 }
 
-export function initialStageState(group) {
+export function initialStageState(group, initialViewMode) {
   const stages = group?.stages ?? [];
   const entry = stages.find((s) => s.id === group?.entryStageId) ?? stages[0] ?? null;
   const empty = {
     group, currentStageId: null, committedStageId: null, viewMode: 'panorama',
     pending: true, progress: 0, error: null, retryNonce: 0,
   };
-  return entry ? showStage(empty, entry, defaultViewModeForVisor(entry.visor)) : empty;
+  // La grabación puede abrir directamente en el mapa sin descargar el panorama.
+  const canStartInSatellite = initialViewMode === 'satellite'
+    && entry?.visor?.latitude != null && entry?.visor?.longitude != null;
+  const mode = canStartInSatellite ? 'satellite' : defaultViewModeForVisor(entry?.visor);
+  return entry ? showStage(empty, entry, mode) : empty;
 }
 
 export function stageReducer(state, action) {
   switch (action.type) {
     case 'group':
-      return initialStageState(action.group);
+      return initialStageState(action.group, action.initialViewMode);
 
     case 'goToStage': {
       const stage = state.group?.stages?.find((s) => s.id === action.stageId);

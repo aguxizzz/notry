@@ -7,10 +7,10 @@ import { useActiveTime } from './useActiveTime.js';
  * Etapa visible, modo de vista y estado de carga (ver stageNavigation.js),
  * más lo que se deriva del grupo: etapas, nombres y modos disponibles.
  */
-export function useStageNavigation(group) {
-  const [state, dispatch] = useReducer(stageReducer, group, initialStageState);
+export function useStageNavigation(group, initialViewMode) {
+  const [state, dispatch] = useReducer(stageReducer, group, (initialGroup) => initialStageState(initialGroup, initialViewMode));
   // Llegó (o cambió) el grupo: se arranca de nuevo en su etapa de entrada.
-  if (state.group !== group) dispatch({ type: 'group', group });
+  if (state.group !== group) dispatch({ type: 'group', group, initialViewMode });
 
   const stages = useMemo(() => group?.stages ?? [], [group]);
   const currentStage = useMemo(
