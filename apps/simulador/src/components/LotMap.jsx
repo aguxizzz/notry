@@ -9,8 +9,9 @@ import './LotMap.css';
  * `lots` come from planLots() (outline + label point) merged with the simulation (installment).
  * `image` is useImageSize()'s result: until it's ready only the dotted background shows.
  * `landscape` forces the orientation on phones (see fitPlane); undefined on desktop.
+ * `inactive`: hidden under the list (styles.css hides it); inert keeps its tags out of reach.
  */
-export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, landscape }) {
+export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, landscape, inactive = false }) {
   const [ref, box] = useElementSize();
   const plane = image.status === 'ready' && box.width > 0 ? fitPlane(box, image, { landscape }) : null;
   // Too many small lots for amounts: tags fall back to the lot number.
@@ -19,7 +20,7 @@ export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, la
   const ordered = [...lots].sort((a, b) => (a.id === selectedId) - (b.id === selectedId));
 
   return (
-    <div ref={ref} className="lot-map">
+    <div ref={ref} className="lot-map" inert={inactive}>
       {plane && (
         <div
           className={`lot-map__plane${compact ? ' is-compact' : ''}`}

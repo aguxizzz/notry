@@ -1,0 +1,23 @@
+/* Scrolling list of lots, or a centered empty state in its place. */
+.lot-list { min-height: 0; overflow: auto; padding: 0 var(--sim-pad) 12px; }
+.lot-list__row { display: flex; align-items: center; gap: 16px; width: 100%; padding: 18px 12px; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: none; font-weight: 600; font-size: 16px; text-align: left; }
+button.lot-list__row:hover { background: var(--color-surface); }
+.lot-list__name { flex: 1; }
+.lot-list__payment { text-align: right; }
+.lot-list__row small { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 400; }
+
+/* Auto margins center the message and still let a short screen scroll it. */
+.lot-list.is-empty { display: flex; }
+.lot-list__empty { display: flex; flex-direction: column; align-items: center; max-width: 360px; margin: auto; padding: 16px 0 32px; text-align: center; }
+.lot-list__empty > svg { width: 40px; height: 40px; color: var(--color-accent-dark); stroke-width: 1.5; }
+.lot-list__empty h2 { margin: 14px 0 10px; font: 700 var(--text-lg)/1.15 var(--font-primary); letter-spacing: var(--tracking-title); }
+.lot-list__empty p { margin: 0; color: var(--color-text-muted); font-size: var(--text-md); line-height: 1.45; text-wrap: balance; }
+.lot-list__empty .primary-button { min-height: 46px; margin-top: 20px; }
+
+@media (max-width: 850px) {
+  .lot-list { padding: 0 14px 12px; }
+  /* Room for the Filtros tab, which overlaps the top of the list instead of pushing it down. */
+  .sim-results:has(.view-switch__filters) > .lot-list { padding-top: 44px; }
+  .lot-list__row { gap: 7px; padding: 17px 0; font-size: 15px; }
+  .lot-list__row small { font-size: 12px; }
+}

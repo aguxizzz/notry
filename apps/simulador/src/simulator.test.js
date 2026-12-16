@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, formatArs, formatInstallment,
-  formatUcb, formatUsd, maxLotPriceUsd, monthlyRange, writingSchedule,
+  cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, filterOptions, formatArs, formatInstallment,
+  formatUcb, formatUsd, lotFacts, maxLotPriceUsd, monthlyRange, writingSchedule,
 } from './simulator.js';
 
 test('formatea las unidades de la respuesta pública', () => {
@@ -82,6 +82,33 @@ test('los filtros vacíos no filtran y un lote sin superficie no pasa un mínimo
   assert.deepEqual(filterLots(twoLots.lots, { sector: 'Linden' }).map((lot) => lot.id), ['b']);
   assert.deepEqual(filterLots(twoLots.lots, { minArea: 300 }).map((lot) => lot.id), ['a']);
   assert.deepEqual(filterLots(twoLots.lots, { maxPriceUsd: 20_000 }).map((lot) => lot.id), ['a']);
+});
+
+test('las opciones de filtro salen de los datos y redondean', () => {
+  // Las superficies de Paseo Berlín, más lotes sin superficie y todos a USD 1 (precio provisorio).
+  const areas = [...Array(5).fill(620.92), ...Array(5).fill(627), ...Array(9).fill(650), ...Array(27).fill(788.63), null, null];
+  const lots = areas.map((area, i) => ({ sector: i % 2 ? 'Mitte' : 'Linden', area, listPriceUsd: 1 }));
+  const options = filterOptions(lots);
+  assert.deepEqual(options.sectors, ['Linden', 'Mitte']);
+  assert.deepEqual(options.minAreas, [650, 775]);
+  // Todos al mismo precio: el filtro no cambiaría nada.
+  assert.deepEqual(options.maxPricesUsd, []);
+});
+
+test('un solo sector o precios distintos', () => {
+  const lots = [12_000, 18_500, 21_000, 27_300, 40_000].map((listPriceUsd) => ({ sector: 'Bosque', area: null, listPriceUsd }));
+  const options = filterOptions(lots);
+  assert.deepEqual(options.sectors, []);
+  assert.deepEqual(options.minAreas, []);
+  // Paso de 5.000 para un rango de 28.000; cada tope deja lotes afuera y adentro.
+  assert.deepEqual(options.maxPricesUsd, [15_000, 20_000, 25_000]);
+  assert.deepEqual(filterOptions([]), { sectors: [], minAreas: [], maxPricesUsd: [] });
+});
+
+test('los datos del lote omiten lo que falta', () => {
+  assert.equal(lotFacts({ sector: 'Mitte', area: 650 }), 'Mitte · 650 m²');
+  assert.equal(lotFacts({ sector: null, area: 788.63 }), '788.6 m²');
+  assert.equal(lotFacts({ sector: 'Linden', area: null }), 'Linden');
 });
 
 test('la escrituración cae el día 1 del mes en que se alcanza el umbral', () => {

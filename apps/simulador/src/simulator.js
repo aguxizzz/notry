@@ -1,5 +1,6 @@
 // Pure money math and formatting for the simulator: everything the UI derives from the
 // project config and the buyer's choices. No React and no window, so node --test runs it.
+import { fmtArea } from '../../visor/src/lotData.js';
 
 export function formatArs(value) {
   return new Intl.NumberFormat('es-AR', {
@@ -100,6 +101,47 @@ export function cheapestOption(project, { downPaymentArs, planId }) {
   const { candidates } = computeSimulation(project, { monthlyArs: Infinity, downPaymentArs, planId });
   const lot = candidates.at(-1);
   return lot ? { lot, monthlyArs: Math.ceil(lot.installmentArs) } : null;
+}
+
+/** "Mitte · 650 m²": what the card and the list show under the lot name, skipping what's missing. */
+export function lotFacts(lot) {
+  return [lot.sector, lot.area != null ? fmtArea(lot.area) : null].filter(Boolean).join(' · ');
+}
+
+// Round steps for the filter thresholds, so options read "650 m²" or "US$ 25.000", not 643,2.
+const NICE_STEPS = [1, 5, 10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000];
+
+/**
+ * Up to three round values at the quartiles of `values`, floored to a step that fits their spread.
+ * Missing values are skipped; fewer than two known values give no thresholds.
+ */
+function quartileThresholds(values) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (sorted.length < 2) return [];
+  const spread = sorted.at(-1) - sorted[0];
+  const step = NICE_STEPS.find((item) => item >= spread / 8) ?? NICE_STEPS.at(-1);
+  const picks = [0.25, 0.5, 0.75].map((q) => Math.floor(sorted[Math.floor(q * (sorted.length - 1))] / step) * step);
+  return [...new Set(picks)];
+}
+
+/**
+ * Choices for the list filters, taken from every lot of the project (not only the ones in budget,
+ * so they don't shift under the slider). An empty array means that filter isn't worth showing:
+ * one sector, or every lot with the same area or price.
+ */
+export function filterOptions(lots) {
+  const sectors = [...new Set(lots.map((lot) => lot.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const areas = lots.map((lot) => lot.area).filter((area) => area != null);
+  const prices = lots.map((lot) => lot.listPriceUsd).filter((price) => price != null);
+  const smallest = Math.min(...areas);
+  const cheapestPrice = Math.min(...prices);
+  const priciest = Math.max(...prices);
+  return {
+    sectors: sectors.length > 1 ? sectors : [],
+    // Each threshold has to leave some lots out and some in, or picking it changes nothing.
+    minAreas: quartileThresholds(areas).filter((area) => area > smallest),
+    maxPricesUsd: quartileThresholds(prices).filter((price) => price >= cheapestPrice && price < priciest),
+  };
 }
 
 /**

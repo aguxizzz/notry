@@ -1,21 +1,26 @@
 // Purchase simulator: loads the project's config, keeps the buyer's budget in the URL and lays
-// out header, budget panel (side panel on desktop, bottom sheet on phones) and the results area.
+// out header, budget panel (side panel on desktop, bottom sheet on phones) and the results area:
+// the plan with the chosen lot's card, or the filtered list.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ArrowUpRight, Info, SlidersHorizontal } from 'lucide-react';
+import { Info, SlidersHorizontal } from 'lucide-react';
 import { API_BASE, VISOR_URL } from './api/simulator.js';
 import BudgetPanel from './components/BudgetPanel.jsx';
 import Dialog from './components/Dialog.jsx';
 import HowItWorks from './components/HowItWorks.jsx';
+import LotCard from './components/LotCard.jsx';
+import LotFilters from './components/LotFilters.jsx';
+import LotList from './components/LotList.jsx';
 import LotMap from './components/LotMap.jsx';
 import SimulatorHeader from './components/SimulatorHeader.jsx';
+import ViewSwitch from './components/ViewSwitch.jsx';
 import { useImageSize } from './hooks/useImageSize.js';
 import { PHONE_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
 import { useSimulatorConfig } from './hooks/useSimulatorConfig.js';
 import { useSimulatorState } from './hooks/useSimulatorState.js';
 import { planLots } from './planLayout.js';
 import { createQueryClient } from './queryClient.js';
-import { cheapestOption, computeSimulation, formatArs } from './simulator.js';
+import { cheapestOption, computeSimulation, filterLots, filterOptions, formatArs } from './simulator.js';
 
 const PROJECT_ID = import.meta.env.VITE_NOTRY_PROJECT_ID;
 // Deploy multi-proyecto: /<slug> resuelve el proyecto en runtime contra el backend.
@@ -37,12 +42,14 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const hasProjectIdentity = Boolean(projectSlug || PROJECT_ID);
   const configQuery = useSimulatorConfig({ projectSlug, projectId: PROJECT_ID });
   const project = configQuery.data ?? null;
-  const { selection, dispatch } = useSimulatorState(project);
+  // Filters come from `state`: they aren't checked against the project like the rest.
+  const { state, selection, dispatch } = useSimulatorState(project);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const isLandscape = useMediaQuery('(orientation: landscape)');
   const planImage = useImageSize(project?.planImageUrl);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const configurationError = hasProjectIdentity
     ? configQuery.error?.message ?? null
     : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.';
@@ -72,6 +79,9 @@ function Simulator({ projectSlug, onFrameStatus }) {
     () => planLots(simulation?.candidates.length ? simulation.candidates : cheapest ? [cheapest.lot] : []),
     [simulation, cheapest],
   );
+  // Filters narrow the list only: the plan keeps showing every lot in budget.
+  const listed = useMemo(() => filterLots(simulation?.candidates ?? [], state.filters), [simulation, state.filters]);
+  const options = useMemo(() => (project ? filterOptions(project.lots) : null), [project]);
 
   // Once per project, not on every background refetch of the same config.
   const projectId = project?.id;
@@ -115,8 +125,24 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const count = candidates.length;
   // A lot picked in a shared link, or earlier, stays chosen only while it's still on the plan.
   const selectedId = mapLots.some((lot) => lot.id === selection.lotId) ? selection.lotId : mapLots[0]?.id ?? null;
-  // No drawing, a broken image or no outlined lot: no plan (the list takes over in step 5).
+  // No drawing, a broken image or no outlined lot: no plan, only the list.
   const showMap = planImage.status !== 'error' && project.lots.some((lot) => lot.outline);
+  const view = showMap ? selection.view : 'lista';
+  // Nothing in budget: the card offers the cheapest lot even when it isn't drawn on the plan.
+  const cardLot = mapLots.find((lot) => lot.id === selectedId) ?? (count ? null : cheapest?.lot ?? null);
+  const filterCount = Object.keys(state.filters).length;
+  const canFilter = options.sectors.length + options.minAreas.length + options.maxPricesUsd.length > 0;
+  // What the sheet's button leads back to: the filtered list in list view, the plan otherwise.
+  const shown = view === 'lista' ? listed.length : count;
+  let applyLabel = 'Ver ajuste sugerido';
+  if (shown) applyLabel = `Ver ${shown} ${shown === 1 ? 'lote' : 'lotes'}`;
+  else if (count) applyLabel = 'Revisar filtros';
+
+  const applyMonthly = (value) => dispatch({ type: 'setMonthly', value });
+  const locate = (lotId) => {
+    dispatch({ type: 'selectLot', lotId });
+    dispatch({ type: 'setView', view: 'plano' });
+  };
 
   return (
     <div className="sim-app">
@@ -129,18 +155,24 @@ function Simulator({ projectSlug, onFrameStatus }) {
               <span>{monthlyArs ? `${formatArs(monthlyArs)} / mes` : 'Sin cuota'}</span>
             </button>
             <Dialog variant="sheet" label="Ajustar presupuesto" open={budgetOpen} onClose={() => setBudgetOpen(false)}>
-              <BudgetPanel
-                {...panelProps}
-                onClose={() => setBudgetOpen(false)}
-                applyLabel={count ? `Ver ${count} ${count === 1 ? 'lote' : 'lotes'}` : 'Ver ajuste sugerido'}
-              />
+              <BudgetPanel {...panelProps} onClose={() => setBudgetOpen(false)} applyLabel={applyLabel} />
             </Dialog>
           </>
         ) : (
           <aside className="sim-aside"><BudgetPanel {...panelProps} /></aside>
         )}
 
-        <section className={`sim-results${showMap ? ' has-map' : ''}`} aria-label="Lotes">
+        <section className={`sim-results${view === 'lista' ? ' is-listing' : ''}`} aria-label="Lotes">
+          <ViewSwitch
+            view={view}
+            onChange={(next) => dispatch({ type: 'setView', view: next })}
+            hasMap={showMap}
+            filterCount={filterCount}
+            onFilters={canFilter ? () => setFiltersOpen(true) : null}
+          />
+          {/* Plan and card stay mounted in list view, only hidden under the list: remounting them
+              meant measuring again and decoding the drawing again, so the tags showed up before
+              the image and slow phones stuttered on every switch back to Plano. */}
           {showMap && (
             <LotMap
               imageUrl={project.planImageUrl}
@@ -150,24 +182,52 @@ function Simulator({ projectSlug, onFrameStatus }) {
               onSelect={(lotId) => dispatch({ type: 'selectLot', lotId })}
               // Phones keep north steady by device orientation; desktop turns only if it pays off.
               landscape={isPhone ? isLandscape : undefined}
+              inactive={view === 'lista'}
             />
           )}
-          {/* Stand-in until step 5 brings the lot card and the list. Keeps "Ver lotes
-              compatibles" (opens them in the visor) working meanwhile. */}
-          <div className="sim-results__placeholder" aria-live="polite">
-            <h2>{count ? `${count} ${count === 1 ? 'lote entra' : 'lotes entran'} en tu presupuesto` : 'Todavía no hay lotes para este presupuesto'}</h2>
-            {!count && (
-              <p>{cheapest
-                ? `El ${cheapest.lot.name} es el más accesible: te faltan ${formatArs(cheapest.monthlyArs - monthlyArs)} por mes.`
-                : 'Probá con una cuota más alta, un anticipo o un plazo más largo.'}</p>
-            )}
-            {count > 0 && <button type="button" className="primary-button btn-md" onClick={() => openLots()}>Ver lotes compatibles <ArrowUpRight aria-hidden="true" /></button>}
-          </div>
+          {showMap && cardLot && (
+            <LotCard
+              lot={cardLot}
+              monthlyArs={monthlyArs}
+              suggestedArs={count ? null : cheapest?.monthlyArs}
+              onUseMonthly={applyMonthly}
+              // Step 6 turns this into "Ver detalle"; until then it keeps the old visor link.
+              onOpen={() => openLots()}
+              openLabel="Ver en el visor 360"
+              inactive={view === 'lista'}
+            />
+          )}
+          {view === 'lista' && (
+            <LotList
+              // A new filter set remounts the list, so it starts again from the top.
+              key={JSON.stringify(state.filters)}
+              lots={listed}
+              inBudget={count}
+              cheapest={cheapest}
+              monthlyArs={monthlyArs}
+              // Step 6 opens the lot's detail here; until then a row shows the lot on the plan.
+              onOpen={showMap ? locate : null}
+              onLocate={showMap ? locate : null}
+              onClearFilters={() => dispatch({ type: 'setFilters', filters: {} })}
+              onUseMonthly={applyMonthly}
+            />
+          )}
         </section>
       </main>
 
       <Dialog title="Cómo funciona" open={helpOpen} onClose={() => setHelpOpen(false)}>
         <HowItWorks project={project} />
+      </Dialog>
+      <Dialog title="Filtrar lista" open={filtersOpen} onClose={() => setFiltersOpen(false)}>
+        {/* Mounted only while open, so a draft closed without applying starts over next time. */}
+        {filtersOpen && (
+          <LotFilters
+            options={options}
+            filters={state.filters}
+            onApply={(filters) => { dispatch({ type: 'setFilters', filters }); setFiltersOpen(false); }}
+            onClear={() => { dispatch({ type: 'setFilters', filters: {} }); setFiltersOpen(false); }}
+          />
+        )}
       </Dialog>
     </div>
   );
