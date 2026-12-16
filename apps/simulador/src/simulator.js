@@ -20,6 +20,11 @@ export function formatUsd(value) {
   }).format(value);
 }
 
+/** A candidate's installment in today's pesos, or "Contado" when the down payment covers the lot. */
+export function formatInstallment(lot) {
+  return lot.installmentArs ? formatArs(lot.installmentArs) : 'Contado';
+}
+
 export function formatMonthYear(date) {
   const text = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);

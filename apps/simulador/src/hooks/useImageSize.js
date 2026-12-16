@@ -1,0 +1,22 @@
+// Loads an image ahead of drawing it, to know its natural size (the plan's proportions) or that it
+// failed (then the simulator hides the plan). The real <img> then comes from the browser cache.
+import { useEffect, useState } from 'react';
+
+/** `{ status: 'loading' | 'ready' | 'error', width, height }`; 'error' right away without a url. */
+export function useImageSize(url) {
+  const [result, setResult] = useState({ url: null, status: 'loading', width: 0, height: 0 });
+
+  useEffect(() => {
+    if (!url) return undefined;
+    let current = true;
+    const image = new Image();
+    image.onload = () => current && setResult({ url, status: 'ready', width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => current && setResult({ url, status: 'error', width: 0, height: 0 });
+    image.src = url;
+    return () => { current = false; };
+  }, [url]);
+
+  if (!url) return { status: 'error', width: 0, height: 0 };
+  // A result for a previous url doesn't count: the new image is still loading.
+  return result.url === url ? result : { status: 'loading', width: 0, height: 0 };
+}

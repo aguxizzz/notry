@@ -1,0 +1,40 @@
+/* Plan area: dotted paper while the image loads, the drawing centered (and maybe turned) on top,
+   lot outlines in an SVG over the image and a tag per lot anchored at its label point. */
+.lot-map { position: relative; min-height: 0; overflow: hidden; background: radial-gradient(#dcd5ca .8px, transparent 1px) center / 15px 15px; }
+.lot-map__plane { position: absolute; border-radius: 12px; box-shadow: var(--shadow-md); transform-origin: center; }
+.lot-map__plane img, .lot-map__plane svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+/* Toned down so the gold outlines and white tags read over a busy aerial. */
+.lot-map__plane img { filter: saturate(.7) brightness(.87); user-select: none; }
+.lot-map__plane polygon { fill: #fff7d948; stroke: white; stroke-width: 1.6; vector-effect: non-scaling-stroke; cursor: pointer; pointer-events: all; }
+.lot-map__plane polygon.is-active, .lot-map__plane polygon:hover { fill: #ffbf37a1; stroke: #ffdb80; stroke-width: 3; }
+
+/* Tag sits above its point with a small arrow pointing down at it. */
+.lot-map__tag {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  min-height: 29px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 2px 7px #17152955;
+  font: 700 var(--text-sm) var(--font-primary);
+  white-space: nowrap;
+  transform: translate(-50%, -100%) rotate(var(--counter-angle));
+  transform-origin: 50% 100%;
+}
+.lot-map__tag::after { content: ''; position: absolute; bottom: -6px; left: calc(50% - 6px); border: 6px solid transparent; border-top-color: white; border-bottom: 0; }
+/* Taller hit area without a bigger tag. */
+.lot-map__tag::before { content: ''; position: absolute; inset: -7px 0; }
+/* Dark only when chosen: the enlarged hit area made a hover look like a selection. */
+.lot-map__tag[aria-pressed=true] { z-index: 1; border-color: var(--color-accent); background: var(--color-text); color: white; }
+.lot-map__tag[aria-pressed=true]::after { border-top-color: var(--color-text); }
+.lot-map__tag[aria-pressed=true] { box-shadow: 0 0 0 2px #ffdb80, 0 4px 10px #1a1a2a55; }
+.lot-map__tag span, .is-compact .lot-map__tag b { display: none; }
+.is-compact .lot-map__tag span { display: inline; }
+/* Compact: a small chip centered on the lot, no arrow. Narrow lots in a row sit ~25 px apart
+   on screen, so the chip has to stay under that to not cover its neighbors. */
+.is-compact .lot-map__tag { justify-content: center; min-width: 20px; min-height: 20px; padding: 0 4px; border-radius: 5px; font-size: 11px; transform: translate(-50%, -50%) rotate(var(--counter-angle)); transform-origin: 50% 50%; }
+.is-compact .lot-map__tag::after { display: none; }
+.is-compact .lot-map__tag::before { inset: -4px; }

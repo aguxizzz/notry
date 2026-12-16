@@ -1,18 +1,21 @@
 // Purchase simulator: loads the project's config, keeps the buyer's budget in the URL and lays
 // out header, budget panel (side panel on desktop, bottom sheet on phones) and the results area.
-import { useMemo, useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ArrowUpRight, Info, SlidersHorizontal } from 'lucide-react';
 import { API_BASE, VISOR_URL } from './api/simulator.js';
 import BudgetPanel from './components/BudgetPanel.jsx';
 import Dialog from './components/Dialog.jsx';
 import HowItWorks from './components/HowItWorks.jsx';
+import LotMap from './components/LotMap.jsx';
 import SimulatorHeader from './components/SimulatorHeader.jsx';
+import { useImageSize } from './hooks/useImageSize.js';
 import { PHONE_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
 import { useSimulatorConfig } from './hooks/useSimulatorConfig.js';
 import { useSimulatorState } from './hooks/useSimulatorState.js';
+import { planLots } from './planLayout.js';
 import { createQueryClient } from './queryClient.js';
-import { computeSimulation, formatArs } from './simulator.js';
+import { cheapestOption, computeSimulation, formatArs } from './simulator.js';
 
 const PROJECT_ID = import.meta.env.VITE_NOTRY_PROJECT_ID;
 // Deploy multi-proyecto: /<slug> resuelve el proyecto en runtime contra el backend.
@@ -36,6 +39,8 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const project = configQuery.data ?? null;
   const { selection, dispatch } = useSimulatorState(project);
   const isPhone = useMediaQuery(PHONE_QUERY);
+  const isLandscape = useMediaQuery('(orientation: landscape)');
+  const planImage = useImageSize(project?.planImageUrl);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const configurationError = hasProjectIdentity
@@ -50,10 +55,22 @@ function Simulator({ projectSlug, onFrameStatus }) {
   if (!isPhone && budgetOpen) setBudgetOpen(false);
 
   // Values from the selection, not the raw state: a shared link may carry amounts out of range.
-  const { monthlyArs = 0, downPaymentArs = 0, planId = null } = selection ?? {};
+  const { monthlyArs = 0 } = selection ?? {};
+  // The results trail the slider by a frame or two when React is busy, so redrawing dozens of
+  // lots on the plan never makes the slider stutter. The panel keeps reading `selection`.
+  const deferred = useDeferredValue(selection);
   const simulation = useMemo(
-    () => (project && planId ? computeSimulation(project, { monthlyArs, downPaymentArs, planId }) : null),
-    [project, planId, monthlyArs, downPaymentArs],
+    () => (project && deferred?.planId ? computeSimulation(project, deferred) : null),
+    [project, deferred],
+  );
+  // With nothing in budget, the plan still points at the cheapest lot and what it would take.
+  const cheapest = useMemo(
+    () => (simulation && !simulation.candidates.length ? cheapestOption(project, deferred) : null),
+    [project, deferred, simulation],
+  );
+  const mapLots = useMemo(
+    () => planLots(simulation?.candidates.length ? simulation.candidates : cheapest ? [cheapest.lot] : []),
+    [simulation, cheapest],
   );
 
   // Once per project, not on every background refetch of the same config.
@@ -86,7 +103,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
       eligibleLotIds: lotIds,
       monthlyUcb: simulation.monthlyUcb,
       downPaymentUcb: simulation.downPaymentUcb,
-      planId,
+      planId: deferred.planId,
     }, '*');
 
     if (!project.viewerLoteoId) return;
@@ -96,6 +113,10 @@ function Simulator({ projectSlug, onFrameStatus }) {
 
   const panelProps = { project, selection, dispatch, onShowRates: () => setHelpOpen(true) };
   const count = candidates.length;
+  // A lot picked in a shared link, or earlier, stays chosen only while it's still on the plan.
+  const selectedId = mapLots.some((lot) => lot.id === selection.lotId) ? selection.lotId : mapLots[0]?.id ?? null;
+  // No drawing, a broken image or no outlined lot: no plan (the list takes over in step 5).
+  const showMap = planImage.status !== 'error' && project.lots.some((lot) => lot.outline);
 
   return (
     <div className="sim-app">
@@ -119,12 +140,27 @@ function Simulator({ projectSlug, onFrameStatus }) {
           <aside className="sim-aside"><BudgetPanel {...panelProps} /></aside>
         )}
 
-        {/* Stand-in for the results until the plan (step 4) and the list (step 5)
-            replace it. Keeps "Ver lotes compatibles" working meanwhile. */}
-        <section className="sim-results" aria-label="Lotes" aria-live="polite">
-          <div className="sim-results__placeholder">
+        <section className={`sim-results${showMap ? ' has-map' : ''}`} aria-label="Lotes">
+          {showMap && (
+            <LotMap
+              imageUrl={project.planImageUrl}
+              image={planImage}
+              lots={mapLots}
+              selectedId={selectedId}
+              onSelect={(lotId) => dispatch({ type: 'selectLot', lotId })}
+              // Phones keep north steady by device orientation; desktop turns only if it pays off.
+              landscape={isPhone ? isLandscape : undefined}
+            />
+          )}
+          {/* Stand-in until step 5 brings the lot card and the list. Keeps "Ver lotes
+              compatibles" (opens them in the visor) working meanwhile. */}
+          <div className="sim-results__placeholder" aria-live="polite">
             <h2>{count ? `${count} ${count === 1 ? 'lote entra' : 'lotes entran'} en tu presupuesto` : 'Todavía no hay lotes para este presupuesto'}</h2>
-            <p>{count ? 'Pronto vas a verlos en el plano.' : 'Probá con una cuota más alta, un anticipo o un plazo más largo.'}</p>
+            {!count && (
+              <p>{cheapest
+                ? `El ${cheapest.lot.name} es el más accesible: te faltan ${formatArs(cheapest.monthlyArs - monthlyArs)} por mes.`
+                : 'Probá con una cuota más alta, un anticipo o un plazo más largo.'}</p>
+            )}
             {count > 0 && <button type="button" className="primary-button btn-md" onClick={() => openLots()}>Ver lotes compatibles <ArrowUpRight aria-hidden="true" /></button>}
           </div>
         </section>

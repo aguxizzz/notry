@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, formatArs,
+  cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, formatArs, formatInstallment,
   formatUcb, formatUsd, maxLotPriceUsd, monthlyRange, writingSchedule,
 } from './simulator.js';
 
@@ -114,4 +114,9 @@ test('el precio máximo suma anticipo y todas las cuotas, en dólares de hoy', (
   // $180.000 × 100 cuotas + $2.000.000 = $20.000.000 → USD 20.000.
   assert.equal(maxLotPriceUsd(twoLots, { monthlyArs: 180_000, downPaymentArs: 2_000_000, planId: '120' }), 20_000);
   assert.equal(maxLotPriceUsd(twoLots, { monthlyArs: 180_000, downPaymentArs: 0, planId: 'no-existe' }), 0);
+});
+
+test('la cuota de la etiqueta dice Contado cuando el anticipo cubre el lote', () => {
+  assert.match(formatInstallment({ installmentArs: 120_000 }), /120\.000/);
+  assert.equal(formatInstallment({ installmentArs: 0 }), 'Contado');
 });

@@ -1,0 +1,66 @@
+// The lot plan: the loteo's drawing with the lots that fit the budget outlined on top and a tag
+// with each one's installment. Fits and turns the drawing with planLayout.js; App decides which lots.
+import { useElementSize } from '../hooks/useElementSize.js';
+import { fitPlane, labelsFitAmounts } from '../planLayout.js';
+import { formatInstallment } from '../simulator.js';
+import './LotMap.css';
+
+/**
+ * `lots` come from planLots() (outline + label point) merged with the simulation (installment).
+ * `image` is useImageSize()'s result: until it's ready only the dotted background shows.
+ * `landscape` forces the orientation on phones (see fitPlane); undefined on desktop.
+ */
+export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, landscape }) {
+  const [ref, box] = useElementSize();
+  const plane = image.status === 'ready' && box.width > 0 ? fitPlane(box, image, { landscape }) : null;
+  // Too many small lots for amounts: tags fall back to the lot number.
+  const compact = plane ? !labelsFitAmounts(lots, plane) : false;
+  // SVG has no z-index: drawing the chosen lot last keeps its thick outline on top.
+  const ordered = [...lots].sort((a, b) => (a.id === selectedId) - (b.id === selectedId));
+
+  return (
+    <div ref={ref} className="lot-map">
+      {plane && (
+        <div
+          className={`lot-map__plane${compact ? ' is-compact' : ''}`}
+          style={{
+            width: plane.width,
+            height: plane.height,
+            left: plane.left,
+            top: plane.top,
+            transform: `rotate(${plane.angle}deg)`,
+            // Tags turn back by the same angle so their text stays upright.
+            '--counter-angle': `${-plane.angle}deg`,
+          }}
+        >
+          <img src={imageUrl} alt="Plano del loteo" draggable="false" />
+          {/* 0..1 viewBox stretched over the image: outlines come normalized to it. */}
+          <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+            {ordered.map((lot) => (
+              <polygon
+                key={lot.id}
+                className={lot.id === selectedId ? 'is-active' : undefined}
+                points={lot.outline.map((point) => point.join(',')).join(' ')}
+                onClick={() => onSelect(lot.id)}
+              />
+            ))}
+          </svg>
+          {lots.map((lot) => (
+            <button
+              key={lot.id}
+              type="button"
+              className="lot-map__tag"
+              aria-pressed={lot.id === selectedId}
+              aria-label={`${lot.name}, ${formatInstallment(lot)}`}
+              style={{ left: `${lot.label[0] * 100}%`, top: `${lot.label[1] * 100}%` }}
+              onClick={() => onSelect(lot.id)}
+            >
+              <b>{formatInstallment(lot)}</b>
+              <span>{lot.shortName}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
