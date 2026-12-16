@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLotUi } from '../hooks/useLotUi.js';
 import { FLOAT_SHEET_RATIO } from '../hooks/usePanelLayout.js';
+import { useLingering } from '../hooks/useViewerGroup.js';
 import { LotFicha, LotFormOverlay } from './LotFicha.jsx';
 import { projectWaText } from '../lotFormat.js';
 import { I } from '../icons/uiIcons.js';
@@ -8,6 +9,9 @@ import {
   Ico, IconWhatsApp, WhatsAppLink, Brand, StageSwitch, ViewModeSwitch, LotTabs,
   SearchField, LotesPane, CercaPane,
 } from './LotUi.jsx';
+
+// Coincide con el cierre de .lf-results en LotPanel.css.
+const RESULTS_CLOSE_MS = 400;
 
 /**
  * Celular (prototipo design-lab/leyenda, versión 2 "Flotante", en claro):
@@ -25,6 +29,7 @@ export function LotFloat(props) {
   const { browser, selected, form, fichaProps } = useLotUi(props);
   const { pois, counts, visibleLots, filtersActive } = browser;
   const sheetRef = useRef(null);
+  const resultsScroll = useRef(0);
 
   // Abrir un lote cierra la lista.
   const [prevSelectedId, setPrevSelectedId] = useState(selectedId);
@@ -32,6 +37,13 @@ export function LotFloat(props) {
     setPrevSelectedId(selectedId);
     if (selectedId) setListOpen(false);
   }
+
+  // La tarjeta de resultados sigue en el DOM para animarse. Su contenido
+  // se monta al abrirla y se queda hasta que termina la salida.
+  const showResults = useLingering(listOpen, RESULTS_CLOSE_MS);
+  const restoreResultsScroll = useCallback((pane) => {
+    if (pane) pane.scrollTop = resultsScroll.current;
+  }, []);
 
   // La ficha de cada lote arranca desde arriba.
   useEffect(() => {
@@ -45,7 +57,11 @@ export function LotFloat(props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [listOpen]);
 
-  const pickLot = (id) => { setListOpen(false); onSelectLot(id); };
+  // Las filas reutilizan su render mientras la lista está abierta o saliendo.
+  const pickLot = useCallback((id) => {
+    setListOpen(false);
+    onSelectLot(id);
+  }, [onSelectLot]);
   const pickPoi = (id) => { setListOpen(false); onPoiSelect(id); };
   const backToList = () => { onCloseLot(); setListOpen(true); };
   const shown = filtersActive ? visibleLots.length : counts.available;
@@ -65,14 +81,21 @@ export function LotFloat(props) {
 
       <div className="lf-dock">
         <section id="lf-results" className="lf-results lf-glass" aria-label="Lotes y lugares" aria-hidden={!listOpen}>
-          <LotTabs className="lf-tabs" tab={tab} onTab={setTab} lotCount={visibleLots.length} poiCount={pois.length}>
-            <button type="button" className="lp-icon-btn lf-close" onClick={() => setListOpen(false)} aria-label="Cerrar lista"><Ico d={I.close} /></button>
-          </LotTabs>
-          <div className="lf-pane">
-            {tab === 'cerca'
-              ? <CercaPane pois={pois} onPoiSelect={pickPoi} />
-              : <LotesPane browser={browser} selectedId={selectedId} onSelectLot={pickLot} />}
-          </div>
+          {showResults && (
+            <>
+              <LotTabs className="lf-tabs" tab={tab} onTab={setTab} lotCount={visibleLots.length} poiCount={pois.length}>
+                <button type="button" className="lp-icon-btn lf-close" onClick={() => setListOpen(false)} aria-label="Cerrar lista"><Ico d={I.close} /></button>
+              </LotTabs>
+              <div ref={restoreResultsScroll} className="lf-pane" onScroll={(event) => {
+                // El panel que se achica puede ajustar el scroll durante el cierre.
+                if (listOpen) resultsScroll.current = event.currentTarget.scrollTop;
+              }}>
+                {tab === 'cerca'
+                  ? <CercaPane pois={pois} onPoiSelect={pickPoi} />
+                  : <LotesPane browser={browser} selectedId={selectedId} onSelectLot={pickLot} />}
+              </div>
+            </>
+          )}
         </section>
 
         <div className="lf-bar lf-glass">
