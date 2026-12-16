@@ -1,6 +1,7 @@
 import { useReducer, useMemo, useCallback, useEffect, useRef } from 'react';
 import { trackEvent } from '../analytics.js';
 import { stageReducer, initialStageState } from '../stageNavigation.js';
+import { DEEP_LINK_LOT } from '../urlParams.js';
 import { useActiveTime } from './useActiveTime.js';
 
 /**
@@ -8,9 +9,9 @@ import { useActiveTime } from './useActiveTime.js';
  * más lo que se deriva del grupo: etapas, nombres y modos disponibles.
  */
 export function useStageNavigation(group, initialViewMode) {
-  const [state, dispatch] = useReducer(stageReducer, group, (initialGroup) => initialStageState(initialGroup, initialViewMode));
-  // Llegó (o cambió) el grupo: se arranca de nuevo en su etapa de entrada.
-  if (state.group !== group) dispatch({ type: 'group', group, initialViewMode });
+  const [state, dispatch] = useReducer(stageReducer, group, (initialGroup) => initialStageState(initialGroup, initialViewMode, DEEP_LINK_LOT));
+  // Llegó (o cambió) el grupo: se arranca de nuevo en su etapa de entrada (o la del lote del link).
+  if (state.group !== group) dispatch({ type: 'group', group, initialViewMode, linkedLot: DEEP_LINK_LOT });
 
   const stages = useMemo(() => group?.stages ?? [], [group]);
   const currentStage = useMemo(

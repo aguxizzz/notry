@@ -1,10 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { annId, annPoints, lotStatus, lotArea, sizeBuckets, filterLots } from './lotData.js';
+import { annId, isLinkedLot, annPoints, lotStatus, lotArea, sizeBuckets, filterLots } from './lotData.js';
 
 describe('lectura de anotaciones', () => {
   it('uuid gana sobre id', () => {
     expect(annId({ uuid: 'u', id: 1 })).toBe('u');
     expect(annId({ id: 1 })).toBe(1);
+  });
+
+  it('un link a un lote lo encuentra por slug o por id, nunca a un POI', () => {
+    const lot = { type: 'polygon', uuid: 'u', slug: 'lote-1' };
+    expect(isLinkedLot(lot, 'u')).toBe(true);
+    expect(isLinkedLot(lot, 'lote-1')).toBe(true);
+    expect(isLinkedLot(lot, null)).toBe(false);
+    expect(isLinkedLot({ type: 'poi', uuid: 'u' }, 'u')).toBe(false);
   });
 
   it('coordenadas en cualquiera de los tres formatos', () => {

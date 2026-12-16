@@ -4,6 +4,9 @@
 
 export const annId = (ann) => ann.uuid ?? ann.id;
 
+// ¿Es el lote que pide un link (?lote=slug|id)? Lo usan la etapa de entrada y la apertura del lote.
+export const isLinkedLot = (ann, ref) => Boolean(ref) && ann.type === 'polygon' && (ann.slug === ref || annId(ann) === ref);
+
 // Estado tal como viene (puede faltar o ser uno desconocido).
 export const annStatus = (ann) => ann.status ?? ann.estado;
 

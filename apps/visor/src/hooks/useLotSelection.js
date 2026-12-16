@@ -4,7 +4,7 @@ import { trackEvent, trackLotClick } from '../analytics.js';
 import { focusMarker, flyToMarker } from '../camera.js';
 import { getLotPanelInsets } from './usePanelLayout.js';
 import { DEEP_LINK_LOT } from '../urlParams.js';
-import { annId } from '../lotData.js';
+import { annId, isLinkedLot } from '../lotData.js';
 import { perfMark } from '../perfTrace.js';
 
 // Lo que está abierto: un lote (su ficha vive en LotPanel/LotFloat; `docked`
@@ -134,7 +134,8 @@ export function useLotSelection(handles, { annotationsById, stageId, stageNameBy
 
 /**
  * Link por lote (?lote=slug|id): se abre una sola vez, apenas la etapa de
- * entrada terminó de cargar.
+ * entrada terminó de cargar. La etapa de entrada ya es la que tiene el lote
+ * (initialStageState en stageNavigation.js).
  */
 export function useDeepLinkLot({ ready, annotations, openLot }) {
   const doneRef = useRef(false);
@@ -142,7 +143,7 @@ export function useDeepLinkLot({ ready, annotations, openLot }) {
     if (doneRef.current || !ready) return undefined;
     doneRef.current = true;
     if (!DEEP_LINK_LOT) return undefined;
-    const ann = annotations.find((a) => a.type === 'polygon' && (a.slug === DEEP_LINK_LOT || annId(a) === DEEP_LINK_LOT));
+    const ann = annotations.find((a) => isLinkedLot(a, DEEP_LINK_LOT));
     if (!ann) return undefined;
     // Sin cleanup a propósito: corre una sola vez y el lote se abre aunque el
     // efecto se vuelva a evaluar en el medio.

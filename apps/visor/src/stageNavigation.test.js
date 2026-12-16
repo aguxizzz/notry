@@ -27,6 +27,16 @@ describe('initialStageState', () => {
     expect(initialStageState(group([pano('a')], 'zz')).currentStageId).toBe('a');
   });
 
+  // El simulador y "Copiar link" pueden apuntar a un lote que no está en la etapa de entrada.
+  it('un link a un lote entra por la etapa que lo tiene', () => {
+    const withLot = (stage, lot) => ({ ...stage, visor: { ...stage.visor, annotations: [lot] } });
+    const stages = [withLot(pano('a'), { type: 'polygon', uuid: 'l1' }), withLot(pano('b'), { type: 'polygon', uuid: 'l2', slug: 'lote-2' })];
+    expect(initialStageState(group(stages, 'a'), undefined, 'l2').currentStageId).toBe('b');
+    expect(initialStageState(group(stages, 'a'), undefined, 'lote-2').currentStageId).toBe('b');
+    expect(initialStageState(group(stages, 'b'), undefined, 'nada').currentStageId).toBe('b');
+    expect(stageReducer(initialStageState(null), { type: 'group', group: group(stages, 'a'), linkedLot: 'l2' }).currentStageId).toBe('b');
+  });
+
   it('una etapa solo-plano queda lista sin esperar panorama', () => {
     const state = initialStageState(group([planOnly('a')]));
     expect(state).toMatchObject({ viewMode: 'blueprint', committedStageId: 'a', pending: false, progress: 100 });

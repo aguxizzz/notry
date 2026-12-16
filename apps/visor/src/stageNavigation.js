@@ -7,6 +7,8 @@
 //   error            — { stageId, message } si la carga falló
 //   retryNonce       — sube con cada reintento para forzar la recarga
 
+import { isLinkedLot } from './lotData.js';
+
 // Panorama es la vista por defecto salvo que la etapa no tenga panorama y sí
 // blueprint (etapa blueprint-only) — caso real: el editor permite guardar
 // una etapa con solo el plano cargado.
@@ -23,9 +25,14 @@ function showStage(state, stage, viewMode) {
   return { ...next, committedStageId: stage?.id ?? null, pending: false, progress: 100 };
 }
 
-export function initialStageState(group, initialViewMode) {
+/**
+ * Arranque del visor. Un link a un lote (`linkedLot`, el ?lote= de la URL) entra por
+ * la etapa que lo tiene; si ninguna lo tiene, por la etapa de entrada del loteo.
+ */
+export function initialStageState(group, initialViewMode, linkedLot = null) {
   const stages = group?.stages ?? [];
-  const entry = stages.find((s) => s.id === group?.entryStageId) ?? stages[0] ?? null;
+  const entry = stages.find((s) => s.visor?.annotations?.some((a) => isLinkedLot(a, linkedLot)))
+    ?? stages.find((s) => s.id === group?.entryStageId) ?? stages[0] ?? null;
   const empty = {
     group, currentStageId: null, committedStageId: null, viewMode: 'panorama',
     pending: true, progress: 0, error: null, retryNonce: 0,
@@ -40,7 +47,7 @@ export function initialStageState(group, initialViewMode) {
 export function stageReducer(state, action) {
   switch (action.type) {
     case 'group':
-      return initialStageState(action.group, action.initialViewMode);
+      return initialStageState(action.group, action.initialViewMode, action.linkedLot);
 
     case 'goToStage': {
       const stage = state.group?.stages?.find((s) => s.id === action.stageId);
