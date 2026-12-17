@@ -18,6 +18,8 @@ function toProjectConfig(data) {
     writingThresholdPercent: toNumber(data.writing_threshold_percent),
     // One drawing for the whole project: every stage of the loteo shares it.
     planImageUrl: data.plan_image_url ?? null,
+    // The project's own logo for the header. Null: the header shows the name as text.
+    logoUrl: data.logo_url ?? null,
     whatsappPhone: data.whatsapp_phone ?? null,
     hideContactForm: Boolean(data.hide_contact_form),
     plans: (data.plans || []).map((plan) => ({

@@ -1,30 +1,33 @@
-/* Desktop: brand left, help right. Phones: three equal columns, so "Simulador" sits on the
-   screen's centerline whatever the length of the project name. */
+/* Desktop: logo (or the name, if there's no logo) and "Simulador" left, help right. Phones: three equal columns, so
+   "Simulador" sits on the screen's centerline whatever the width of the logo or the name. */
 .sim-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 0 var(--sim-pad);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
-.sim-header__brand { display: flex; align-items: center; gap: 13px; min-width: 0; font: 700 28px var(--font-primary); letter-spacing: -1.5px; }
-/* The Notry mark: gold square with its soft offset shadow. */
-.sim-header__brand i { flex: none; width: 13px; height: 13px; border-radius: 3px; background: var(--color-accent); box-shadow: 6px 6px var(--color-focus-ring); transform: translateY(-3px); }
-.sim-header__brand span { overflow: hidden; margin-left: 10px; padding: 3px 0 3px 22px; border-left: 1px solid var(--color-border); font: 600 var(--text-md) var(--font-body); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
-.sim-header__title { display: none; }
-.sim-header__help { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-control); background: none; color: var(--color-text-muted); font-weight: 600; font-size: var(--text-base); }
+.sim-header__brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+/* Logos come in any proportion: the height is fixed and the width capped, so a tall mark and a
+   long wordmark both stay inside the 68px bar. */
+.sim-header__brand img { flex: none; height: 40px; max-width: 160px; object-fit: contain; }
+.sim-header__brand span { overflow: hidden; font: 700 var(--text-lg) var(--font-primary); letter-spacing: var(--tracking-title); text-overflow: ellipsis; white-space: nowrap; }
+/* With a logo the name goes visually but stays for screen readers (the logo has alt=""). */
+.sim-header__brand--logo span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.sim-header__title { flex: none; padding: 3px 0 3px 16px; border-left: 1px solid var(--color-border); color: var(--color-text-muted); font: 600 var(--text-md) var(--font-body); }
+.sim-header__help { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-control); background: none; color: var(--color-text-muted); font-weight: 600; font-size: var(--text-base); }
 .sim-header__help:hover { border-color: var(--color-border); background: var(--color-bg); }
 .sim-header__help svg { width: 19px; height: 19px; }
 
 @media (max-width: 850px) {
   .sim-header { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 0; font-size: clamp(12px, 3.45vw, 15px); }
-  .sim-header__brand { justify-content: center; gap: 0; font-size: inherit; }
-  .sim-header__brand i, .sim-header__brand b { display: none; }
-  .sim-header__brand span { margin: 0; padding: 0 6px; border: 0; font-size: inherit; }
-  .sim-header__title { display: flex; align-items: center; justify-content: center; align-self: stretch; border-inline: 1px solid var(--color-border); font: 700 clamp(15px, 4.3vw, 19px)/1.4 var(--font-primary); letter-spacing: var(--tracking-title); }
-  .sim-header__help { justify-content: center; gap: 5px; width: 100%; padding: 0; font-size: inherit; white-space: nowrap; }
+  .sim-header__brand { justify-content: center; gap: 0; padding: 0 8px; }
+  .sim-header__brand img { width: 100%; height: 32px; max-width: none; }
+  /* :not(--logo) so this padding doesn't land on the hidden name, which is declared earlier. */
+  .sim-header__brand:not(.sim-header__brand--logo) span { padding: 0 6px; font-family: var(--font-body); font-size: inherit; font-weight: 600; letter-spacing: 0; }
+  .sim-header__title { display: flex; align-items: center; justify-content: center; align-self: stretch; padding: 0; border-inline: 1px solid var(--color-border); color: inherit; font: 700 clamp(15px, 4.3vw, 19px)/1.4 var(--font-primary); letter-spacing: var(--tracking-title); }
+  .sim-header__help { justify-content: center; gap: 5px; width: 100%; margin: 0; padding: 0; font-size: inherit; white-space: nowrap; }
   .sim-header__help svg { width: 16px; height: 16px; }
 }
 @media (max-width: 420px) { .sim-header__help svg { display: none; } }

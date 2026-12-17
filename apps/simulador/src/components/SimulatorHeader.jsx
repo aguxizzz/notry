@@ -1,17 +1,17 @@
-// Top bar: Notry brand and project on the left, "Cómo funciona" on the right. On phones it
-// splits into three equal columns (project · Simulador · Cómo funciona).
+// Top bar: the project's logo (or its name when there's no logo), then "Simulador", with "Cómo funciona" on the right. On
+// phones it splits into three equal columns (logo or name · Simulador · Cómo funciona).
 import { CircleHelp } from 'lucide-react';
 import './SimulatorHeader.css';
 
-export default function SimulatorHeader({ projectName, onHelp }) {
+/** `logoUrl` is the project's own logo; without one the name alone stands for the project. */
+export default function SimulatorHeader({ projectName, logoUrl, onHelp }) {
   return (
     <header className="sim-header">
-      <div className="sim-header__brand">
-        <i aria-hidden="true" />
-        <b>notry</b>
+      <div className={`sim-header__brand${logoUrl ? ' sim-header__brand--logo' : ''}`}>
+        {/* alt="" because the name right after it already says it to screen readers. */}
+        {logoUrl && <img src={logoUrl} alt="" />}
         <span>{projectName}</span>
       </div>
-      {/* Only on phones, where the budget panel and its h1 live in a sheet. */}
       <strong className="sim-header__title">Simulador</strong>
       <button type="button" className="sim-header__help" onClick={onHelp}>
         <CircleHelp aria-hidden="true" />

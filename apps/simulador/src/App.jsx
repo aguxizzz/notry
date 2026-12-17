@@ -190,7 +190,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
 
   return (
     <div className="sim-app">
-      <SimulatorHeader projectName={project.name} onHelp={() => setHelpOpen(true)} />
+      <SimulatorHeader projectName={project.name} logoUrl={project.logoUrl} onHelp={() => setHelpOpen(true)} />
       <main className="sim-main">
         {isPhone ? (
           <>
