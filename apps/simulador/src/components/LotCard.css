@@ -1,7 +1,9 @@
 /* Chosen-lot card: one row on desktop (info | payment | action), wrapped on phones with the
    action at full width. */
-.lot-card { display: flex; align-items: center; gap: clamp(18px, 2vw, 32px); justify-self: center; max-width: calc(100% - 24px); padding: 14px 18px; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+/* Darker border and a two-layer shadow (tight + wide) so it lifts off the plan and the dotted paper. */
+.lot-card { display: flex; align-items: center; gap: clamp(18px, 2vw, 32px); justify-self: center; max-width: calc(100% - 24px); padding: 14px 18px; border: 1px solid #1a1a2a33; border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: 0 2px 4px #1a1a2a1f, 0 12px 32px #1a1a2a38; }
 .lot-card strong, .lot-card b { font: 700 var(--text-lg)/1.15 var(--font-primary); letter-spacing: var(--tracking-title); }
+.lot-card__eyebrow { display: block; margin-bottom: 3px; color: var(--color-accent-dark); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .lot-card small { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: var(--text-sm); white-space: nowrap; }
 .lot-card__payment { padding-left: clamp(18px, 2vw, 32px); border-left: 1px solid var(--color-border); }
 .lot-card .lot-card__action { min-height: 48px; white-space: nowrap; }
@@ -26,6 +28,8 @@
 /* Short landscape phones: the card sits in the side column, so it shrinks. */
 @media (max-height: 540px) and (max-width: 850px) {
   .lot-card { width: calc(100% - 12px); max-width: none; padding: 8px; }
+  /* No room for the extra line in this short column. */
+  .lot-card__eyebrow { display: none; }
   .lot-card strong, .lot-card b { font-size: 16px; }
   .lot-card { gap: 6px; }
   .lot-card .lot-card__action { min-height: 44px; }

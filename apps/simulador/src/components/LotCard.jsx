@@ -1,5 +1,6 @@
 // Compact card under the plan with the chosen lot: name, sector and area, its installment and
 // one action. When nothing fits the budget it shows the cheapest lot and offers the amount that reaches it.
+import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
 import { formatArs, formatInstallment, formatUcb, formatUsd, lotFacts } from '../simulator.js';
@@ -12,6 +13,18 @@ import './LotCard.css';
  * `inactive`: hidden under the list, like the plan (see LotMap).
  */
 export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, onOpen, inactive = false }) {
+  const ref = useRef(null);
+  // Each new lot brings the card up from below, the cue that it now shows another one. Played
+  // with element.animate instead of remounting the card through a key, so the live region
+  // stays the same node and screen readers keep announcing the change.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ref.current?.animate(
+      [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 320, easing: 'cubic-bezier(.2, .8, .3, 1)' },
+    );
+  }, [lot.id]);
+
   const outOfBudget = suggestedArs != null;
   let note;
   if (outOfBudget) note = `Faltan ${formatArs(suggestedArs - monthlyArs)} / mes`;
@@ -19,8 +32,9 @@ export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, o
   else note = lot.installmentArs ? `${formatUcb(lot.installmentUcb)} UCB / mes` : formatUsd(lot.listPriceUsd);
 
   return (
-    <div className="lot-card" aria-live="polite" inert={inactive}>
+    <div ref={ref} className="lot-card" aria-live="polite" inert={inactive}>
       <div className="lot-card__info">
+        <span className="lot-card__eyebrow">{outOfBudget ? 'El más cercano a tu cuota' : 'Lote elegido'}</span>
         <strong>{lot.name}</strong>
         <small>{lotFacts(lot)}</small>
       </div>

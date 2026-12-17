@@ -42,7 +42,9 @@ a.sim-link { justify-content: center; color: inherit; }
 
 /* Results: Plano/Lista on top, then the plan with the lot card under it, or the list taking both rows.
    The toggle keeps its row in both views, so switching never moves it. */
-.sim-results { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; min-width: 0; min-height: 0; padding: 14px 0 18px; }
+/* overflow: clip so the lot card rising from below (LotCard) doesn't stick out and give the page a
+   scrollbar for the length of the animation. Clip, not hidden: it doesn't make this a scroll box. */
+.sim-results { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; min-width: 0; min-height: 0; padding: 14px 0 18px; overflow: clip; }
 /* Explicit column: the list overlaps cells the plan and card hold, and auto-placement would push it
    into a new column to the right instead. */
 .sim-results > .lot-map { grid-area: 2 / 1; }
