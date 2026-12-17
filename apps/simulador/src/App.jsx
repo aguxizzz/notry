@@ -1,6 +1,7 @@
 // Purchase simulator: loads the project's config, keeps the buyer's budget in the URL and lays
 // out header, budget panel (side panel on desktop, bottom sheet on phones) and the results area:
-// the plan with the chosen lot's card, or the filtered list. A lot opens its detail and consultation.
+// the plan (zoomed on one stage) with the chosen lot's card, or the filtered list. A lot opens its
+// detail and consultation.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Info, SlidersHorizontal } from 'lucide-react';
@@ -15,13 +16,14 @@ import LotFilters from './components/LotFilters.jsx';
 import LotList from './components/LotList.jsx';
 import LotMap from './components/LotMap.jsx';
 import SimulatorHeader from './components/SimulatorHeader.jsx';
+import StageSwitch from './components/StageSwitch.jsx';
 import ViewSwitch from './components/ViewSwitch.jsx';
 import { useImageSize } from './hooks/useImageSize.js';
 import { PHONE_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
 import { useSentConsultations } from './hooks/useSentConsultations.js';
 import { useSimulatorConfig } from './hooks/useSimulatorConfig.js';
 import { useSimulatorState } from './hooks/useSimulatorState.js';
-import { planLots } from './planLayout.js';
+import { planLots, planStages } from './planLayout.js';
 import { createQueryClient } from './queryClient.js';
 import { cheapestOption, computeSimulation, filterLots, filterOptions, formatArs, visorLotUrl } from './simulator.js';
 
@@ -91,6 +93,8 @@ function Simulator({ projectSlug, onFrameStatus }) {
   // Filters narrow the list only: the plan keeps showing every lot in budget.
   const listed = useMemo(() => filterLots(simulation?.candidates ?? [], state.filters), [simulation, state.filters]);
   const options = useMemo(() => (project ? filterOptions(project.lots) : null), [project]);
+  // Stages the plan can zoom on, framed by all their drawn lots (empty with a single stage).
+  const stages = useMemo(() => (project ? planStages(project.lots) : []), [project]);
 
   // Once per project, not on every background refetch of the same config.
   const projectId = project?.id;
@@ -136,13 +140,24 @@ function Simulator({ projectSlug, onFrameStatus }) {
 
   const panelProps = { project, selection, dispatch, onShowRates: () => setHelpOpen(true) };
   const count = candidates.length;
+  // Nothing in budget: the plan only has the cheapest lot, so it zooms on that lot's stage.
+  const cheapestStage = !count && stages.some((item) => item.name === cheapest?.lot.sector) ? cheapest.lot.sector : null;
+  const stage = cheapestStage ?? selection.stage;
+  const focus = stages.find((item) => item.name === stage)?.bounds;
+  // Only the zoomed stage's lots get tags: the other stage is out of frame anyway.
+  const stageLots = stage ? mapLots.filter((lot) => lot.sector === stage) : mapLots;
+  // Lots in budget per stage, for the switch. Without any, mapLots holds the cheapest one: not "in budget".
+  const stageCounts = new Map(stages.map(({ name }) => [name, count ? mapLots.filter((lot) => lot.sector === name).length : 0]));
+  // The stage on screen has nothing in budget but another one does: point the buyer there.
+  const busiestStage = [...stageCounts].sort((a, b) => b[1] - a[1])[0];
+  const emptyStage = stage && count > 0 && !stageLots.length && busiestStage?.[1] ? busiestStage[0] : null;
   // A lot picked in a shared link, or earlier, stays chosen only while it's still on the plan.
-  const selectedId = mapLots.some((lot) => lot.id === selection.lotId) ? selection.lotId : mapLots[0]?.id ?? null;
+  const selectedId = stageLots.some((lot) => lot.id === selection.lotId) ? selection.lotId : stageLots[0]?.id ?? null;
   // No drawing, a broken image or no outlined lot: no plan, only the list.
   const showMap = planImage.status !== 'error' && project.lots.some((lot) => lot.outline);
   const view = showMap ? selection.view : 'lista';
   // Nothing in budget: the card offers the cheapest lot even when it isn't drawn on the plan.
-  const cardLot = mapLots.find((lot) => lot.id === selectedId) ?? (count ? null : cheapest?.lot ?? null);
+  const cardLot = stageLots.find((lot) => lot.id === selectedId) ?? (count ? null : cheapest?.lot ?? null);
   const filterCount = Object.keys(state.filters).length;
   const canFilter = options.sectors.length + options.minAreas.length + options.maxPricesUsd.length > 0;
   // What the sheet's button leads back to: the filtered list in list view, the plan otherwise.
@@ -153,6 +168,9 @@ function Simulator({ projectSlug, onFrameStatus }) {
 
   const applyMonthly = (value) => dispatch({ type: 'setMonthly', value });
   const locate = (lotId) => {
+    // The lot may be in the stage that's out of frame: zoom there first.
+    const lotStage = candidates.find((lot) => lot.id === lotId)?.sector;
+    if (stages.some((item) => item.name === lotStage)) dispatch({ type: 'setStage', stage: lotStage });
     dispatch({ type: 'selectLot', lotId });
     dispatch({ type: 'setView', view: 'plano' });
   };
@@ -189,13 +207,24 @@ function Simulator({ projectSlug, onFrameStatus }) {
         )}
 
         <section className={`sim-results${view === 'lista' ? ' is-listing' : ''}`} aria-label="Lotes">
-          <ViewSwitch
-            view={view}
-            onChange={(next) => dispatch({ type: 'setView', view: next })}
-            hasMap={showMap}
-            filterCount={filterCount}
-            onFilters={canFilter ? () => setFiltersOpen(true) : null}
-          />
+          <div className="sim-toolbar">
+            {showMap && stages.length > 0 && (
+              <StageSwitch
+                stages={stages.map((item) => item.name)}
+                counts={stageCounts}
+                value={stage}
+                onChange={(next) => dispatch({ type: 'setStage', stage: next })}
+                inactive={view === 'lista'}
+              />
+            )}
+            <ViewSwitch
+              view={view}
+              onChange={(next) => dispatch({ type: 'setView', view: next })}
+              hasMap={showMap}
+              filterCount={filterCount}
+              onFilters={canFilter ? () => setFiltersOpen(true) : null}
+            />
+          </div>
           {/* Plan and card stay mounted in list view, only hidden under the list: remounting them
               meant measuring again and decoding the drawing again, so the tags showed up before
               the image and slow phones stuttered on every switch back to Plano. */}
@@ -203,7 +232,8 @@ function Simulator({ projectSlug, onFrameStatus }) {
             <LotMap
               imageUrl={project.planImageUrl}
               image={planImage}
-              lots={mapLots}
+              lots={stageLots}
+              focus={focus}
               selectedId={selectedId}
               onSelect={(lotId) => dispatch({ type: 'selectLot', lotId })}
               // Phones keep north steady by device orientation; desktop turns only if it pays off.
@@ -220,6 +250,14 @@ function Simulator({ projectSlug, onFrameStatus }) {
               onOpen={() => openDetail(cardLot.id)}
               inactive={view === 'lista'}
             />
+          )}
+          {showMap && emptyStage && (
+            <div className="sim-stage-empty" inert={view === 'lista'}>
+              <p>Ningún lote de {stage} entra en tu presupuesto.</p>
+              <button type="button" className="sim-link" onClick={() => dispatch({ type: 'setStage', stage: emptyStage })}>
+                Ver {emptyStage} ({stageCounts.get(emptyStage)})
+              </button>
+            </div>
           )}
           {view === 'lista' && (
             <LotList

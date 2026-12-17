@@ -1,7 +1,12 @@
 /* Plan area: dotted paper while the image loads, the drawing centered (and maybe turned) on top,
    lot outlines in an SVG over the image and a tag per lot anchored at its label point. */
 .lot-map { position: relative; min-height: 0; overflow: hidden; background: radial-gradient(#dcd5ca .8px, transparent 1px) center / 15px 15px; }
-.lot-map__plane { position: absolute; border-radius: 12px; box-shadow: var(--shadow-md); transform-origin: center; }
+/* transform-origin comes inline: the center of the stage in focus (fitPlane). */
+.lot-map__plane { position: absolute; border-radius: 12px; box-shadow: var(--shadow-md); }
+@media (prefers-reduced-motion: no-preference) {
+  /* Glides from one stage to the other instead of jumping. */
+  .lot-map__plane { transition: width .4s ease, height .4s ease, left .4s ease, top .4s ease; }
+}
 .lot-map__plane img, .lot-map__plane svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
 /* Toned down so the gold outlines and white tags read over a busy aerial. */
 .lot-map__plane img { filter: saturate(.7) brightness(.87); user-select: none; }

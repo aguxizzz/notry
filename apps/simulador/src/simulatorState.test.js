@@ -28,19 +28,43 @@ test('valores mal formados vuelven al default', () => {
 test('contra el proyecto: montos al rango, plazo y lote desconocidos descartados', () => {
   const state = parseSimulatorSearch('?cuota=9000000&anticipo=99000000&plazo=999&lote=vendido');
   assert.deepEqual(resolveSelection(project, state), {
-    monthlyArs: 500_000, downPaymentArs: 24_000_000, planId: '120', lotId: null, view: 'plano',
+    monthlyArs: 500_000, downPaymentArs: 24_000_000, planId: '120', lotId: null, view: 'plano', stage: null,
   });
 });
 
+// Two drawn stages; Linden has more lots. A lot without outline doesn't count.
+const outline = [[0, 0], [1, 0], [1, 1]];
+const staged = {
+  ...project,
+  lots: [
+    { id: 'm1', sector: 'Mitte', listPriceUsd: 12_000, outline },
+    { id: 'l1', sector: 'Linden', listPriceUsd: 12_000, outline },
+    { id: 'l2', sector: 'Linden', listPriceUsd: 12_000, outline },
+    { id: 'x', sector: 'Otra', listPriceUsd: 12_000, outline: null },
+  ],
+};
+
+test('la etapa: la pedida, si no la del lote elegido, si no la de más lotes', () => {
+  assert.equal(resolveSelection(staged, parseSimulatorSearch('?etapa=Mitte')).stage, 'Mitte');
+  assert.equal(resolveSelection(staged, parseSimulatorSearch('?lote=m1')).stage, 'Mitte');
+  assert.equal(resolveSelection(staged, parseSimulatorSearch('?etapa=Otra')).stage, 'Linden');
+});
+
+test('con una sola etapa dibujada no hay etapa', () => {
+  const single = { ...staged, lots: staged.lots.filter((lot) => lot.sector !== 'Mitte') };
+  assert.equal(resolveSelection(single, parseSimulatorSearch('?etapa=Linden')).stage, null);
+});
+
 test('escribe la URL sin pisar parámetros ajenos ni guardar la vista por defecto', () => {
-  const selection = { monthlyArs: 180_000, downPaymentArs: 0, planId: '120', lotId: null, view: 'plano' };
+  const selection = { monthlyArs: 180_000, downPaymentArs: 0, planId: '120', lotId: null, view: 'plano', stage: null };
   assert.equal(toSimulatorSearch('?utm_source=ig&lote=viejo', selection), '?utm_source=ig&cuota=180000&anticipo=0&plazo=120');
 });
 
 test('ida y vuelta: lo que se escribe se vuelve a leer igual', () => {
-  const selection = { monthlyArs: 320_000, downPaymentArs: 500_000, planId: '60', lotId: 'b', view: 'lista' };
+  // `staged` tops out at $250.000 a month (its priciest lot is USD 12.000).
+  const selection = { monthlyArs: 200_000, downPaymentArs: 500_000, planId: '60', lotId: 'l1', view: 'lista', stage: 'Mitte' };
   const state = parseSimulatorSearch(toSimulatorSearch('', selection));
-  assert.deepEqual(resolveSelection(project, state), selection);
+  assert.deepEqual(resolveSelection(staged, state), selection);
 });
 
 test('el reducer no deja montos negativos y descarta filtros vacíos', () => {

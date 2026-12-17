@@ -1,5 +1,6 @@
 // The lot plan: the loteo's drawing with the lots that fit the budget outlined on top and a tag
-// with each one's installment. Fits and turns the drawing with planLayout.js; App decides which lots.
+// with each one's installment. Fits, turns and zooms the drawing on a stage with planLayout.js;
+// App decides which lots and which stage.
 import { useElementSize } from '../hooks/useElementSize.js';
 import { fitPlane, labelsFitAmounts } from '../planLayout.js';
 import { formatInstallment } from '../simulator.js';
@@ -9,11 +10,12 @@ import './LotMap.css';
  * `lots` come from planLots() (outline + label point) merged with the simulation (installment).
  * `image` is useImageSize()'s result: until it's ready only the dotted background shows.
  * `landscape` forces the orientation on phones (see fitPlane); undefined on desktop.
+ * `focus`: bounds of the stage to zoom on (planStages); undefined shows the whole drawing.
  * `inactive`: hidden under the list (styles.css hides it); inert keeps its tags out of reach.
  */
-export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, landscape, inactive = false }) {
+export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, landscape, focus, inactive = false }) {
   const [ref, box] = useElementSize();
-  const plane = image.status === 'ready' && box.width > 0 ? fitPlane(box, image, { landscape }) : null;
+  const plane = image.status === 'ready' && box.width > 0 ? fitPlane(box, image, { landscape, focus }) : null;
   // Too many small lots for amounts: tags fall back to the lot number.
   const compact = plane ? !labelsFitAmounts(lots, plane) : false;
   // SVG has no z-index: drawing the chosen lot last keeps its thick outline on top.
@@ -30,6 +32,8 @@ export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, la
             left: plane.left,
             top: plane.top,
             transform: `rotate(${plane.angle}deg)`,
+            // Turning around the focused stage's center keeps that stage centered in the box.
+            transformOrigin: `${plane.originX * 100}% ${plane.originY * 100}%`,
             // Tags turn back by the same angle so their text stays upright.
             '--counter-angle': `${-plane.angle}deg`,
           }}

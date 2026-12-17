@@ -1,0 +1,16 @@
+/* Stage pill: the look comes from .view-switch (ViewSwitch.css), this only undoes its phone width
+   and adds the lot count next to each name. */
+.view-switch.stage-switch { width: auto; }
+.stage-switch__count { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--color-bg); color: var(--color-text-muted); font-size: 12px; }
+.stage-switch [aria-pressed=true] .stage-switch__count { background: #ffffff2e; color: white; }
+@media (max-width: 850px) {
+  /* Phones: two short names have to fit next to Plano / Lista, so no 100 px floor per button. */
+  /* Two classes: App imports this file before ViewSwitch.css, whose rule would win a tie. */
+  .view-switch.stage-switch button { min-width: 0; gap: 6px; }
+}
+@media (max-width: 430px) {
+  /* With the count both pills need ~410 px and the row wraps, eating plan height: names only. */
+  .stage-switch__count { display: none; }
+}
+/* Hidden in list view, but still laid out so Plano / Lista doesn't move. */
+.stage-switch[inert] { visibility: hidden; }
