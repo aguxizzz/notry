@@ -11,7 +11,8 @@
 /* Toned down so the gold outlines and white tags read over a busy aerial. */
 .lot-map__plane img { filter: saturate(.7) brightness(.87); user-select: none; }
 .lot-map__plane polygon { fill: #fff7d948; stroke: white; stroke-width: 1.6; vector-effect: non-scaling-stroke; cursor: pointer; pointer-events: all; }
-.lot-map__plane polygon.is-active, .lot-map__plane polygon:hover { fill: #ffbf37a1; stroke: #ffdb80; stroke-width: 3; }
+/* Copy drawn over the hovered or chosen lot (LotMap): clicks go through to the real one below. */
+.lot-map__plane polygon.is-highlight { fill: #ffbf37a1; stroke: #ffdb80; stroke-width: 3; pointer-events: none; }
 
 /* Tag sits above its point with a small arrow pointing down at it. */
 .lot-map__tag {
