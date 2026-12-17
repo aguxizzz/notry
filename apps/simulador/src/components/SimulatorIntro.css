@@ -1,0 +1,66 @@
+/* Intro screen: faded photo behind, the pitch on the left and the budget card on the right; on
+   phones they stack and the page scrolls (the simulator itself never does). */
+.sim-intro { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 480px); align-items: center; gap: clamp(32px, 6vw, 110px); min-height: 100dvh; padding: clamp(28px, 6vh, 72px) clamp(24px, 7vw, 120px); isolation: isolate; }
+
+/* The photo stays a backdrop: low opacity over the cream background, and a wash from the left so
+   the copy always reads against it, whatever the picture has there. */
+.sim-intro__photo { position: fixed; inset: 0; z-index: -1; }
+.sim-intro__photo img { width: 100%; height: 100%; object-fit: cover; opacity: .26; filter: saturate(.85); }
+.sim-intro__photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, var(--color-bg) 18%, color-mix(in srgb, var(--color-bg) 55%, transparent) 60%, transparent); }
+
+.sim-intro__copy { max-width: 560px; }
+.sim-intro__brand { margin-bottom: clamp(28px, 6vh, 64px); }
+/* Fixed height and capped width, like the header's logo, so any proportion fits; bigger here. */
+.sim-intro__brand img { display: block; height: 60px; max-width: 240px; object-fit: contain; }
+.sim-intro__brand span { font: 700 var(--text-lg) var(--font-primary); letter-spacing: var(--tracking-title); }
+.sim-intro h1 { margin: 0; font: 700 clamp(36px, 4vw, 58px)/1.05 var(--font-primary); letter-spacing: -.035em; text-wrap: balance; }
+.sim-intro__lead { margin: 18px 0 0; color: var(--color-text-muted); font-size: 18px; line-height: 1.5; }
+
+/* Numbered by CSS so the markup stays a plain <ol>. */
+.sim-intro__steps { display: grid; gap: 16px; margin: clamp(26px, 5vh, 44px) 0 0; padding: 0; list-style: none; counter-reset: step; }
+.sim-intro__steps li { display: grid; grid-template-columns: 34px 1fr; column-gap: 14px; counter-increment: step; }
+.sim-intro__steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--color-accent); border-radius: 50%; background: var(--color-surface); color: var(--color-accent-dark); font: 700 var(--text-base) var(--font-primary); }
+.sim-intro__steps b { font-weight: 600; }
+.sim-intro__steps span { color: var(--color-text-muted); font-size: var(--text-base); line-height: 1.45; }
+
+/* Same lift as the controls floating over the plan, so it reads as the thing to touch. */
+.sim-intro__card { padding: 26px 28px 8px; border: 1px solid var(--sim-float-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--sim-float-shadow); }
+/* Header set apart from the form by a line, so the card reads as title + fields, not one block. */
+.sim-intro__card-head { margin: 0 -28px; padding: 0 28px 18px; border-bottom: 1px solid var(--color-border); }
+.sim-intro__card h2 { margin: 0; font: 700 var(--text-lg) var(--font-primary); letter-spacing: var(--tracking-title); }
+.sim-intro__card-head p { margin: 4px 0 0; color: var(--color-text-muted); font-size: var(--text-base); }
+/* The panel fills a full-height column elsewhere; in the card it's as tall as its content. */
+.sim-intro__card .budget { min-height: 0; padding: 20px 0; gap: 26px; }
+.sim-intro__card .budget__footer .primary-button { width: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sim-intro__copy, .sim-intro__card { animation: sim-intro-in .5s cubic-bezier(.2, .8, .3, 1) both; }
+  .sim-intro__card { animation-delay: .08s; }
+  @keyframes sim-intro-in { from { opacity: 0; transform: translateY(14px); } }
+}
+
+@media (max-width: 850px) {
+  /* Phones: the photo is a band on top, clearly visible, and the copy starts where it fades out,
+     so text never sits on the faces. --photo-h is shared by the band and the copy's offset. */
+  .sim-intro { --photo-h: min(46vh, 380px); grid-template-columns: minmax(0, 1fr); align-items: start; gap: 22px; padding: 16px 18px 0; }
+  .sim-intro__photo { position: absolute; bottom: auto; height: var(--photo-h); }
+  /* 30% keeps the faces in the band whatever the phone's proportion. */
+  .sim-intro__photo img { opacity: .6; object-position: center 30%; }
+  /* Washed at the top, where the logo sits on bare wall, clearer around the faces, gone by the title. */
+  .sim-intro__photo::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--color-bg) 70%, transparent), color-mix(in srgb, var(--color-bg) 15%, transparent) 42%, transparent 55%, var(--color-bg) 97%); }
+  /* No backing: the photo is washed out at the top, so the logo reads on it as is. */
+  .sim-intro__brand { margin-bottom: calc(var(--photo-h) - 146px); }
+  .sim-intro__brand img { height: 40px; }
+  .sim-intro h1 { font-size: clamp(30px, 8.6vw, 40px); }
+  .sim-intro__lead { margin-top: 12px; font-size: 16px; }
+  /* Only the step titles: the explanation is already in the lead, and the card should show early. */
+  .sim-intro__steps { gap: 8px; margin-top: 20px; }
+  .sim-intro__steps li { grid-template-columns: 26px 1fr; align-items: center; column-gap: 10px; }
+  .sim-intro__steps li::before { grid-row: auto; width: 26px; height: 26px; font-size: var(--text-xs); }
+  .sim-intro__steps span { display: none; }
+  /* Flush with the screen's bottom edge, so the sticky "Ver lotes" footer sits on the card. */
+  /* Shadow cast upward: the card rises over the page like the budget sheet does in the simulator. */
+  .sim-intro__card { margin: 0 -18px; padding: 20px 18px 0; border-width: 1px 0 0; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px #1a1a2a1f; }
+  .sim-intro__card-head { margin: 0 -18px; padding: 0 18px 14px; }
+  .sim-intro__card .budget { gap: 20px; padding-top: 16px; }
+}

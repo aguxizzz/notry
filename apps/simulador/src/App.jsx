@@ -20,12 +20,14 @@ import SimulatorHeader from './components/SimulatorHeader.jsx';
 import StageSwitch from './components/StageSwitch.jsx';
 import ViewSwitch from './components/ViewSwitch.jsx';
 import { useImageSize } from './hooks/useImageSize.js';
+import { useIntroOpen } from './hooks/useIntroOpen.js';
 import { PHONE_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
 import { useSentConsultations } from './hooks/useSentConsultations.js';
 import { useSimulatorConfig } from './hooks/useSimulatorConfig.js';
 import { useSimulatorState } from './hooks/useSimulatorState.js';
 import { planLots, planStages } from './planLayout.js';
 import { createQueryClient } from './queryClient.js';
+import SimulatorIntro from './components/SimulatorIntro.jsx';
 import { cheapestOption, computeSimulation, filterLots, filterOptions, formatArs, visorLotUrl } from './simulator.js';
 
 const PROJECT_ID = import.meta.env.VITE_NOTRY_PROJECT_ID;
@@ -50,6 +52,8 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const project = configQuery.data ?? null;
   // Filters come from `state`: they aren't checked against the project like the rest.
   const { state, selection, dispatch } = useSimulatorState(project);
+  // First visit or a reload on it: the intro. A shared link or a reload after it: the plan.
+  const [introOpen, closeIntro] = useIntroOpen();
   const isPhone = useMediaQuery(PHONE_QUERY);
   const isLandscape = useMediaQuery('(orientation: landscape)');
   const planImage = useImageSize(project?.planImageUrl);
@@ -118,6 +122,23 @@ function Simulator({ projectSlug, onFrameStatus }) {
     return <StatusScreen title="No pudimos iniciar el simulador." icon={<Info />}>{configurationError || 'El proyecto no está disponible.'}</StatusScreen>;
   }
 
+  const panelProps = { project, selection, dispatch, onShowRates: () => setHelpOpen(true) };
+  // Shared by the intro and the simulator: the budget's (i) button opens it from both.
+  const helpDialog = (
+    <Dialog title="Cómo funciona" open={helpOpen} onClose={() => setHelpOpen(false)}>
+      <HowItWorks project={project} />
+    </Dialog>
+  );
+
+  if (introOpen) {
+    return (
+      <>
+        <SimulatorIntro project={project} panelProps={panelProps} onStart={closeIntro} />
+        {helpDialog}
+      </>
+    );
+  }
+
   const candidates = simulation?.candidates ?? [];
   // Opens the 360 viewer on `lotId`, with every lot in budget highlighted. `lotId` can be
   // the cheapest lot shown when nothing fits, so it isn't always among the candidates.
@@ -139,7 +160,6 @@ function Simulator({ projectSlug, onFrameStatus }) {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const panelProps = { project, selection, dispatch, onShowRates: () => setHelpOpen(true) };
   const count = candidates.length;
   // Nothing in budget: the plan only has the cheapest lot, so it zooms on that lot's stage.
   const cheapestStage = !count && stages.some((item) => item.name === cheapest?.lot.sector) ? cheapest.lot.sector : null;
@@ -201,7 +221,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
               <span>{monthlyArs ? `${formatArs(monthlyArs)} / mes` : 'Sin cuota'}</span>
             </button>
             <Dialog variant="sheet" label="Ajustar presupuesto" open={budgetOpen} onClose={() => setBudgetOpen(false)}>
-              <BudgetPanel {...panelProps} onClose={() => setBudgetOpen(false)} applyLabel={applyLabel} />
+              <BudgetPanel {...panelProps} onClose={() => setBudgetOpen(false)} onApply={() => setBudgetOpen(false)} applyLabel={applyLabel} />
             </Dialog>
           </>
         ) : (
@@ -311,9 +331,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
           />
         )}
       </Dialog>
-      <Dialog title="Cómo funciona" open={helpOpen} onClose={() => setHelpOpen(false)}>
-        <HowItWorks project={project} />
-      </Dialog>
+      {helpDialog}
       <Dialog title="Filtrar lista" open={filtersOpen} onClose={() => setFiltersOpen(false)}>
         {/* Mounted only while open, so a draft closed without applying starts over next time. */}
         {filtersOpen && (

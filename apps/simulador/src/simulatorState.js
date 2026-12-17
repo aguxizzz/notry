@@ -45,6 +45,14 @@ export function parseSimulatorSearch(search) {
   };
 }
 
+/**
+ * Whether the query string already carries a simulation (a shared link, a reload). Without one the
+ * buyer starts on the intro, which asks for the budget before showing the plan.
+ */
+export function hasSimulation(search) {
+  return new URLSearchParams(search).has(PARAMS.monthlyArs);
+}
+
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 /**

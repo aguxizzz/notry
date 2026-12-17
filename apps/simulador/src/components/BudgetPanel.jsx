@@ -12,10 +12,11 @@ const DOWN_PAYMENT_STEP = 500_000;
 const formatPlain = (value) => value.toLocaleString('es-AR');
 
 /**
- * `selection` is the resolved one from useSimulatorState. `onClose` and `applyLabel` only come
- * in the phone sheet: they add the X button and the bottom "Ver N lotes" action.
+ * `selection` is the resolved one from useSimulatorState. `onClose` adds the X button (phone sheet);
+ * `applyLabel` adds the bottom action, which runs `onApply` like Enter does ("Ver N lotes" in the
+ * sheet, "Ver lotes" in the intro). The intro brings its own title, so it passes `heading={false}`.
  */
-export default function BudgetPanel({ project, selection, dispatch, onShowRates, onClose, applyLabel }) {
+export default function BudgetPanel({ project, selection, dispatch, onShowRates, onClose, onApply, applyLabel, heading = true }) {
   const { monthlyArs, downPaymentArs, planId } = selection;
   const range = monthlyRange(project);
   const cap = downPaymentCap(project);
@@ -27,19 +28,22 @@ export default function BudgetPanel({ project, selection, dispatch, onShowRates,
     <form
       className="budget"
       onSubmit={(event) => {
-        // Enter in an amount commits it: drop focus so it shows formatted, and close the sheet.
+        // Enter in an amount commits it: drop focus so it shows formatted, then apply (close the
+        // sheet, or leave the intro for the plan).
         event.preventDefault();
         document.activeElement?.blur();
-        onClose?.();
+        onApply?.();
       }}
     >
-      <div>
-        <div className="budget__row">
-          <h1>Simulador de compra</h1>
-          {onClose && <button type="button" className="sim-icon-button" aria-label="Cerrar" onClick={onClose}><X /></button>}
+      {heading && (
+        <div>
+          <div className="budget__row">
+            <h1>Simulador de compra</h1>
+            {onClose && <button type="button" className="sim-icon-button" aria-label="Cerrar" onClick={onClose}><X /></button>}
+          </div>
+          <p className="budget__intro">Ajustá tu presupuesto para encontrar un lote.</p>
         </div>
-        <p className="budget__intro">Ajustá tu presupuesto para encontrar un lote.</p>
-      </div>
+      )}
 
       <div>
         <label htmlFor="budget-monthly">Cuota máxima por mes</label>
@@ -90,7 +94,7 @@ export default function BudgetPanel({ project, selection, dispatch, onShowRates,
         </div>
       )}
 
-      {onClose && (
+      {applyLabel && (
         <footer className="budget__footer">
           <Button type="submit" size="lg">{applyLabel}</Button>
         </footer>

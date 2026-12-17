@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  DEFAULT_STATE, parseSimulatorSearch, resolveSelection, simulatorReducer, toSimulatorSearch,
+  DEFAULT_STATE, hasSimulation, parseSimulatorSearch, resolveSelection, simulatorReducer, toSimulatorSearch,
 } from './simulatorState.js';
 
 const project = {
@@ -65,6 +65,13 @@ test('ida y vuelta: lo que se escribe se vuelve a leer igual', () => {
   const selection = { monthlyArs: 200_000, downPaymentArs: 500_000, planId: '60', lotId: 'l1', view: 'lista', stage: 'Mitte' };
   const state = parseSimulatorSearch(toSimulatorSearch('', selection));
   assert.deepEqual(resolveSelection(staged, state), selection);
+});
+
+test('la intro aparece solo si la URL no trae una simulación', () => {
+  assert.equal(hasSimulation(''), false);
+  // Params that aren't the simulator's (utm, the visor's) don't count.
+  assert.equal(hasSimulation('?utm_source=ig&lote=l1'), false);
+  assert.equal(hasSimulation('?cuota=200000&anticipo=0'), true);
 });
 
 test('el reducer no deja montos negativos y descarta filtros vacíos', () => {
