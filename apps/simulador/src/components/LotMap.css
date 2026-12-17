@@ -6,10 +6,26 @@
 @media (prefers-reduced-motion: no-preference) {
   /* Glides from one stage to the other instead of jumping. */
   .lot-map__plane { transition: width .4s ease, height .4s ease, left .4s ease, top .4s ease; }
+  /* Keep the photo crop in step with the stage change. */
+  .lot-map__plane img { transition: clip-path .4s ease; }
 }
 .lot-map__plane img, .lot-map__plane svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
 /* Toned down so the gold outlines and white tags read over a busy aerial. */
 .lot-map__plane img { filter: saturate(.7) brightness(.87); user-select: none; }
+/* A stage near one edge leaves extra scenery on the opposite side. Mirror the nearer
+   edge across the focus on both axes, so the visible photo stays centered even after rotation. */
+@media (min-width: 851px) {
+  .lot-map__plane { box-shadow: none; }
+  .lot-map__plane img {
+    clip-path: inset(
+      max(0%, 2 * var(--focus-y) - 100%)
+      max(0%, 100% - 2 * var(--focus-x))
+      max(0%, 100% - 2 * var(--focus-y))
+      max(0%, 2 * var(--focus-x) - 100%)
+      round 12px
+    );
+  }
+}
 .lot-map__plane polygon { fill: #fff7d948; stroke: white; stroke-width: 1.6; vector-effect: non-scaling-stroke; cursor: pointer; pointer-events: all; }
 /* Copy drawn over the hovered or chosen lot (LotMap): clicks go through to the real one below. */
 .lot-map__plane polygon.is-highlight { fill: #ffbf37a1; stroke: #ffdb80; stroke-width: 3; pointer-events: none; }

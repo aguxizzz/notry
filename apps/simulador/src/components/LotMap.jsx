@@ -50,7 +50,11 @@ export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, la
             '--counter-angle': `${-plane.angle}deg`,
           }}
         >
-          <img src={imageUrl} alt="Plano del loteo" draggable="false" />
+          {/* Crop only the photo: tags can extend past a lot at the edge of the stage. */}
+          <img src={imageUrl} alt="Plano del loteo" draggable="false" style={{
+            '--focus-x': `${plane.originX * 100}%`,
+            '--focus-y': `${plane.originY * 100}%`,
+          }} />
           {/* 0..1 viewBox stretched over the image: outlines come normalized to it. */}
           <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
             {lots.map((lot) => (
