@@ -19,8 +19,9 @@ export const DRY_RUN = IS_SHOWCASE || IS_EDITOR_PREVIEW;
 // ?lote=slug|id — link directo a un lote (lo genera "Copiar link" de la ficha).
 export const DEEP_LINK_LOT = params.get('lote') || null;
 
-// ?recommended=id1,id2 — lotes recomendados para probar el highlight sin el
-// simulador de compra (que los manda por postMessage).
+// ?recommended=id1,id2 — lotes que entran en el presupuesto del simulador de compra.
+// Los manda el simulador al abrir el visor en otra pestaña; embebido en la misma
+// página, llegan por postMessage (useRecommendedLots.js).
 export const RECOMMENDED_LOT_IDS = (params.get('recommended') ?? '').split(',').filter(Boolean);
 
 // Solo dev: ?loadingGallery=demo usa los recortes del mockup (design-lab/)

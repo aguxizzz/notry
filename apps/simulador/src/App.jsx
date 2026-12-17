@@ -23,7 +23,7 @@ import { useSimulatorConfig } from './hooks/useSimulatorConfig.js';
 import { useSimulatorState } from './hooks/useSimulatorState.js';
 import { planLots } from './planLayout.js';
 import { createQueryClient } from './queryClient.js';
-import { cheapestOption, computeSimulation, filterLots, filterOptions, formatArs } from './simulator.js';
+import { cheapestOption, computeSimulation, filterLots, filterOptions, formatArs, visorLotUrl } from './simulator.js';
 
 const PROJECT_ID = import.meta.env.VITE_NOTRY_PROJECT_ID;
 // Deploy multi-proyecto: /<slug> resuelve el proyecto en runtime contra el backend.
@@ -114,20 +114,24 @@ function Simulator({ projectSlug, onFrameStatus }) {
   }
 
   const candidates = simulation?.candidates ?? [];
-  const openLots = (lotIds = candidates.map((lot) => lot.id)) => {
+  // Opens the 360 viewer on `lotId`, with every lot in budget highlighted. `lotId` can be
+  // the cheapest lot shown when nothing fits, so it isn't always among the candidates.
+  const openInVisor = (lotId) => {
     if (!simulation) return;
+    const eligibleLotIds = candidates.map((lot) => lot.id);
+    // A viewer embedded in the same landing listens for this (useRecommendedLots in the visor).
     window.parent?.postMessage({
       type: 'notry:simulator-view-lots',
       projectId: project.id,
-      eligibleLotIds: lotIds,
+      eligibleLotIds,
       monthlyUcb: simulation.monthlyUcb,
       downPaymentUcb: simulation.downPaymentUcb,
       planId: deferred.planId,
     }, '*');
 
     if (!project.viewerLoteoId) return;
-    const dataUrl = `${API_BASE}/loteos/${project.viewerLoteoId}/group_visor_data`;
-    window.open(`${VISOR_URL}/?data=${encodeURIComponent(dataUrl)}&recommended=${lotIds.join(',')}`, '_blank', 'noopener,noreferrer');
+    const url = visorLotUrl({ visorUrl: VISOR_URL, apiBase: API_BASE, loteoId: project.viewerLoteoId, lotId, recommendedIds: eligibleLotIds });
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const panelProps = { project, selection, dispatch, onShowRates: () => setHelpOpen(true) };
@@ -248,8 +252,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
             onConsult={() => setDetail({ ...detail, step: 'consult' })}
             // From the plan the lot is already in sight; from the list it's one tap away.
             onLocate={detail.fromList && showMap && detailLot.outline ? () => { setDetail(null); locate(detailLot.id); } : null}
-            // Step 7 points this at the lot itself (?lote=); for now it opens every lot in budget.
-            onViewInVisor={project.viewerLoteoId ? () => openLots() : null}
+            onViewInVisor={project.viewerLoteoId ? () => openInVisor(detailLot.id) : null}
           />
         )}
         {detail?.step === 'consult' && (

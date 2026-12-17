@@ -199,3 +199,16 @@ export function consultationMessage(project, lot, { downPaymentArs, plan }) {
     : `un pago de contado por ${formatArs(appliedArs)}`;
   return `Hola, me interesa el ${lot.name} de ${place}${area}. Simulé ${payment}. ¿Me confirmarían disponibilidad y condiciones?`;
 }
+
+/**
+ * Link to the 360 viewer that opens on `lotId`, with the rest of the lots in budget
+ * highlighted (?recommended=). The viewer picks the stage that holds the lot.
+ */
+export function visorLotUrl({ visorUrl, apiBase, loteoId, lotId, recommendedIds = [] }) {
+  const url = new URL(`${visorUrl}/`);
+  // The whole group (every stage), not one loteo: the lot may live in any of them.
+  url.searchParams.set('data', `${apiBase}/loteos/${loteoId}/group_visor_data`);
+  url.searchParams.set('lote', lotId);
+  if (recommendedIds.length) url.searchParams.set('recommended', recommendedIds.join(','));
+  return url.toString();
+}

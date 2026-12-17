@@ -12,8 +12,8 @@ export function useRecommendedLots() {
   const autoFocusedRef = useRef(RECOMMENDED_LOT_IDS.length > 0);
 
   // Puente con el simulador de compra: cuando corre embebido en la misma
-  // landing, manda `eligibleLotIds` por postMessage al abrir "Ver lotes
-  // compatibles". Sin esa integración, ?recommended=id1,id2 sirve para probar.
+  // landing, manda `eligibleLotIds` por postMessage al abrir "Ver en el visor 360".
+  // En otra pestaña llegan por ?recommended=id1,id2.
   useEffect(() => {
     const handleMessage = (event) => {
       if (event.data?.type !== 'notry:simulator-view-lots' || !Array.isArray(event.data.eligibleLotIds)) return;

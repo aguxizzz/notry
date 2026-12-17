@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   cheapestOption, computeSimulation, consultationMessage, downPaymentCap, filterLots, filterOptions, formatArs, formatInstallment,
-  formatDayMonth, formatUcb, formatUsd, lotBreakdown, lotFacts, maxLotPriceUsd, monthlyRange, writingSchedule,
+  formatDayMonth, formatUcb, formatUsd, lotBreakdown, lotFacts, maxLotPriceUsd, monthlyRange, visorLotUrl, writingSchedule,
 } from './simulator.js';
 
 test('formatea las unidades de la respuesta pública', () => {
@@ -170,4 +170,13 @@ test('si el anticipo pasa el precio, se aplica solo el precio y sobra el resto',
 
 test('la fecha de la consulta se escribe con día y mes', () => {
   assert.equal(formatDayMonth(new Date(2026, 11, 15)), '15 de diciembre');
+});
+
+test('el link al visor abre el lote y resalta los demás en presupuesto', () => {
+  const url = new URL(visorLotUrl({ visorUrl: 'https://visor.test', apiBase: 'https://api.test/v1', loteoId: 'g1', lotId: 'l2', recommendedIds: ['l1', 'l2'] }));
+  assert.equal(url.origin, 'https://visor.test');
+  assert.equal(url.searchParams.get('data'), 'https://api.test/v1/loteos/g1/group_visor_data');
+  assert.equal(url.searchParams.get('lote'), 'l2');
+  assert.equal(url.searchParams.get('recommended'), 'l1,l2');
+  assert.equal(visorLotUrl({ visorUrl: 'https://visor.test', apiBase: 'a', loteoId: 'g', lotId: 'l' }).includes('recommended'), false);
 });
