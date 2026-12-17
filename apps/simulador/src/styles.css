@@ -6,10 +6,14 @@
 :root {
   /* Side padding of the header and the budget panel. */
   --sim-pad: clamp(22px, 2.6vw, 44px);
-  /* Controls floating over the plan (toolbar pills, lot card): darker border and a tight + wide
-     shadow than the design system's, so they lift off a busy aerial. */
+  /* Controls floating over the plan (toolbar pills, lot card, and the budget panel's edge): darker
+     border and a tight + wide shadow than the design system's, so they lift off a busy aerial. */
   --sim-float-border: #1a1a2a33;
   --sim-float-shadow: 0 2px 4px #1a1a2a1f, 0 12px 32px #1a1a2a38;
+  /* Controls inside the budget panel: the design system's border (#e8e2d9) and fill (#faf8f4) barely
+     show on white. A notch lighter than the float border, so the panel's own edge still reads first. */
+  --sim-control-border: #1a1a2a2b;
+  --sim-control-fill: #f2eee6;
   color: var(--color-text);
   background: var(--color-bg);
   font: 16px var(--font-body);
@@ -42,7 +46,10 @@ a.sim-link { justify-content: center; color: inherit; }
 /* Shell: header row and a main area that fills the rest of the viewport without page scroll. */
 .sim-app { display: grid; grid-template-rows: 68px minmax(0, 1fr); height: 100dvh; }
 .sim-main { display: grid; grid-template-columns: clamp(380px, 32vw, 490px) 1fr; min-height: 0; }
-.sim-aside { overflow: auto; padding: 0 var(--sim-pad); border-right: 1px solid var(--color-border); background: var(--color-surface); }
+/* Same border and shadow as the controls over the plan (--sim-float-*), cast only to the right so
+   the panel sits above the plan. z-index because .sim-results comes later and would paint over it;
+   the clip lets the shadow out on the right edge only, not onto the header. */
+.sim-aside { position: relative; z-index: 1; overflow: auto; padding: 0 var(--sim-pad); border-right: 1px solid var(--sim-float-border); background: var(--color-surface); box-shadow: 2px 0 4px #1a1a2a1f, 12px 0 32px #1a1a2a38; clip-path: inset(0 -60px 0 0); }
 
 /* Results: Plano/Lista on top, then the plan with the lot card under it, or the list taking both rows.
    The toggle keeps its row in both views, so switching never moves it. */
