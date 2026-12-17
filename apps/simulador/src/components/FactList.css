@@ -1,5 +1,6 @@
-/* Two-column rows with a hairline between them, value aligned right. */
-.fact-list { margin: 22px 0; }
-.fact-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--color-border); font-size: 15px; }
+/* Two-column rows with a hairline between them, value aligned right. The spacing follows the
+   screen's height, so the lot detail's six rows fit in a short phone without scrolling. */
+.fact-list { margin: clamp(12px, 2.4dvh, 22px) 0; }
+.fact-list > div { display: flex; justify-content: space-between; gap: 12px; padding: clamp(6px, 1.2dvh, 11px) 0; border-bottom: 1px solid var(--color-border); font-size: 15px; }
 .fact-list dt { color: var(--color-text-muted); }
 .fact-list dd { margin: 0; font-weight: 700; text-align: right; }

@@ -1,6 +1,11 @@
-/* Lot detail modal: deed date block under the facts, full-width action, small print in between. */
-.lot-detail__deed { padding: 14px 16px; border-radius: var(--radius-control); background: var(--color-bg); }
+/* Lot detail modal: deed date block under the facts, full-width action, small print in between.
+   Spacing shrinks with the screen's height (dvh) so the whole detail fits without scrolling,
+   from a 640px phone up. */
+.lot-detail__deed { padding: clamp(10px, 1.8dvh, 14px) 16px; border-radius: var(--radius-control); background: var(--color-bg); }
 .lot-detail__deed b { font: 700 var(--text-base) var(--font-primary); }
-.sim-dialog .lot-detail__deed p { margin-top: 6px; font-size: var(--text-sm); }
-.sim-dialog .lot-detail__note { font-size: var(--text-sm); }
-.lot-detail__action { width: 100%; margin-top: 20px; }
+.sim-dialog .lot-detail__deed p { margin-top: 4px; font-size: var(--text-sm); }
+.sim-dialog .lot-detail__note { margin-top: clamp(8px, 1.6dvh, 15px); font-size: var(--text-sm); }
+.lot-detail__action { width: 100%; margin-top: clamp(12px, 2.2dvh, 20px); }
+/* The sim-links lose their own auto margins here: the row centers them instead. */
+.lot-detail__links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 22px; margin-top: 2px; }
+.lot-detail__links .sim-link { margin: 0; }

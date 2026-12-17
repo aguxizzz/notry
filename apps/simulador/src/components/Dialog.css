@@ -1,7 +1,8 @@
 /* Native dialog: centered card on desktop, bottom sheet on phones when variant="sheet". */
 .sim-dialog {
   width: min(470px, 94vw);
-  max-height: min(720px, 92dvh);
+  /* 12px of backdrop above and below at most: on short screens every pixel goes to content. */
+  max-height: min(760px, calc(100dvh - 24px));
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-surface);
@@ -10,7 +11,7 @@
   box-shadow: var(--shadow-lg);
 }
 .sim-dialog::backdrop { background: #1a1a2a88; }
-.sim-dialog__body { padding: 26px; }
+.sim-dialog__body { padding: clamp(18px, 3dvh, 26px); }
 .sim-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sim-dialog__head h2 { margin: 0; font: 700 var(--text-xl)/1.1 var(--font-primary); letter-spacing: var(--tracking-title); }
 .sim-dialog p { margin: 15px 0 0; color: var(--color-text-muted); font-size: var(--text-base); line-height: 1.45; }

@@ -50,8 +50,13 @@ export default function LotDetail({ project, terms, consulted = false, onConsult
           Preparar consulta <ArrowRight aria-hidden="true" />
         </Button>
       )}
-      {onLocate && <button type="button" className="sim-link" onClick={onLocate}>Ubicar en el plano</button>}
-      {onViewInVisor && <button type="button" className="sim-link" onClick={onViewInVisor}>Ver en el visor 360</button>}
+      {/* Side by side, not stacked: a second row of links was what pushed the modal into scrolling. */}
+      {(onLocate || onViewInVisor) && (
+        <div className="lot-detail__links">
+          {onLocate && <button type="button" className="sim-link" onClick={onLocate}>Ver en el plano</button>}
+          {onViewInVisor && <button type="button" className="sim-link" onClick={onViewInVisor}>Ver en el visor 360</button>}
+        </div>
+      )}
     </>
   );
 }
