@@ -3,7 +3,7 @@
 // Pure, tested with node --test.
 
 import { polygonLabelPoint } from '../../visor/src/map3d/amenities.js';
-import { badgeLabelFromName } from '../../visor/src/loteLabels.js';
+import { lotBadgeLabel } from '../../visor/src/loteLabels.js';
 
 // Room around the drawing: a bit more on the sides, where the labels stick out.
 const MARGIN_X = 24;
@@ -95,13 +95,14 @@ export function planStages(lots) {
 
 /**
  * Lots that can go on the plan (outline of 3+ points), each with `label` (where its tag goes,
- * normalized 0..1 like the outline) and `shortName` ("Lote 12" → "12") for compact tags.
+ * normalized 0..1 like the outline) and `chip` for compact tags: the lot's own badge, or manzana
+ * + number ("D" and "Lote 12" → "D12") like in the visor, since numbers repeat across manzanas.
  * Centroid math is the same in normalized space: it survives the image's own aspect ratio.
  */
 export function planLots(lots) {
   return lots
     .filter((lot) => lot.outline?.length >= 3)
-    .map((lot) => ({ ...lot, label: polygonLabelPoint(lot.outline), shortName: badgeLabelFromName(lot.name) }));
+    .map((lot) => ({ ...lot, label: polygonLabelPoint(lot.outline), chip: lotBadgeLabel(lot.badgeLabel, lot.name, lot.manzana) }));
 }
 
 /**

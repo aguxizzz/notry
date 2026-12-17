@@ -1,6 +1,7 @@
 // Pure money math and formatting for the simulator: everything the UI derives from the
 // project config and the buyer's choices. No React and no window, so node --test runs it.
 import { fmtArea } from '../../visor/src/lotData.js';
+import { manzanaCode } from '../../visor/src/loteLabels.js';
 
 export function formatArs(value) {
   return new Intl.NumberFormat('es-AR', {
@@ -108,9 +109,13 @@ export function cheapestOption(project, { downPaymentArs, planId }) {
   return lot ? { lot, monthlyArs: Math.ceil(lot.installmentArs) } : null;
 }
 
-/** "Mitte · 650 m²": what the card and the list show under the lot name, skipping what's missing. */
+/**
+ * "Mitte · Mz. D · 650 m²": what the card and the list show under the lot name, skipping what's
+ * missing. The manzana is what tells apart two lots with the same name.
+ */
 export function lotFacts(lot) {
-  return [lot.sector, lot.area != null ? fmtArea(lot.area) : null].filter(Boolean).join(' · ');
+  const block = manzanaCode(lot.manzana);
+  return [lot.sector, block ? `Mz. ${block}` : null, lot.area != null ? fmtArea(lot.area) : null].filter(Boolean).join(' · ');
 }
 
 // Round steps for the filter thresholds, so options read "650 m²" or "US$ 25.000", not 643,2.

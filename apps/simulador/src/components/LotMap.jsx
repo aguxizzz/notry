@@ -61,7 +61,7 @@ export default function LotMap({ imageUrl, image, lots, selectedId, onSelect, la
               onClick={() => onSelect(lot.id)}
             >
               <b>{formatInstallment(lot)}</b>
-              <span>{lot.shortName}</span>
+              <span>{lot.chip}</span>
             </button>
           ))}
         </div>

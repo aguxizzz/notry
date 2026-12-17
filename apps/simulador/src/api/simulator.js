@@ -29,6 +29,9 @@ function toProjectConfig(data) {
       id: lot.id,
       name: lot.name,
       sector: lot.sector,
+      // Lot numbers repeat across manzanas: these tell "Lote 4" of C from "Lote 4" of D.
+      manzana: lot.manzana ?? null,
+      badgeLabel: lot.badge_label ?? null,
       area: toNumber(lot.area_m2),
       listPriceUsd: toNumber(lot.list_price_usd),
       // [[x, y], ...] normalized 0..1 over planImageUrl. Null: the lot only shows in the list.

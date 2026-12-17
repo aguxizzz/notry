@@ -57,7 +57,16 @@ test('solo van al plano los lotes con contorno, con su etiqueta adentro', () => 
   ]);
   assert.deepEqual(lots.map((lot) => lot.id), ['a']);
   assert.deepEqual(lots[0].label.map((v) => Number(v.toFixed(6))), [0.2, 0.15]);
-  assert.equal(lots[0].shortName, '12');
+  assert.equal(lots[0].chip, '12');
+});
+
+test('la chip lleva la manzana o la etiqueta propia del lote', () => {
+  const [withBlock, withBadge] = planLots([
+    { id: 'a', name: 'Lote 4', manzana: 'C', outline: square },
+    { id: 'b', name: 'Lote 4', manzana: 'D', badgeLabel: 'D4-E', outline: square },
+  ]);
+  assert.equal(withBlock.chip, 'C4');
+  assert.equal(withBadge.chip, 'D4-E');
 });
 
 test('las etiquetas muestran la cuota solo si el lote típico tiene lugar', () => {

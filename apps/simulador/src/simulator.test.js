@@ -109,6 +109,8 @@ test('los datos del lote omiten lo que falta', () => {
   assert.equal(lotFacts({ sector: 'Mitte', area: 650 }), 'Mitte · 650 m²');
   assert.equal(lotFacts({ sector: null, area: 788.63 }), '788.6 m²');
   assert.equal(lotFacts({ sector: 'Linden', area: null }), 'Linden');
+  // "Manzana D" cargado entero queda como el código.
+  assert.equal(lotFacts({ sector: 'Linden', manzana: 'Manzana D', area: 627 }), 'Linden · Mz. D · 627 m²');
 });
 
 test('la escrituración cae el día 1 del mes en que se alcanza el umbral', () => {
