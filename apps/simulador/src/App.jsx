@@ -12,6 +12,7 @@ import Dialog from './components/Dialog.jsx';
 import HowItWorks from './components/HowItWorks.jsx';
 import LotCard from './components/LotCard.jsx';
 import LotDetail from './components/LotDetail.jsx';
+import FiltersButton from './components/FiltersButton.jsx';
 import LotFilters from './components/LotFilters.jsx';
 import LotList from './components/LotList.jsx';
 import LotMap from './components/LotMap.jsx';
@@ -160,6 +161,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const cardLot = stageLots.find((lot) => lot.id === selectedId) ?? (count ? null : cheapest?.lot ?? null);
   const filterCount = Object.keys(state.filters).length;
   const canFilter = options.sectors.length + options.minAreas.length + options.maxPricesUsd.length > 0;
+  const hasStages = showMap && stages.length > 0;
   // What the sheet's button leads back to: the filtered list in list view, the plan otherwise.
   const shown = view === 'lista' ? listed.length : count;
   let applyLabel = 'Ver ajuste sugerido';
@@ -208,22 +210,24 @@ function Simulator({ projectSlug, onFrameStatus }) {
 
         <section className={`sim-results${view === 'lista' ? ' is-listing' : ''}`} aria-label="Lotes">
           <div className="sim-toolbar">
-            {showMap && stages.length > 0 && (
-              <StageSwitch
-                stages={stages.map((item) => item.name)}
-                counts={stageCounts}
-                value={stage}
-                onChange={(next) => dispatch({ type: 'setStage', stage: next })}
-                inactive={view === 'lista'}
-              />
+            {/* One slot left of Plano / Lista: the stage picker on the plan, Filtros on the list. */}
+            {(hasStages || canFilter) && (
+              <div className="sim-toolbar__lead">
+                {hasStages && (
+                  <StageSwitch
+                    stages={stages.map((item) => item.name)}
+                    counts={stageCounts}
+                    value={stage}
+                    onChange={(next) => dispatch({ type: 'setStage', stage: next })}
+                    inactive={view === 'lista'}
+                  />
+                )}
+                {canFilter && (
+                  <FiltersButton count={filterCount} onClick={() => setFiltersOpen(true)} inactive={view !== 'lista'} />
+                )}
+              </div>
             )}
-            <ViewSwitch
-              view={view}
-              onChange={(next) => dispatch({ type: 'setView', view: next })}
-              hasMap={showMap}
-              filterCount={filterCount}
-              onFilters={canFilter ? () => setFiltersOpen(true) : null}
-            />
+            <ViewSwitch view={view} onChange={(next) => dispatch({ type: 'setView', view: next })} hasMap={showMap} />
           </div>
           {/* Plan and card stay mounted in list view, only hidden under the list: remounting them
               meant measuring again and decoding the drawing again, so the tags showed up before

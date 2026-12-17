@@ -1,38 +1,10 @@
-/* Plano / Lista pill. The Filtros tab is positioned outside the measured pair, so revealing it
-   never re-centers the toggle. */
+/* Plano / Lista pill. StageSwitch and FiltersButton reuse this frame. */
 /* Border and shadow shared with the lot card (--sim-float-*, styles.css): both float over the plan. */
 .view-switch { position: relative; display: flex; justify-self: center; padding: 4px; border: 1px solid var(--sim-float-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--sim-float-shadow); }
 .view-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px; border: 0; border-radius: var(--radius-control); background: none; font-weight: 600; }
 .view-switch [aria-pressed=true] { background: var(--color-text); color: white; }
-/* List-only project: the Filtros button alone, centered where the toggle would be. */
-.view-switch-solo { justify-self: center; }
-
-/* Two classes to beat `.view-switch button` above. */
-.view-switch .view-switch__filters { position: absolute; top: -1px; left: 100%; width: 128px; height: calc(100% + 2px); border: 1px solid var(--sim-float-border); border-left: 0; border-radius: 0 12px 12px 0; background: var(--color-surface); color: var(--color-text-muted); box-shadow: var(--sim-float-shadow); clip-path: inset(0 100% 0 0); visibility: hidden; }
-/* Short divider instead of a full border, so the tab reads as part of the pill. */
-.view-switch__filters::before { content: ''; position: absolute; left: 0; height: 54%; border-left: 1px solid var(--color-border); }
-.view-switch .view-switch__filters:hover { background: var(--color-bg); }
-.view-switch .view-switch__filters.is-active { background: #f8ebcd; color: var(--color-text); }
-.view-switch__filters:focus-visible { outline-offset: -4px; }
-.view-switch.is-listing { border-right-color: var(--color-surface); border-radius: 12px 0 0 12px; }
-/* Open past every edge but the one touching the pill: room for the tab's shadow without casting
-   it over the pill. */
-.view-switch.is-listing .view-switch__filters { clip-path: inset(-40px -40px -40px 0); visibility: visible; }
-@media (prefers-reduced-motion: no-preference) {
-  /* Visibility flips after the clip closes, so the tab is seen sliding back in. */
-  .view-switch .view-switch__filters { transition: clip-path .28s ease-out, visibility 0s .28s; }
-  .view-switch.is-listing .view-switch__filters { transition-delay: 0s; }
-}
 
 @media (max-width: 850px) {
-  /* Phones: the tab hangs below the pair. Absolute, like on desktop, so the toggle's row keeps its
-     height: growing it resized the (hidden) plan every frame and made the switch stutter. The
-     list leaves room for it (LotList.css). Above the list, which comes later in the DOM. */
-  .view-switch { z-index: 1; width: 206px; padding: 2px; }
+  .view-switch { width: 206px; padding: 2px; }
   .view-switch button { min-width: 100px; min-height: 44px; padding: 0 10px; }
-  .view-switch.is-listing { border-bottom-color: var(--color-surface); border-right-color: var(--sim-float-border); border-radius: var(--radius-surface) var(--radius-surface) 0 0; }
-  .view-switch .view-switch__filters { top: 100%; left: -1px; width: calc(100% + 2px); height: 44px; border: 1px solid var(--sim-float-border); border-top: 0; border-radius: 0 0 12px 12px; clip-path: inset(0 0 100% 0); }
-  /* Here the pill is above, so the top edge is the one kept shut. */
-  .view-switch.is-listing .view-switch__filters { clip-path: inset(0 -40px -40px -40px); }
-  .view-switch__filters::before { top: 0; left: 8%; width: 84%; height: 0; border-top: 1px solid var(--color-border); border-left: 0; }
 }

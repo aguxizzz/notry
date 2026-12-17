@@ -59,6 +59,20 @@ a.sim-link { justify-content: center; color: inherit; }
 .sim-results.is-listing > :is(.lot-map, .lot-card, .sim-stage-empty) { visibility: hidden; }
 /* Etapa on the left of Plano / Lista; wraps under it where the row is too narrow for both. */
 .sim-toolbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px; }
+/* Etapa (plan) and Filtros (list) stacked in one cell: it's as wide as the wider of the two, so
+   swapping them never moves Plano / Lista. The hidden one is inert (no clicks, no tab stop). */
+.sim-toolbar__lead { display: grid; }
+/* Two classes to beat the centering .view-switch brings. Both stretch to the cell, so Filtros is as
+   wide as the stage picker (or the other way round, when Filtros is the wider one). */
+.sim-toolbar__lead > .view-switch { grid-area: 1 / 1; justify-self: stretch; }
+.sim-toolbar__lead > .view-switch > button { flex: 1; }
+.sim-toolbar__lead > [inert] { visibility: hidden; opacity: 0; transform: translateX(12px) scale(.94); }
+@media (prefers-reduced-motion: no-preference) {
+  /* The leaving pill slides toward the toggle and fades; the incoming one waits for most of that,
+     so they don't cross-fade over each other. Visibility flips once the exit is done. */
+  .sim-toolbar__lead > * { transition: opacity .2s ease-out .12s, transform .24s cubic-bezier(.2, .8, .3, 1) .12s; }
+  .sim-toolbar__lead > [inert] { transition: opacity .14s ease-in, transform .14s ease-in, visibility 0s .14s; }
+}
 /* Where the card goes when the zoomed stage has nothing in budget. */
 .sim-stage-empty { justify-self: center; text-align: center; }
 .sim-stage-empty p { margin: 0; color: var(--color-text-muted); }

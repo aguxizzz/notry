@@ -12,5 +12,3 @@
   /* With the count both pills need ~410 px and the row wraps, eating plan height: names only. */
   .stage-switch__count { display: none; }
 }
-/* Hidden in list view, but still laid out so Plano / Lista doesn't move. */
-.stage-switch[inert] { visibility: hidden; }

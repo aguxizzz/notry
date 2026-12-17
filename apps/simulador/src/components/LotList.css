@@ -16,8 +16,6 @@ button.lot-list__row:hover { background: var(--color-surface); }
 
 @media (max-width: 850px) {
   .lot-list { padding: 0 14px 12px; }
-  /* Room for the Filtros tab, which overlaps the top of the list instead of pushing it down. */
-  .sim-results:has(.view-switch__filters) > .lot-list { padding-top: 44px; }
   .lot-list__row { gap: 7px; padding: 17px 0; font-size: 15px; }
   .lot-list__row small { font-size: 12px; }
 }

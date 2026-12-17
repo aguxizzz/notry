@@ -1,0 +1,7 @@
+/* Filtros pill: the frame comes from .view-switch (ViewSwitch.css); this only undoes its phone width
+   and colors the button. Backgrounds need two classes to beat `.view-switch button`. */
+.view-switch.filters-button { width: auto; }
+.filters-button button { color: var(--color-text-muted); }
+.filters-button button:hover { background: var(--color-bg); }
+/* Some filter on: tinted, so a list that looks short explains itself. */
+.filters-button button.is-active { background: #f8ebcd; color: var(--color-text); }

@@ -4,7 +4,7 @@ import './StageSwitch.css';
 
 /**
  * `stages` are names (planStages), `counts` maps a name to its lots in budget.
- * `inactive`: list view, where the stage doesn't apply. It keeps its place, so the row doesn't shift.
+ * `inactive`: list view, where the stage doesn't apply. It hides and FiltersButton takes its slot.
  */
 export default function StageSwitch({ stages, counts, value, onChange, inactive = false }) {
   return (
