@@ -6,6 +6,10 @@
 :root {
   /* Side padding of the header and the budget panel. */
   --sim-pad: clamp(22px, 2.6vw, 44px);
+  /* Controls floating over the plan (toolbar pills, lot card): darker border and a tight + wide
+     shadow than the design system's, so they lift off a busy aerial. */
+  --sim-float-border: #1a1a2a33;
+  --sim-float-shadow: 0 2px 4px #1a1a2a1f, 0 12px 32px #1a1a2a38;
   color: var(--color-text);
   background: var(--color-bg);
   font: 16px var(--font-body);
