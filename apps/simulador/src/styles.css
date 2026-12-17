@@ -45,11 +45,28 @@ a.sim-link { justify-content: center; color: inherit; }
 
 /* Shell: header row and a main area that fills the rest of the viewport without page scroll. */
 .sim-app { display: grid; grid-template-rows: 68px minmax(0, 1fr); height: 100dvh; }
-.sim-main { display: grid; grid-template-columns: clamp(380px, 32vw, 490px) 1fr; min-height: 0; }
-/* Same border and shadow as the controls over the plan (--sim-float-*), cast only to the right so
-   the panel sits above the plan. z-index because .sim-results comes later and would paint over it;
-   the clip lets the shadow out on the right edge only, not onto the header. */
-.sim-aside { position: relative; z-index: 1; overflow: auto; padding: 0 var(--sim-pad); border-right: 1px solid var(--sim-float-border); background: var(--color-surface); box-shadow: 2px 0 4px #1a1a2a1f, 12px 0 32px #1a1a2a38; clip-path: inset(0 -60px 0 0); }
+.sim-main { position: relative; display: grid; grid-template-columns: 100%; min-height: 0; }
+
+/* Out of flow so opening the form never resizes the plan or shifts the toolbar and card.
+   Only the trigger and form take clicks, leaving the map beside the trigger usable. */
+.sim-aside { position: absolute; z-index: 2; inset: 14px auto 18px 16px; width: clamp(350px, 28vw, 400px); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; pointer-events: none; }
+.sim-aside > * { pointer-events: auto; }
+.sim-aside button[aria-expanded=true], .sim-aside .view-switch button:hover { background: var(--sim-control-fill); }
+.sim-aside [aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+#desktop-budget { width: 100%; overflow: auto; padding-inline: 22px; border: 1px solid var(--sim-float-border); border-radius: var(--radius-surface); background: var(--color-surface); box-shadow: var(--sim-float-shadow); }
+.sim-aside .budget { min-height: auto; padding-block: 20px; gap: clamp(16px, 2.5vh, 26px); }
+@media (prefers-reduced-motion: no-preference) {
+  #desktop-budget { animation: budget-enter .18s ease-out; }
+  @keyframes budget-enter { from { opacity: 0; transform: translateY(-6px); } }
+}
+/* Reserve equal space for the trigger on both sides so the toolbar stays centered. */
+@media (min-width: 851px) {
+  .sim-toolbar { padding-inline: 216px; }
+}
+/* Keep both switches on one row just above the phone breakpoint. */
+@media (min-width: 851px) and (max-width: 920px) {
+  .sim-toolbar .view-switch button { padding-inline: 10px; }
+}
 
 /* Results: Plano/Lista on top, then the plan with the lot card under it, or the list taking both rows.
    The toggle keeps its row in both views, so switching never moves it. */
@@ -91,7 +108,7 @@ a.sim-link { justify-content: center; color: inherit; }
 
 @media (max-width: 850px) {
   .sim-app { grid-template-rows: 56px minmax(0, 1fr); }
-  .sim-main { grid-template-columns: 100%; grid-template-rows: auto minmax(0, 1fr); }
+  .sim-main { grid-template-rows: auto minmax(0, 1fr); }
   /* Full-width summary of the budget; opens the sheet. Overrides the button's caps. */
   .sim-budget-toggle { justify-content: space-between; width: calc(100% - 28px); min-height: 56px; margin: 10px 14px; padding: 0 16px; font-size: 16px; letter-spacing: 0; text-align: left; text-transform: none; }
   .sim-budget-toggle b { display: flex; align-items: center; gap: 8px; }

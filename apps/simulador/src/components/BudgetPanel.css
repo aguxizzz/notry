@@ -3,7 +3,6 @@
 .budget { display: flex; flex-direction: column; gap: clamp(22px, 3.6vh, 42px); min-height: 100%; padding: clamp(24px, 4vh, 48px) 0; }
 .budget h1 { margin: 0; font: 700 var(--text-xl)/1.1 var(--font-primary); letter-spacing: var(--tracking-title); }
 .budget p, .budget small { margin: 0; color: var(--color-text-muted); font-size: var(--text-base); line-height: 1.45; }
-.budget .budget__intro { margin-top: 8px; }
 .budget__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .budget label, .budget legend, .budget__label { font-size: var(--text-md); font-weight: 600; }
 
@@ -48,7 +47,6 @@
 @media (max-width: 850px) {
   .budget { gap: 16px; padding: 14px 0 0; }
   .budget h1 { font-size: 26px; }
-  .budget .budget__intro { display: none; }
   .budget__money { margin: 0; font-size: 34px; }
   .budget__note { padding: 10px 14px; }
   .budget__note strong { font-size: 22px; }

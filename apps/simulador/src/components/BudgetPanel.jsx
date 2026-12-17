@@ -12,11 +12,11 @@ const DOWN_PAYMENT_STEP = 500_000;
 const formatPlain = (value) => value.toLocaleString('es-AR');
 
 /**
- * `selection` is the resolved one from useSimulatorState. `onClose` adds the X button (phone sheet);
+ * `selection` is the resolved one from useSimulatorState. `onClose` adds the phone sheet's title and X.
  * `applyLabel` adds the bottom action, which runs `onApply` like Enter does ("Ver N lotes" in the
- * sheet, "Ver lotes" in the intro). The intro brings its own title, so it passes `heading={false}`.
+ * sheet, "Ver lotes" in the intro). Desktop and the intro bring their own titles.
  */
-export default function BudgetPanel({ project, selection, dispatch, onShowRates, onClose, onApply, applyLabel, heading = true }) {
+export default function BudgetPanel({ project, selection, dispatch, onShowRates, onClose, onApply, applyLabel }) {
   const { monthlyArs, downPaymentArs, planId } = selection;
   const range = monthlyRange(project);
   const cap = downPaymentCap(project);
@@ -35,13 +35,10 @@ export default function BudgetPanel({ project, selection, dispatch, onShowRates,
         onApply?.();
       }}
     >
-      {heading && (
-        <div>
-          <div className="budget__row">
-            <h1>Simulador de compra</h1>
-            {onClose && <button type="button" className="sim-icon-button" aria-label="Cerrar" onClick={onClose}><X /></button>}
-          </div>
-          <p className="budget__intro">Ajustá tu presupuesto para encontrar un lote.</p>
+      {onClose && (
+        <div className="budget__row">
+          <h1>Simulador de compra</h1>
+          <button type="button" className="sim-icon-button" aria-label="Cerrar" onClick={onClose}><X /></button>
         </div>
       )}
 

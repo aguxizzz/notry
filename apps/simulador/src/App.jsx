@@ -4,7 +4,7 @@
 // detail and consultation.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Info, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Info, SlidersHorizontal } from 'lucide-react';
 import { API_BASE, VISOR_URL } from './api/simulator.js';
 import BudgetPanel from './components/BudgetPanel.jsx';
 import Consultation from './components/Consultation.jsx';
@@ -58,6 +58,8 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const isLandscape = useMediaQuery('(orientation: landscape)');
   const planImage = useImageSize(project?.planImageUrl);
   const [budgetOpen, setBudgetOpen] = useState(false);
+  // Resizing to a phone and back should preserve the desktop preference.
+  const [panelOpen, setPanelOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Lot modal: `{ step: 'detail' | 'consult', fromList, terms }`, null when closed.
@@ -209,6 +211,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
     });
   };
   const detailLot = detail?.terms.lot;
+  const monthlyLabel = monthlyArs ? `${formatArs(monthlyArs)} / mes` : 'Sin cuota';
 
   return (
     <div className="sim-app">
@@ -218,14 +221,26 @@ function Simulator({ projectSlug, onFrameStatus }) {
           <>
             <button type="button" className="sim-budget-toggle primary-button" onClick={() => setBudgetOpen(true)}>
               <b><SlidersHorizontal aria-hidden="true" />Ajustar presupuesto</b>
-              <span>{monthlyArs ? `${formatArs(monthlyArs)} / mes` : 'Sin cuota'}</span>
+              <span>{monthlyLabel}</span>
             </button>
             <Dialog variant="sheet" label="Ajustar presupuesto" open={budgetOpen} onClose={() => setBudgetOpen(false)}>
               <BudgetPanel {...panelProps} onClose={() => setBudgetOpen(false)} onApply={() => setBudgetOpen(false)} applyLabel={applyLabel} />
             </Dialog>
           </>
         ) : (
-          <aside className="sim-aside"><BudgetPanel {...panelProps} /></aside>
+          <aside className="sim-aside" aria-label="Simulador de compra">
+            {/* Keep the trigger mounted and anchored above the form in both states. */}
+            <div className="view-switch">
+              <button type="button" aria-expanded={panelOpen} aria-controls="desktop-budget"
+                onClick={() => setPanelOpen(!panelOpen)}>
+                <SlidersHorizontal aria-hidden="true" />Presupuesto
+                <ChevronDown aria-hidden="true" />
+              </button>
+            </div>
+            <div id="desktop-budget" hidden={!panelOpen}>
+              <BudgetPanel {...panelProps} />
+            </div>
+          </aside>
         )}
 
         <section className={`sim-results${view === 'lista' ? ' is-listing' : ''}`} aria-label="Lotes">

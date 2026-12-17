@@ -43,7 +43,7 @@ export default function SimulatorIntro({ project, panelProps, onStart }) {
           <h2 id="sim-intro-budget">Tu presupuesto</h2>
           <p>Lo podés cambiar después, desde el simulador.</p>
         </header>
-        <BudgetPanel {...panelProps} heading={false} onApply={onStart} applyLabel="Ver lotes en el plano" />
+        <BudgetPanel {...panelProps} onApply={onStart} applyLabel="Ver lotes en el plano" />
       </section>
     </main>
   );
