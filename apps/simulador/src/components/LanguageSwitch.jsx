@@ -1,21 +1,33 @@
-// Language picker for the header and the intro: shows the current code ("ES") and opens the
-// native list of languages. Picking one reloads the page in it (see switchLanguage).
-import { ChevronDown, Globe } from 'lucide-react';
+// Language picker for the header and the intro: the same Select as the lot filters, closed it
+// shows the current code ("ES") and opens the list of languages. Picking one reloads the page
+// in it (see switchLanguage).
+import { useId } from 'react';
+import { Globe } from 'lucide-react';
+import Select from '../../../plataforma-web/src/ui/components/Select.jsx';
 import { switchLanguage } from '../../../visor/src/language.js';
 import { LANG, LANGUAGES, t } from '../i18n.js';
 import './LanguageSwitch.css';
 
+// Names stay in their own language: someone who can't read the current one still finds theirs.
+const OPTIONS = LANGUAGES.map(({ code, name }) => ({ value: code, label: name, shortLabel: code.toUpperCase() }));
+
 export default function LanguageSwitch({ className = '' }) {
+  // The header and the intro can both be mounted: each picker needs its own id for its list.
+  const id = useId();
   return (
-    <label className={`language-switch ${className}`}>
-      <Globe aria-hidden="true" />
-      <span aria-hidden="true">{LANG.toUpperCase()}</span>
-      <ChevronDown aria-hidden="true" />
-      {/* A transparent native select over the pill: phones open their own picker, and
-          screen readers get a plain labelled select. Names stay in their own language. */}
-      <select aria-label={t.language} value={LANG} onChange={(event) => switchLanguage(event.target.value)}>
-        {LANGUAGES.map(({ code, name }) => <option key={code} value={code} lang={code}>{name}</option>)}
-      </select>
-    </label>
+    <div className={`language-switch ${className}`}>
+      {/* Drawn over the trigger and click-through, so the whole pill opens the list. */}
+      <Globe className="language-switch__globe" aria-hidden="true" />
+      <Select
+        id={id}
+        ariaLabel={t.language}
+        variant="ghost"
+        size="lg"
+        menuAlign="end"
+        value={LANG}
+        onChange={(event) => { if (event.target.value !== LANG) switchLanguage(event.target.value); }}
+        options={OPTIONS}
+      />
+    </div>
   );
 }

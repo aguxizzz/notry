@@ -18,6 +18,9 @@ export default function Select({
   size = 'md',
   variant = 'default',
   hideChevron = false,
+  // 'end': the list lines up with the trigger's right edge and grows to fit its options, for a
+  // short trigger near the right of the screen (the simulator's "ES" language picker).
+  menuAlign = 'start',
 }) {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -66,6 +69,14 @@ export default function Select({
     const estimatedHeight = Math.min(options.length * 38 + 8, 320);
     const spaceBelow = window.innerHeight - rect.bottom;
     const openUpward = spaceBelow < estimatedHeight + 8 && rect.top > estimatedHeight + 8;
+
+    if (menuAlign === 'end') {
+      // No fixed width: a fixed panel shrinks to its content, never narrower than the trigger.
+      const edge = { right: window.innerWidth - rect.right, left: 'auto', minWidth: rect.width };
+      return openUpward
+        ? { position: 'fixed', bottom: window.innerHeight - rect.top + 6, top: 'auto', ...edge }
+        : { position: 'fixed', top: rect.bottom + 6, ...edge };
+    }
 
     return openUpward
       ? { position: 'fixed', bottom: window.innerHeight - rect.top + 6, top: 'auto', left: rect.left, width: rect.width }
@@ -157,7 +168,8 @@ export default function Select({
             className="select-trigger__label select-trigger__label--changing"
             aria-hidden="true"
           >
-            {selected ? selected.label : '—'}
+            {/* An option can carry a shorter text for the closed trigger ("ES" for "Español"). */}
+            {selected ? (selected.shortLabel ?? selected.label) : '—'}
           </span>
           {!hideChevron && (
             <svg
