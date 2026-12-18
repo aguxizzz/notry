@@ -121,7 +121,6 @@ export function LotFloat(props) {
           phone={whatsappPhone}
           text={projectWaText(project, stageName)}
           loteoId={loteoId}
-          track={{ type: 'project' }}
           aria-label={t.ficha.whatsapp}
         >
           <IconWhatsApp />

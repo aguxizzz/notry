@@ -36,7 +36,9 @@ export const Ico = ({ d, filled = false }) => (
   />
 );
 
-// Link a WhatsApp que registra el click. `track` es el detalle del evento.
+// Link a WhatsApp que registra el click. `track` es el lote al que apunta
+// ({ type: 'lote', id }); sin `track` el contacto es del proyecto. El back solo
+// acepta 'lote' y 'poi' como tipo, y un tipo inventado hace que descarte el evento.
 export function WhatsAppLink({ phone, text, loteoId, track, className, children, ...rest }) {
   return (
     <a
@@ -124,7 +126,6 @@ export function StageSoonModal({ stageName, projectName, whatsappPhone, loteoId,
             phone={whatsappPhone}
             text={t.whatsapp.stageLaunch(stageName, projectName)}
             loteoId={loteoId}
-            track={{ type: 'project' }}
           >
             <IconWhatsApp />{t.ficha.notifyLaunch}
           </WhatsAppLink>

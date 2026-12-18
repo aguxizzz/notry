@@ -104,7 +104,6 @@ export function LotPanel(props) {
               phone={whatsappPhone}
               text={projectWaText(project, stageName)}
               loteoId={loteoId}
-              track={{ type: 'project' }}
             >
               <IconWhatsApp />{t.panel.advisor}
             </WhatsAppLink>
