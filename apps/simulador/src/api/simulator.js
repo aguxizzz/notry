@@ -1,3 +1,4 @@
+import { localizeLotName } from '../../../visor/src/loteLabels.js';
 import { LANG, t } from '../i18n.js';
 
 // Same split as the other apps: `npm run dev` hits production, `npm run dev:local` sets the env var to the local back.
@@ -31,7 +32,8 @@ function toProjectConfig(data) {
     })),
     lots: (data.lots || []).map((lot) => ({
       id: lot.id,
-      name: lot.name,
+      // The back names them "Lote 12": the word follows the page's language, the number stays.
+      name: localizeLotName(lot.name, t.lot),
       sector: lot.sector,
       // Lot numbers repeat across manzanas: these tell "Lote 4" of C from "Lote 4" of D.
       manzana: lot.manzana ?? null,

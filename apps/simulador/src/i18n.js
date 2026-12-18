@@ -1,14 +1,11 @@
 // Every visible text of the simulator in Spanish (default), English, German and Brazilian
-// Portuguese. Components read `t` instead of writing the text inline; project data (lot names,
-// sectors) comes from the API as loaded and isn't translated. The language is picked in visor/src/language.js.
-import { detectLanguage } from '../../visor/src/language.js';
+// Portuguese. Components read `t` instead of writing the text inline; project data (sectors, names)
+// comes from the API as loaded, except the word "Lote" in lot names (`lot`, see api/simulator.js).
+// The language is picked in visor/src/language.js.
+import { detectLanguage, LANGUAGES } from '../../visor/src/language.js';
 
-export const LANGUAGES = [
-  { code: 'es', name: 'Español' },
-  { code: 'en', name: 'English' },
-  { code: 'de', name: 'Deutsch' },
-  { code: 'pt', name: 'Português' },
-];
+// The list lives with the detection, shared with the visor; re-exported so the simulator imports it from here.
+export { LANGUAGES };
 
 // Read once at load: switching reloads the page (switchLanguage). Node tests have no window and run in Spanish.
 export const LANG = typeof window === 'undefined' ? 'es' : detectLanguage(LANGUAGES.map((item) => item.code));
@@ -20,6 +17,7 @@ const plural = (n, one, many) => (n === 1 ? one : many);
 
 const ES = {
   close: 'Cerrar',
+  lot: 'Lote',
   cash: 'Contado',
   ucbPerMonth: (ucb) => `${ucb} UCB / mes`,
   block: (code) => `Mz. ${code}`,
@@ -138,6 +136,7 @@ const ES = {
     visor: 'Ver en el visor 360',
   },
   consultation: {
+    title: 'Tu consulta',
     invalidName: 'Ingresá un nombre válido, sin números ni símbolos.',
     invalidPhone: 'Ingresá un teléfono válido de entre 7 y 15 dígitos.',
     name: 'Nombre y apellido',
@@ -200,6 +199,7 @@ const ES = {
 
 const EN = {
   close: 'Close',
+  lot: 'Lot',
   cash: 'Cash',
   ucbPerMonth: (ucb) => `${ucb} UCB / month`,
   block: (code) => `Block ${code}`,
@@ -315,6 +315,7 @@ const EN = {
     visor: 'See in the 360 viewer',
   },
   consultation: {
+    title: 'Your inquiry',
     invalidName: 'Enter a valid name, without numbers or symbols.',
     invalidPhone: 'Enter a valid phone number with 7 to 15 digits.',
     name: 'Full name',
@@ -378,6 +379,7 @@ const EN = {
 
 const DE = {
   close: 'Schließen',
+  lot: 'Grundstück',
   cash: 'Barzahlung',
   ucbPerMonth: (ucb) => `${ucb} UCB / Monat`,
   block: (code) => `Block ${code}`,
@@ -495,6 +497,7 @@ const DE = {
     visor: 'Im 360°-Viewer ansehen',
   },
   consultation: {
+    title: 'Ihre Anfrage',
     invalidName: 'Geben Sie einen gültigen Namen ohne Zahlen oder Sonderzeichen ein.',
     invalidPhone: 'Geben Sie eine gültige Telefonnummer mit 7 bis 15 Ziffern ein.',
     name: 'Vor- und Nachname',
@@ -558,6 +561,7 @@ const DE = {
 
 const PT = {
   close: 'Fechar',
+  lot: 'Lote',
   cash: 'À vista',
   ucbPerMonth: (ucb) => `${ucb} UCB / mês`,
   // Quadra is the Brazilian word for the manzana.
@@ -674,6 +678,7 @@ const PT = {
     visor: 'Ver no visor 360',
   },
   consultation: {
+    title: 'Sua consulta',
     invalidName: 'Digite um nome válido, sem números nem símbolos.',
     invalidPhone: 'Digite um telefone válido, com 7 a 15 dígitos.',
     name: 'Nome e sobrenome',

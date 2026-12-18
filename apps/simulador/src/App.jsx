@@ -344,7 +344,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
       )}
 
       <Dialog
-        title={detail?.step === 'consult' ? 'Tu consulta' : detailLot?.name}
+        title={detail?.step === 'consult' ? t.consultation.title : detailLot?.name}
         open={Boolean(detail)}
         onClose={() => setDetail(null)}
         scrollKey={detail?.step}

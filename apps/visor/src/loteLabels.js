@@ -8,13 +8,24 @@ import { annId, lotManzana } from './lotData.js';
 const MAX_BADGE = 6;
 
 /**
+ * El nombre del lote en otro idioma: el back lo guarda como "Lote 12" y fuera del español
+ * se cambia solo la palabra ("Lot 12", "Grundstück 12"). Un nombre propio ("Casa del lago") queda igual.
+ */
+export function localizeLotName(name, word) {
+  // Solo "lote" seguido de espacio, número o nada: "Loteo norte" no es un lote.
+  return (name ?? '').replace(/^lote(?=\s|\d|$)/i, word);
+}
+
+/**
  * Código corto a partir del nombre: "Lote 12" → "12", "Lote 1 B1" → "1 B1",
- * "lote10a" → "10a". Un nombre que no empieza con "lote" queda igual.
+ * "lote10a" → "10a". Un nombre que no empieza con "lote" queda igual. También
+ * entiende el nombre traducido por localizeLotName ("Lot 12", "Grundstück 12").
  */
 export function badgeLabelFromName(name) {
   const trimmed = (name ?? '').trim();
-  // Sin el \s* obligatorio para cubrir los nombres pegados ("lote10a").
-  const short = trimmed.replace(/^lote\s*/i, '').trim();
+  // Sin el \s* obligatorio para cubrir los nombres pegados ("lote10a"). Las palabras
+  // traducidas piden espacio o número detrás, así "Lotus 3" no pierde letras.
+  const short = trimmed.replace(/^(?:lote|(?:lot|grundstück)(?=[\s\d]))\s*/i, '').trim();
   // "Lote" a secas dejaría la chip vacía: mejor el nombre entero.
   return short || trimmed;
 }

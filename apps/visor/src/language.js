@@ -4,6 +4,14 @@
 
 const STORAGE_KEY = 'notry.lang';
 
+// Languages both pages are written in, Spanish first (the fallback). Names stay in their own language.
+export const LANGUAGES = [
+  { code: 'es', name: 'Español' },
+  { code: 'en', name: 'English' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'pt', name: 'Português' },
+];
+
 /** "pt-BR" → "pt". Null for anything that isn't a string. */
 const baseLanguage = (tag) => (typeof tag === 'string' ? tag.trim().toLowerCase().split(/[-_]/)[0] : null);
 
