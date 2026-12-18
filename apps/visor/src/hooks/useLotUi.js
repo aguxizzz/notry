@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { annId, lotStatus, sizeBuckets, filterLots } from '../lotData.js';
+import { annId, lotStatus, sizeBuckets, filterLots, findLotInOtherStages } from '../lotData.js';
 
 // Lotes y lugares del loteo + buscador y filtros.
 function useLotBrowser({ annotations, labels, loteoId, onFilterChange }) {
@@ -88,10 +88,18 @@ export function useLotUi({
   loteoId,
   launched = true,
   showcase = false,
+  stages = [],
+  currentStageId = null,
+  onViewLotInStage,
 }) {
   const browser = useLotBrowser({ annotations, labels, loteoId, onFilterChange });
   const selected = selectedId ? browser.lots.find((l) => annId(l) === selectedId) ?? null : null;
   const form = useFichaForm(selected ? selectedId : null);
+  // Lote no disponible acá que se vende en otra etapa: la ficha ofrece verlo allá.
+  const elsewhere = useMemo(
+    () => findLotInOtherStages(stages, currentStageId, selected),
+    [stages, currentStageId, selected],
+  );
 
   useEffect(() => {
     if (!selected) return undefined;
@@ -111,6 +119,10 @@ export function useLotUi({
     showPrice: Boolean(project?.show_price),
     // false: the stage is "Próximamente", so the ficha drops price and inquiry.
     launched,
+    elsewhere: elsewhere && {
+      stageName: elsewhere.stage.name,
+      onView: () => onViewLotInStage?.(elsewhere.stage.id, annId(elsewhere.lot)),
+    },
     onSelect: onSelectLot,
     onHover: onHoverLot,
     form,

@@ -20,6 +20,33 @@ export const lotStatus = (ann) => {
   return STATUSES.includes(status) ? status : 'unavailable';
 };
 
+// Clave para reconocer el mismo lote en otra etapa: nombre y manzana sin mayúsculas ni
+// espacios de más. El nombre solo no alcanza: Paseo Berlín tiene un "Lote 1" por manzana.
+const lotKey = (ann) => [ann.tooltip, lotManzana(ann)]
+  .map((v) => (v ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es'))
+  .join('|');
+
+/**
+ * Un lote no disponible en esta etapa que se vende en otra (Paseo Berlín: los mismos lotes en
+ * Mitte y Linden, cada etapa vende los suyos). Devuelve `{ stage, lot }` con la primera etapa
+ * donde está disponible (si no, reservado), o null. Las etapas sin lanzar cuentan igual:
+ * la ficha avisa dónde se vende aunque todavía no se pueda entrar.
+ */
+export function findLotInOtherStages(stages, currentStageId, ann) {
+  if (!ann || lotStatus(ann) !== 'unavailable' || !ann.tooltip?.trim()) return null;
+  const key = lotKey(ann);
+  let reserved = null;
+  for (const stage of stages ?? []) {
+    if (stage.id === currentStageId) continue;
+    const lot = stage.visor?.annotations?.find((a) => a.type === 'polygon' && lotKey(a) === key
+      && ['available', 'reserved'].includes(lotStatus(a)));
+    if (!lot) continue;
+    if (lotStatus(lot) === 'available') return { stage, lot };
+    reserved ??= { stage, lot };
+  }
+  return reserved;
+}
+
 // Color de cada estado: anillo del badge, relleno al pasar el mouse en la
 // órbita. El panel lo repite en LotPanel.css (--lp-s-*).
 export const STATUS_COLORS = {

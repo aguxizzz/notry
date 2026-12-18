@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { annId, isLinkedLot, annPoints, lotStatus, lotArea, sizeBuckets, filterLots } from './lotData.js';
+import { annId, isLinkedLot, annPoints, lotStatus, lotArea, sizeBuckets, filterLots, findLotInOtherStages } from './lotData.js';
 
 describe('lectura de anotaciones', () => {
   it('uuid gana sobre id', () => {
@@ -75,5 +75,35 @@ describe('filterLots', () => {
 
   it('búsqueda por texto incluye la manzana', () => {
     expect(filterLots(lots, { labels, query: 'manzana b' }).map(annId)).toEqual([12]);
+  });
+});
+
+describe('el mismo lote en otra etapa', () => {
+  const lot = (uuid, tooltip, manzana, status) => ({ type: 'polygon', uuid, tooltip, manzana, status });
+  const stage = (id, annotations, launched = true) => ({ id, launched, visor: { annotations } });
+  const mitte = stage('mitte', [lot('m1', 'Lote 1', 'B1', 'unavailable'), lot('m2', 'Lote 1', 'D', 'available')]);
+
+  it('lo encuentra por nombre y manzana, aunque la etapa no esté lanzada', () => {
+    const linden = stage('linden', [
+      lot('l1', 'Lote 1', 'D', 'unavailable'),
+      lot('l2', ' lote  1 ', 'b1', 'available'),
+    ], false);
+    const found = findLotInOtherStages([mitte, linden], 'mitte', mitte.visor.annotations[0]);
+    expect(found.stage.id).toBe('linden');
+    expect(annId(found.lot)).toBe('l2');
+  });
+
+  it('prefiere una etapa donde está disponible antes que una donde está reservado', () => {
+    const a = stage('a', [lot('a1', 'Lote 1', 'B1', 'reserved')]);
+    const b = stage('b', [lot('b1', 'Lote 1', 'B1', 'available')]);
+    expect(findLotInOtherStages([mitte, a, b], 'mitte', mitte.visor.annotations[0]).stage.id).toBe('b');
+    expect(findLotInOtherStages([mitte, a], 'mitte', mitte.visor.annotations[0]).stage.id).toBe('a');
+  });
+
+  it('nada si el lote está a la venta acá, si en la otra etapa tampoco se vende o si no hay otra', () => {
+    const sold = stage('x', [lot('x1', 'Lote 1', 'B1', 'sold'), lot('x2', 'Lote 1', 'D', 'available')]);
+    expect(findLotInOtherStages([mitte, sold], 'mitte', mitte.visor.annotations[1])).toBeNull();
+    expect(findLotInOtherStages([mitte, sold], 'mitte', mitte.visor.annotations[0])).toBeNull();
+    expect(findLotInOtherStages([mitte], 'mitte', mitte.visor.annotations[0])).toBeNull();
   });
 });

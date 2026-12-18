@@ -39,7 +39,7 @@ function Gallery({ images, title }) {
  * volver (`onBack`, `backLabel`) y, en celular, `onClose`. Se monta con
  * `key` del lote: cada lote arranca con su estado limpio.
  */
-export function LotFicha({ ann, browser, services, contact, showPrice, launched = true, onSelect, onHover, form, onBack, backLabel, onClose }) {
+export function LotFicha({ ann, browser, services, contact, showPrice, launched = true, elsewhere = null, onSelect, onHover, form, onBack, backLabel, onClose }) {
   const { labelOf, visibleLots, lots: allLots, filtersActive, clearFilters } = browser;
   const { whatsappPhone, hideContactForm, origin, loteoId, showcase } = contact;
   const { showForm, setShowForm, submitStatus, setSubmitStatus, resetForm } = form;
@@ -180,6 +180,15 @@ export function LotFicha({ ann, browser, services, contact, showPrice, launched 
               <IconWhatsApp />{t.ficha.whatsapp}
             </WhatsAppLink>
           )}
+        </div>
+      ) : elsewhere ? (
+        // No disponible acá pero a la venta en otra etapa (mismo nombre y manzana): eso va primero.
+        // Si esa etapa no está lanzada, el botón abre el aviso de "Próximamente" (goToStage).
+        <div className="lp-ficha-alt">
+          <p className="lp-alt-note">{t.ficha.soldIn[0]}<b>{elsewhere.stageName}</b>{t.ficha.soldIn[1]}</p>
+          <button type="button" className="lp-btn lp-btn--primary lp-btn--block" onClick={elsewhere.onView}>
+            {t.ficha.viewIn(elsewhere.stageName)}<Ico d={I.next} />
+          </button>
         </div>
       ) : (
         <div className="lp-ficha-alt">

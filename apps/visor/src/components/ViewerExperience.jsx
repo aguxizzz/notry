@@ -173,6 +173,23 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
 
   const entryReady = nav.committedStageId !== null && nav.committedStageId === currentStage?.id;
   useDeepLinkLot({ ready: entryReady, annotations: stage.annotations, openLot: openLotFromList });
+
+  // "Ver en <etapa>" de la ficha: cambia de etapa y abre ese lote cuando la etapa termina de cargar.
+  // A una etapa sin lanzar no se entra (goToStage muestra el aviso), así que no queda nada pendiente.
+  const pendingLotRef = useRef(null);
+  const openLotInStage = useCallback((stageId, lotId) => {
+    const target = allStages.find((s) => s.id === stageId);
+    pendingLotRef.current = target?.launched === false ? null : { stageId, lotId };
+    goToStage(stageId);
+  }, [allStages, goToStage]);
+  useEffect(() => {
+    const pending = pendingLotRef.current;
+    if (!pending || !entryReady || currentStage?.id !== pending.stageId) return;
+    pendingLotRef.current = null;
+    // Sin cleanup, como el link directo: los 400 ms dan tiempo a que la capa de lotes de la
+    // etapa nueva esté lista, y el lote se abre aunque el efecto se vuelva a evaluar en el medio.
+    setTimeout(() => openLotFromList(pending.lotId), 400);
+  }, [entryReady, currentStage?.id, openLotFromList]);
   // El encuadre de grabación arranca libre de la bienvenida de primera visita.
   const onboarding = useOnboarding({ ready: !onFrameStatus && nav.committedStageId !== null, projectId: group?.projectId });
 
@@ -222,6 +239,7 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
     currentStageId: currentStage?.id,
     stageBusy: nav.stagePending,
     onSelectStage: goToStage,
+    onViewLotInStage: openLotInStage,
     viewModes: nav.availableViewModes,
     viewMode,
     onSelectViewMode: nav.selectViewMode,
