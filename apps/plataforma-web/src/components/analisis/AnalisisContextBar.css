@@ -2,8 +2,9 @@
 .analisis-ctx {
   position: sticky;
   top: 0;
-  /* Por encima de los controles flotantes del heatmap (z-index 10). */
-  z-index: 20;
+  /* Por encima de los controles flotantes del plano (.blueprint-controls, z-index 20):
+     si empatan, gana el que viene después en el DOM y los controles tapan la barra. */
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
