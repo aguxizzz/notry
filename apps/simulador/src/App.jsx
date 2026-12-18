@@ -345,7 +345,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
           <LotDetail
             project={project}
             terms={detail.terms}
-            consulted={Boolean(sent[detailLot.id])}
+            sentEntry={sent[detailLot.id] ?? null}
             onConsult={() => setDetail({ ...detail, step: 'consult' })}
             // From the plan the lot is already in sight; from the list it's one tap away.
             onLocate={detail.fromList && showMap && detailLot.outline ? () => { setDetail(null); locate(detailLot.id); } : null}

@@ -1,8 +1,9 @@
 // Body of the lot detail modal: price, down payment, balance and installment for the chosen lot,
 // when the buyer could start the deed, and the way on to the consultation.
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, MessageSquareText } from 'lucide-react';
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
 import { formatArs, formatMonthYear, formatUcb, formatUsd, lotBreakdown, lotFacts, writingSchedule } from '../simulator.js';
+import { isEditable } from '../sentConsultations.js';
 import FactList from './FactList.jsx';
 import './LotDetail.css';
 
@@ -10,9 +11,10 @@ import './LotDetail.css';
  * `terms` is the snapshot App takes when the modal opens: the candidate `lot`, `plan`,
  * `downPaymentArs` and `downPaymentUcb`. `onLocate` (null hides it) shows the lot on the plan,
  * for a detail opened from the list; `onViewInVisor` (null hides it) opens the 360 visor.
- * `consulted`: this browser already sent a consultation for the lot, so the action shows it instead.
+ * `sentEntry`: this browser's consultation for the lot (sentConsultations.js), if any. Then the action
+ * opens it, and says it can still be changed while that's true.
  */
-export default function LotDetail({ project, terms, consulted = false, onConsult, onLocate, onViewInVisor }) {
+export default function LotDetail({ project, terms, sentEntry = null, onConsult, onLocate, onViewInVisor }) {
   const { lot, plan, downPaymentArs, downPaymentUcb } = terms;
   const { priceArs, appliedArs, balanceUcb, leftoverArs, cash } = lotBreakdown(project, lot, downPaymentArs);
   const { months, date } = writingSchedule(lot, downPaymentUcb);
@@ -41,9 +43,10 @@ export default function LotDetail({ project, terms, consulted = false, onConsult
         </div>
       )}
       <p className="lot-detail__note">Simulación de referencia. Las cuotas en pesos varían con el precio del cemento.</p>
-      {consulted ? (
+      {sentEntry ? (
+        // Not just "Consulta enviada": that read as a dead end, and it can still be corrected or undone.
         <Button size="lg" variant="outline" className="lot-detail__action" onClick={onConsult}>
-          <Check aria-hidden="true" /> Consulta enviada
+          <MessageSquareText aria-hidden="true" /> {isEditable(sentEntry) ? 'Ver o cambiar tu consulta' : 'Ver tu consulta'}
         </Button>
       ) : (
         <Button size="lg" className="lot-detail__action" onClick={onConsult}>
