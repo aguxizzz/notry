@@ -36,6 +36,7 @@ import './InventarioView.css';
 export default function InventarioView({
   dashboardSummary,
   activities = [],
+  onDeleteActivity,
   inventoryLots,
   filteredInventoryLots,
   inventoryLoteos,
@@ -360,6 +361,7 @@ export default function InventarioView({
                     activities={inventoryActivities}
                     sectionTitle="Actividad reciente"
                     sectionSubtitle="Últimos movimientos del inventario"
+                    onDelete={onDeleteActivity}
                   />
                 </Panel>
             </div>

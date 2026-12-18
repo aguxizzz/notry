@@ -503,6 +503,7 @@ export default function ClientesView({
   onUpdateContact,
   highlightedProspectId,
   activities = [],
+  onDeleteActivity,
 }) {
   const stats = useMemo(() => computeClientStats(allProspectosList), [allProspectosList]);
   // Filtro de "Para atender" (vencido / sin contactar). Es local a la vista;
@@ -632,6 +633,7 @@ export default function ClientesView({
                 activities={clientActivities}
                 sectionTitle="Actividad reciente"
                 sectionSubtitle="Últimos movimientos de la cartera"
+                onDelete={onDeleteActivity}
               />
             </Panel>
           </div>

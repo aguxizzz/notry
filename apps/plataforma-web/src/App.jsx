@@ -36,6 +36,7 @@ import { useAddProspectModal } from './hooks/useAddProspectModal';
 import { useEditProspectModal } from './hooks/useEditProspectModal';
 import { useUpdateContactModal } from './hooks/useUpdateContactModal';
 import { useConfirmDialogs } from './hooks/useConfirmDialogs';
+import { useActivityDelete } from './hooks/useActivityDelete';
 import { useInventory } from './hooks/useInventory';
 import { useProspects } from './hooks/useProspects';
 import { fetchAdvisors } from './api/contracts';
@@ -460,6 +461,9 @@ function PlatformApp() {
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
+  const activityDelete = useActivityDelete({ apiFetch, orgId: syncOrgId, addToast });
+  // Same roles the back accepts on DELETE /activity-logs/{id}; others don't get the button.
+  const onDeleteActivity = ['owner', 'admin'].includes(effectiveOrgRole) ? activityDelete.open : undefined;
 
   // TODO: Replace regex check with URL constructor for stricter validation:
   //   const parsed = new URL(url);
@@ -569,6 +573,7 @@ function PlatformApp() {
                   orgId={syncOrgId}
                   addToast={addToast}
                   activities={activities}
+                  onDeleteActivity={onDeleteActivity}
                   apiFetch={apiFetch}
                   loteOwnerId={activeLoteOwnerId}
                   addActivity={addActivity}
@@ -579,6 +584,7 @@ function PlatformApp() {
                 <InventarioView
                   dashboardSummary={dashboardSummary}
                   activities={activities}
+                  onDeleteActivity={onDeleteActivity}
                   inventoryLots={inventoryLots}
                   filteredInventoryLots={filteredInventoryLots}
                   inventoryLoteos={inventoryLoteos}
@@ -625,6 +631,7 @@ function PlatformApp() {
                   onUpdateContact={updateContactModal.openUpdateContactModal}
                   highlightedProspectId={highlightedProspectId}
                   activities={activities}
+                  onDeleteActivity={onDeleteActivity}
                 />
               )}
 
@@ -785,6 +792,15 @@ function PlatformApp() {
         loading={confirmDialogs.loteo.loading}
         onConfirm={confirmDialogs.loteo.confirm}
         onCancel={confirmDialogs.loteo.close}
+      />
+
+      <DeleteEntityDialog
+        isOpen={Boolean(activityDelete.entry)}
+        title="¿Borrar actividad?"
+        entityName={activityDelete.entry?.description}
+        confirmLabel="Borrar"
+        onConfirm={activityDelete.confirm}
+        onCancel={activityDelete.close}
       />
 
       <ConfirmDialog

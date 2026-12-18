@@ -1,4 +1,4 @@
-// Activity log requests: record an entry (logActivity) and delete a batch.
+// Activity log requests: record an entry (logActivity) and delete one or a batch.
 import { API_BASE } from '../config';
 
 export async function postActivityLog({ apiFetch, activityType, entityType, entityId, loteOwnerId, description, extraData }) {
@@ -36,6 +36,11 @@ export function logActivity({ apiFetch, activityType, entityType, entityId, lote
     name: name ?? extraData?.prospect_name ?? 'Sin nombre',
     description,
   });
+}
+
+// Owner or admin: deletes one feed entry of the org.
+export function deleteActivityLog({ apiFetch, id }) {
+  return apiFetch(`${API_BASE}/activity-logs/${id}`, { method: 'DELETE' });
 }
 
 // Owner only: deletes the clients or inventory feed (`filter.scope`) for a range of days

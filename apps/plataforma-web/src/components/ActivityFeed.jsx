@@ -1,4 +1,7 @@
+// Recent activity list of Inicio, Clientes and Inventario, grouped by day.
+// With onDelete, each saved entry gets a delete button (owners and admins).
 import React, { useMemo } from 'react';
+import { Trash2 } from 'lucide-react';
 import { SectionHeader } from '../ui/components';
 import { getActivityMeta } from '../constants/activityTypes';
 import './ActivityFeed.css';
@@ -23,7 +26,7 @@ function clockTime(ts) {
   return new Date(ts).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function ActivityFeed({ activities = [], sectionTitle = 'Actividad Reciente', sectionSubtitle }) {
+export default function ActivityFeed({ activities = [], sectionTitle = 'Actividad Reciente', sectionSubtitle, onDelete }) {
   const enriched = useMemo(
     () =>
       activities.map(e => {
@@ -86,6 +89,18 @@ export default function ActivityFeed({ activities = [], sectionTitle = 'Activida
                         <span className="activity-item-text">{event.description}</span>
                         <span className="activity-item-time">{event.clock}</span>
                       </span>
+                      {/* A local entry has no server id until /sync returns it, so it can't be deleted yet. */}
+                      {onDelete && !event.isOptimistic && (
+                        <button
+                          type="button"
+                          className="action-btn delete activity-item-delete"
+                          aria-label={`Borrar actividad: ${event.description}`}
+                          title="Borrar actividad"
+                          onClick={() => onDelete(event)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </li>
                   );
                 })}

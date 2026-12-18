@@ -92,6 +92,8 @@ export default function InicioView({
   orgId,
   addToast,
   activities = [],
+  // Opens the delete confirmation of a feed entry; missing when the role can't delete.
+  onDeleteActivity,
   apiFetch,
   loteOwnerId,
   addActivity,
@@ -165,6 +167,7 @@ export default function InicioView({
               activities={activities}
               sectionTitle="Actividad reciente"
               sectionSubtitle="Últimos movimientos del equipo"
+              onDelete={onDeleteActivity}
             />
           </Panel>
         </div>
