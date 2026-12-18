@@ -1,6 +1,6 @@
 // Modal built on the native <dialog>: the browser traps focus, closes on Escape, makes the
 // page behind inert and gives focus back on close. Used for the budget sheet and the modals.
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import './Dialog.css';
 
@@ -14,7 +14,8 @@ import './Dialog.css';
 export default function Dialog({ open, onClose, title, label = title, variant, scrollKey, children }) {
   const ref = useRef(null);
 
-  useEffect(() => {
+  // The guide measures its labels before the first paint, so the dialog must already be visible.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
@@ -27,7 +28,7 @@ export default function Dialog({ open, onClose, title, label = title, variant, s
   return (
     <dialog
       ref={ref}
-      className={`sim-dialog${variant === 'sheet' ? ' sim-dialog--sheet' : ''}`}
+      className={`sim-dialog${variant ? ` sim-dialog--${variant}` : ''}`}
       aria-label={label}
       onClose={onClose}
       // The body fills the dialog box, so a click landing on <dialog> itself hit the backdrop.

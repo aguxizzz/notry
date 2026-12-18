@@ -12,18 +12,22 @@ import './LotCard.css';
  * `onOpen` opens the detail of a lot in budget (null hides the button).
  * `inactive`: hidden under the list, like the plan (see LotMap).
  */
-export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, onOpen, inactive = false }) {
+export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, onOpen, inactive = false, guideOpen }) {
   const ref = useRef(null);
+  const shownLot = useRef(null);
   // Each new lot brings the card up from below, the cue that it now shows another one. Played
   // with element.animate instead of remounting the card through a key, so the live region
   // stays the same node and screen readers keep announcing the change.
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // A moving card would slide past the guide's cutout. Don't replay it on dismissal either.
+    if (shownLot.current === lot.id) return;
+    shownLot.current = lot.id;
+    if (guideOpen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     ref.current?.animate(
       [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }],
       { duration: 320, easing: 'cubic-bezier(.2, .8, .3, 1)' },
     );
-  }, [lot.id]);
+  }, [lot.id, guideOpen]);
 
   const outOfBudget = suggestedArs != null;
   let note;

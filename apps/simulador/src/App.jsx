@@ -17,6 +17,7 @@ import LotFilters from './components/LotFilters.jsx';
 import LotList from './components/LotList.jsx';
 import LotMap from './components/LotMap.jsx';
 import SimulatorHeader from './components/SimulatorHeader.jsx';
+import SimulatorGuide from './components/SimulatorGuide.jsx';
 import StageSwitch from './components/StageSwitch.jsx';
 import ViewSwitch from './components/ViewSwitch.jsx';
 import { useImageSize } from './hooks/useImageSize.js';
@@ -54,6 +55,8 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const { state, selection, dispatch } = useSimulatorState(project);
   // First visit or a reload on it: the intro. A shared link or a reload after it: the plan.
   const [introOpen, closeIntro] = useIntroOpen();
+  // Only the hero leads through the guide. Shared simulations go straight to the results.
+  const [guideOpen, setGuideOpen] = useState(false);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const isLandscape = useMediaQuery('(orientation: landscape)');
   const planImage = useImageSize(project?.planImageUrl);
@@ -135,7 +138,10 @@ function Simulator({ projectSlug, onFrameStatus }) {
   if (introOpen) {
     return (
       <>
-        <SimulatorIntro project={project} panelProps={panelProps} onStart={closeIntro} />
+        <SimulatorIntro project={project} panelProps={panelProps} onStart={() => {
+          setGuideOpen(true);
+          closeIntro();
+        }} />
         {helpDialog}
       </>
     );
@@ -283,6 +289,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
           {showMap && cardLot && (
             <LotCard
               lot={cardLot}
+              guideOpen={guideOpen}
               monthlyArs={monthlyArs}
               suggestedArs={count ? null : cheapest?.monthlyArs}
               onUseMonthly={applyMonthly}
@@ -314,6 +321,19 @@ function Simulator({ projectSlug, onFrameStatus }) {
           )}
         </section>
       </main>
+
+      {guideOpen && (
+        <SimulatorGuide
+          isPhone={isPhone}
+          listing={view === 'lista'}
+          hasMap={showMap}
+          hasStages={hasStages}
+          canFilter={canFilter}
+          emptyStage={emptyStage}
+          inBudget={count > 0}
+          onClose={() => setGuideOpen(false)}
+        />
+      )}
 
       <Dialog
         title={detail?.step === 'consult' ? 'Tu consulta' : detailLot?.name}
