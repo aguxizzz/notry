@@ -9,6 +9,8 @@
 .sim-intro__photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, var(--color-bg) 18%, color-mix(in srgb, var(--color-bg) 55%, transparent) 60%, transparent); }
 
 .sim-intro__copy { max-width: 560px; }
+/* Top right of the page, over the photo's wash. */
+.sim-intro__language { position: absolute; top: clamp(16px, 3vh, 28px); right: clamp(16px, 3vw, 40px); }
 .sim-intro__brand { margin-bottom: clamp(28px, 6vh, 64px); }
 /* Fixed height and capped width, like the header's logo, so any proportion fits; bigger here. */
 .sim-intro__brand img { display: block; height: 60px; max-width: 240px; object-fit: contain; }

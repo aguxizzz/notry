@@ -5,6 +5,7 @@ import { CircleHelp, Map as MapIcon, MapPin, SlidersHorizontal } from 'lucide-re
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
 import { guidePath, guideWindow } from '../guideLayout.js';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
+import { t } from '../i18n.js';
 import Dialog from './Dialog.jsx';
 import './SimulatorGuide.css';
 
@@ -20,13 +21,13 @@ export default function SimulatorGuide({ isPhone, listing, hasMap, hasStages, ca
   const compact = useMediaQuery('(max-height: 640px), (max-width: 365px) and (max-height: 720px)');
   // In a list the first row sits immediately below the toolbar, blocking a shared route.
   const short = compact || listing || tight;
+  // Each guide text is a [title, text] pair in i18n.js.
+  const { guide } = t;
   const notes = [
-    ['budget', 'Presupuesto', 'Ajustá la cuota, el anticipo y el plazo.'],
-    ['view', hasStages && !listing ? 'Etapa y vista' : hasMap ? 'Vista' : 'Filtros',
-      hasStages && !listing ? 'Elegí una etapa o pasá del plano a la lista.' : hasMap ? 'Alterná entre el plano y la lista.' : 'Filtrá los lotes que te interesan.'],
-    ['help', 'Cómo funciona', 'Consultá cómo se calcula la cuota y por qué varía.'],
-    ['lot', listing ? 'Lotes disponibles' : emptyStage ? 'Otra etapa' : inBudget ? 'Lote elegido' : 'Lote más cercano',
-      listing ? 'Abrí un lote para ver su ficha.' : emptyStage ? 'Buscá lotes en otra etapa.' : inBudget ? 'Revisá la cuota y abrí la ficha para consultar.' : 'Mirá cuánto te falta por mes para alcanzarlo.'],
+    ['budget', ...guide.budget],
+    ['view', ...(hasStages && !listing ? guide.stageAndView : hasMap ? guide.view : guide.filters)],
+    ['help', ...guide.help],
+    ['lot', ...(listing ? guide.listing : emptyStage ? guide.emptyStage : inBudget ? guide.chosen : guide.closest)],
   ].filter(([id]) => (id !== 'view' || hasMap || canFilter) && (id !== 'lot' || !listing || inBudget));
   // Short windows have room for one caption at a time. Keep a direct exit available.
   const current = Math.min(step, notes.length - 1);
@@ -84,7 +85,7 @@ export default function SimulatorGuide({ isPhone, listing, hasMap, hasStages, ca
   }, [isPhone, listing, landscape, short, current, hasStages, hasMap, canFilter, emptyStage, inBudget]);
 
   return (
-    <Dialog open variant="guide" label="Guía de controles" onClose={onClose}>
+    <Dialog open variant="guide" label={guide.title} onClose={onClose}>
       <div className={`sim-guide${short ? ' is-short' : ''}`} ref={root}>
         <svg width="100%" height="100%" aria-hidden="true">
           <mask id={mask}>
@@ -101,7 +102,7 @@ export default function SimulatorGuide({ isPhone, listing, hasMap, hasStages, ca
           ))}
         </svg>
         <div className="sim-guide__panel">
-          <h1 className="sim-guide__tab">Guía de controles</h1>
+          <h1 className="sim-guide__tab">{guide.title}</h1>
           <div className="sim-guide__copy" aria-live="polite">
             {visible.map(([id, title, text]) => {
               const Icon = icons[id];
@@ -114,9 +115,9 @@ export default function SimulatorGuide({ isPhone, listing, hasMap, hasStages, ca
             })}
             <div className="sim-guide__actions">
               <Button onClick={more ? () => setStep(current + 1) : onClose}>
-                {more ? `Siguiente · ${current + 1}/${notes.length}` : 'Entendido'}
+                {more ? guide.next(current + 1, notes.length) : guide.done}
               </Button>
-              {more && <button className="sim-link" onClick={onClose}>Omitir</button>}
+              {more && <button className="sim-link" onClick={onClose}>{guide.skip}</button>}
             </div>
           </div>
         </div>

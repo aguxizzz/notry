@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
 import Select from '../../../plataforma-web/src/ui/components/Select.jsx';
+import { t } from '../i18n.js';
 import { formatUsd } from '../simulator.js';
 
 // '' is the "no filter" option in the draft; the state keeps null for it.
@@ -29,12 +30,12 @@ export default function LotFilters({ options, filters, onApply, onClear }) {
       {options.sectors.length > 0 && (
         <Select
           id="filter-sector"
-          label="Sector"
+          label={t.filters.sector}
           size="lg"
           value={sector}
           onChange={(event) => setSector(event.target.value)}
           options={[
-            { value: '', label: 'Todos los sectores' },
+            { value: '', label: t.filters.allSectors },
             ...options.sectors.map((value) => ({ value, label: value })),
           ]}
         />
@@ -42,12 +43,12 @@ export default function LotFilters({ options, filters, onApply, onClear }) {
       {options.minAreas.length > 0 && (
         <Select
           id="filter-area"
-          label="Superficie mínima"
+          label={t.filters.minArea}
           size="lg"
           value={minArea}
           onChange={(event) => setMinArea(event.target.value)}
           options={[
-            { value: '', label: 'Cualquier superficie' },
+            { value: '', label: t.filters.anyArea },
             ...options.minAreas.map((area) => ({ value: area, label: `${area} m²` })),
           ]}
         />
@@ -55,18 +56,18 @@ export default function LotFilters({ options, filters, onApply, onClear }) {
       {options.maxPricesUsd.length > 0 && (
         <Select
           id="filter-price"
-          label="Precio máximo del lote"
+          label={t.budget.maxPrice}
           size="lg"
           value={maxPriceUsd}
           onChange={(event) => setMaxPriceUsd(event.target.value)}
           options={[
-            { value: '', label: 'Sin límite' },
+            { value: '', label: t.filters.noLimit },
             ...options.maxPricesUsd.map((price) => ({ value: price, label: formatUsd(price) })),
           ]}
         />
       )}
-      <Button type="submit" size="lg">Aplicar filtros</Button>
-      <button type="button" className="sim-link" onClick={onClear}>Quitar filtros</button>
+      <Button type="submit" size="lg">{t.filters.apply}</Button>
+      <button type="button" className="sim-link" onClick={onClear}>{t.filters.clear}</button>
     </form>
   );
 }

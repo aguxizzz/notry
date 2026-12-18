@@ -8,6 +8,7 @@ import {
   isValidPersonName, isValidPhone, normalizePersonNameInput, normalizePhoneInput, whatsappUrl,
 } from '../../../visor/src/contactFields.js';
 import { isLotGone, useConsultation, useConsultationChange } from '../hooks/useConsultation.js';
+import { t } from '../i18n.js';
 import { isEditable } from '../sentConsultations.js';
 import { consultationMessage, formatDayMonth } from '../simulator.js';
 import './Consultation.css';
@@ -56,8 +57,8 @@ function UndoneBadge() {
 
 /** The same check the back runs, with copy for the buyer. Empty when the contact is fine. */
 function contactError({ name, phone }) {
-  if (!isValidPersonName(name)) return 'Ingresá un nombre válido, sin números ni símbolos.';
-  if (!isValidPhone(phone)) return 'Ingresá un teléfono válido de entre 7 y 15 dígitos.';
+  if (!isValidPersonName(name)) return t.consultation.invalidName;
+  if (!isValidPhone(phone)) return t.consultation.invalidPhone;
   return '';
 }
 
@@ -65,10 +66,10 @@ function contactError({ name, phone }) {
 function ContactFields({ contact, onChange }) {
   return (
     <>
-      <label htmlFor="consultation-name">Nombre y apellido</label>
+      <label htmlFor="consultation-name">{t.consultation.name}</label>
       <input id="consultation-name" name="name" autoComplete="name" maxLength={255} value={contact.name}
         onChange={(event) => onChange({ ...contact, name: normalizePersonNameInput(event.target.value) })} />
-      <label htmlFor="consultation-phone">Teléfono</label>
+      <label htmlFor="consultation-phone">{t.consultation.phone}</label>
       <input id="consultation-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={25} value={contact.phone}
         onChange={(event) => onChange({ ...contact, phone: normalizePhoneInput(event.target.value) })} />
     </>
@@ -77,20 +78,20 @@ function ContactFields({ contact, onChange }) {
 
 /** Read-only message with a copy button, for projects without a form or a WhatsApp number. */
 function CopyMessage({ message }) {
-  const [label, setLabel] = useState('Copiar mensaje');
+  const [label, setLabel] = useState(t.consultation.copy);
   const copy = async (event) => {
     // Selected first, so if the clipboard is blocked (iframe, old browser) the buyer can copy by hand.
     event.currentTarget.previousElementSibling.select();
     try {
       await navigator.clipboard.writeText(message);
-      setLabel('Mensaje copiado');
+      setLabel(t.consultation.copied);
     } catch {
-      setLabel('Copiá el texto seleccionado');
+      setLabel(t.consultation.copyByHand);
     }
   };
   return (
     <>
-      <p>Copiá este mensaje y mandáselo a tu asesor.</p>
+      <p>{t.consultation.copyIntro}</p>
       <textarea className="consultation__message" readOnly value={message} />
       <Button size="lg" className="consultation__action" onClick={copy}>{label}</Button>
     </>
@@ -151,11 +152,11 @@ export default function Consultation({
   if (draft) {
     return (
       <form className="sim-form consultation" onSubmit={saveCorrection} noValidate>
-        <p>Corregí tus datos. El asesor va a ver los nuevos en tu consulta por el {lot.name}.</p>
+        <p>{t.consultation.correctIntro(lot.name)}</p>
         <ContactFields contact={draft} onChange={setDraft} />
         {fieldError && <p className="consultation__error" role="alert">{fieldError}</p>}
-        <Button type="submit" size="lg" className="consultation__action">Guardar cambios</Button>
-        <button type="button" className="sim-link" onClick={() => { setDraft(null); setFieldError(''); }}>Cancelar</button>
+        <Button type="submit" size="lg" className="consultation__action">{t.consultation.save}</Button>
+        <button type="button" className="sim-link" onClick={() => { setDraft(null); setFieldError(''); }}>{t.consultation.cancel}</button>
       </form>
     );
   }
@@ -171,37 +172,35 @@ export default function Consultation({
     const changeError = [update.error, undo.error].find((error) => error && error.status !== 409);
     // A correction that went through (or is going) gets its own title instead of "ya consultaste".
     const corrected = notice === 'updated' && !changeError;
-    let title = 'Ya consultaste por este lote';
-    if (justSent) title = 'Consulta enviada';
-    else if (corrected) title = 'Datos actualizados';
+    let title = t.consultation.alreadySent;
+    if (justSent) title = t.consultation.sent;
+    else if (corrected) title = t.consultation.updated;
     return (
       <div className={`consultation__done${justSent ? ' is-sent' : ''}`} aria-live="polite">
         <SentBadge />
         <h3>{title}</h3>
         <p>
-          {!justSent && !corrected && sentEntry && `La enviaste el ${formatDayMonth(new Date(sentEntry.sentAt))}. `}
-          Un asesor te va a contactar al {entry.phone.trim()} con la disponibilidad del {lot.name}.
+          {!justSent && !corrected && sentEntry && t.consultation.sentOn(formatDayMonth(new Date(sentEntry.sentAt)))}
+          {t.consultation.willContact(entry.phone.trim(), lot.name)}
         </p>
-        {sentEntry?.locked && <p className="consultation__hint">Un asesor ya está atendiendo tu consulta. Para cambiar algo, escribile.</p>}
+        {sentEntry?.locked && <p className="consultation__hint">{t.consultation.locked}</p>}
         {editable && (
           <>
-            <p className="consultation__hint">
-              {corrected ? 'Podés volver a cambiarlos' : '¿Algún dato está mal? Podés corregirlo'} o deshacer la consulta mientras ningún asesor la tome.
-            </p>
+            <p className="consultation__hint">{t.consultation.changeHint(corrected)}</p>
             <div className="consultation__changes">
               <button type="button" className="sim-link" disabled={busy}
                 onClick={() => setDraft({ name: sentEntry.name, phone: sentEntry.phone })}>
-                <Pencil aria-hidden="true" />Corregir datos
+                <Pencil aria-hidden="true" />{t.consultation.correct}
               </button>
               <button type="button" className="sim-link" disabled={busy} onClick={undoConsultation}>
-                <Undo2 aria-hidden="true" />Deshacer consulta
+                <Undo2 aria-hidden="true" />{t.consultation.undo}
               </button>
             </div>
           </>
         )}
         {changeError && <p className="consultation__error" role="alert">{changeError.message}</p>}
-        {phone && <WhatsAppButton phone={phone} message={message}>También escribir por WhatsApp</WhatsAppButton>}
-        <button type="button" className="sim-link" onClick={onClose}>Cerrar</button>
+        {phone && <WhatsAppButton phone={phone} message={message}>{t.consultation.alsoWhatsapp}</WhatsAppButton>}
+        <button type="button" className="sim-link" onClick={onClose}>{t.close}</button>
       </div>
     );
   }
@@ -209,9 +208,9 @@ export default function Consultation({
   if (isLotGone(consultation.error)) {
     return (
       <div className="consultation__done" aria-live="polite">
-        <h3>Este lote ya no está disponible</h3>
-        <p>Dejó de estar a la venta mientras lo mirabas. Actualizamos los lotes para que veas los que siguen disponibles.</p>
-        <Button size="lg" className="consultation__action" onClick={onClose}>Ver otros lotes</Button>
+        <h3>{t.consultation.gone}</h3>
+        <p>{t.consultation.goneText}</p>
+        <Button size="lg" className="consultation__action" onClick={onClose}>{t.consultation.otherLots}</Button>
       </div>
     );
   }
@@ -221,10 +220,10 @@ export default function Consultation({
     if (!phone) return <CopyMessage message={message} />;
     return (
       <>
-        <p>Te abrimos WhatsApp con este mensaje para el asesor:</p>
+        <p>{t.consultation.whatsappIntro}</p>
         <blockquote className="consultation__message">{message}</blockquote>
-        <WhatsAppButton phone={phone} message={message}>Abrir WhatsApp</WhatsAppButton>
-        <button type="button" className="sim-link" onClick={onBack}>Volver al detalle</button>
+        <WhatsAppButton phone={phone} message={message}>{t.consultation.openWhatsapp}</WhatsAppButton>
+        <button type="button" className="sim-link" onClick={onBack}>{t.consultation.back}</button>
       </>
     );
   }
@@ -252,17 +251,17 @@ export default function Consultation({
     return (
       <div className="consultation__done is-undone" aria-live="polite">
         <UndoneBadge />
-        <h3>Consulta deshecha</h3>
-        <p>Se la sacamos al asesor: no te va a contactar por el {lot.name}.</p>
-        <p className="consultation__hint">Si fue sin querer, volvé a enviarla con los mismos datos.</p>
+        <h3>{t.consultation.undone}</h3>
+        <p>{t.consultation.undoneText(lot.name)}</p>
+        <p className="consultation__hint">{t.consultation.undoneHint}</p>
         {consultation.error && <p className="consultation__error" role="alert">{consultation.error.message}</p>}
         <Button size="lg" className="consultation__action" onClick={send}
           disabled={consultation.isPending} aria-busy={consultation.isPending}>
           {consultation.isPending && <span className="consultation__spinner" aria-hidden="true" />}
-          {consultation.isPending ? 'Enviando consulta' : 'Volver a enviarla'}
+          {consultation.isPending ? t.consultation.sending : t.consultation.resend}
         </Button>
-        <button type="button" className="sim-link" disabled={consultation.isPending} onClick={() => setNotice(null)}>Enviar con otros datos</button>
-        <button type="button" className="sim-link" onClick={onClose}>Cerrar</button>
+        <button type="button" className="sim-link" disabled={consultation.isPending} onClick={() => setNotice(null)}>{t.consultation.otherDetails}</button>
+        <button type="button" className="sim-link" onClick={onClose}>{t.close}</button>
       </div>
     );
   }
@@ -270,19 +269,19 @@ export default function Consultation({
 
   return (
     <form className="sim-form consultation" onSubmit={handleSubmit} noValidate>
-      {notice === 'missing' && <p className="consultation__notice" role="status">Ya no encontramos tu consulta. Si querés, mandala de nuevo.</p>}
-      <p>Dejanos tus datos y un asesor te contacta con la disponibilidad del {lot.name} y lo que simulaste.</p>
+      {notice === 'missing' && <p className="consultation__notice" role="status">{t.consultation.missing}</p>}
+      <p>{t.consultation.formIntro(lot.name)}</p>
       <ContactFields contact={contact} onChange={onContactChange} />
       {error && <p className="consultation__error" role="alert">{error}</p>}
       {/* Not Button's `loading`: its spinner needs plataforma-web's Loader.css, and it hides the label. */}
       <Button type="submit" size="lg" className="consultation__action" disabled={consultation.isPending} aria-busy={consultation.isPending}>
         {consultation.isPending && <span className="consultation__spinner" aria-hidden="true" />}
-        {consultation.isPending ? 'Enviando consulta' : consultation.isError ? 'Reintentar' : 'Enviar consulta'}
+        {consultation.isPending ? t.consultation.sending : consultation.isError ? t.consultation.retry : t.consultation.send}
       </Button>
       {phone && (
-        <a className="sim-link" href={whatsappUrl(phone, message)} target="_blank" rel="noopener noreferrer">Prefiero escribir por WhatsApp</a>
+        <a className="sim-link" href={whatsappUrl(phone, message)} target="_blank" rel="noopener noreferrer">{t.consultation.preferWhatsapp}</a>
       )}
-      <button type="button" className="sim-link" onClick={onBack}>Volver al detalle</button>
+      <button type="button" className="sim-link" onClick={onBack}>{t.consultation.back}</button>
     </form>
   );
 }

@@ -1,3 +1,5 @@
+import { LANG, t } from '../i18n.js';
+
 // Same split as the other apps: `npm run dev` hits production, `npm run dev:local` sets the env var to the local back.
 export const API_BASE = (import.meta.env.VITE_NOTRY_API_BASE || 'https://notry-back.vercel.app/api/v1').replace(/\/$/, '');
 export const VISOR_URL = (import.meta.env.VITE_NOTRY_VISOR_URL || 'https://notry-visor.vercel.app').replace(/\/$/, '');
@@ -47,7 +49,7 @@ function toProjectConfig(data) {
  * retries on 4xx. `fallbackMessage` is the copy when the back sends no readable detail or the
  * request never got an answer (offline): then the error has no `status`.
  */
-async function request(path, { fallbackMessage = 'No pudimos consultar el simulador.', headers, ...options } = {}) {
+async function request(path, { fallbackMessage = t.errors.load, headers, ...options } = {}) {
   let response;
   try {
     // Headers after the spread: a call passing its own (the consultation token) keeps the JSON type.
@@ -63,7 +65,8 @@ async function request(path, { fallbackMessage = 'No pudimos consultar el simula
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     // FastAPI validation errors (422) send `detail` as a list: only a string is readable copy.
-    const message = typeof data?.detail === 'string' ? data.detail : fallbackMessage;
+    // The back writes it in Spanish, so other languages get our own translated copy instead.
+    const message = LANG === 'es' && typeof data?.detail === 'string' ? data.detail : fallbackMessage;
     throw Object.assign(new Error(message), { status: response.status });
   }
   return data;
@@ -88,7 +91,7 @@ export async function fetchSimulatorConfigBySlug(slug, options) {
 export async function submitConsultation({ lotId, name, phone, simulation }) {
   return request('/public/pre-qualification', {
     method: 'POST',
-    fallbackMessage: 'No pudimos enviar tu consulta. Revisá tu conexión e intentá de nuevo.',
+    fallbackMessage: t.errors.send,
     body: JSON.stringify({
       lote_id: lotId,
       name,
@@ -111,7 +114,7 @@ export async function updateConsultation({ id, token, name, phone }) {
   return request(`/public/pre-qualification/${id}`, {
     method: 'PATCH',
     headers: { 'X-Consultation-Token': token },
-    fallbackMessage: 'No pudimos guardar los cambios. Revisá tu conexión e intentá de nuevo.',
+    fallbackMessage: t.errors.save,
     body: JSON.stringify({ name, phone }),
   });
 }
@@ -121,6 +124,6 @@ export async function deleteConsultation({ id, token }) {
   return request(`/public/pre-qualification/${id}`, {
     method: 'DELETE',
     headers: { 'X-Consultation-Token': token },
-    fallbackMessage: 'No pudimos deshacer la consulta. Revisá tu conexión e intentá de nuevo.',
+    fallbackMessage: t.errors.undo,
   });
 }

@@ -2,6 +2,7 @@
 // Lives in the side panel on desktop and inside the bottom sheet on phones (see App.jsx).
 import { Info, Minus, Plus, X } from 'lucide-react';
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
+import { LANG, LOCALE, t } from '../i18n.js';
 import { downPaymentCap, formatArs, formatUcb, formatUsd, maxLotPriceUsd, monthlyRange } from '../simulator.js';
 import MoneyInput from './MoneyInput.jsx';
 import MonthlySlider from './MonthlySlider.jsx';
@@ -9,7 +10,7 @@ import './BudgetPanel.css';
 
 // Each tap on − / + moves the down payment by half a million pesos.
 const DOWN_PAYMENT_STEP = 500_000;
-const formatPlain = (value) => value.toLocaleString('es-AR');
+const formatPlain = (value) => value.toLocaleString(LOCALE);
 
 /**
  * `selection` is the resolved one from useSimulatorState. `onClose` adds the phone sheet's title and X.
@@ -37,20 +38,21 @@ export default function BudgetPanel({ project, selection, dispatch, onShowRates,
     >
       {onClose && (
         <div className="budget__row">
-          <h1>Simulador de compra</h1>
-          <button type="button" className="sim-icon-button" aria-label="Cerrar" onClick={onClose}><X /></button>
+          <h1>{t.budget.title}</h1>
+          <button type="button" className="sim-icon-button" aria-label={t.close} onClick={onClose}><X /></button>
         </div>
       )}
 
       <div>
-        <label htmlFor="budget-monthly">Cuota máxima por mes</label>
+        <label htmlFor="budget-monthly">{t.budget.monthly}</label>
         <div className="budget__money">
-          $ <MoneyInput id="budget-monthly" className="budget__amount budget__monthly" value={monthlyArs} max={range.max} format={formatPlain} onChange={setMonthly} />
+          {/* "$" only in Spanish: elsewhere it reads as dollars, and the "ARS" after it says enough. */}
+          {LANG === 'es' && '$ '}<MoneyInput id="budget-monthly" className="budget__amount budget__monthly" value={monthlyArs} max={range.max} format={formatPlain} onChange={setMonthly} />
           <small>ARS</small>
         </div>
         <MonthlySlider
           className="budget__range"
-          aria-label="Cuota máxima en pesos"
+          aria-label={t.budget.monthlyAria}
           min={range.min}
           max={range.max}
           step={range.step}
@@ -61,20 +63,20 @@ export default function BudgetPanel({ project, selection, dispatch, onShowRates,
       </div>
 
       <div>
-        <div className="budget__row"><label htmlFor="budget-down">Anticipo</label><small>Opcional</small></div>
+        <div className="budget__row"><label htmlFor="budget-down">{t.budget.downPayment}</label><small>{t.budget.optional}</small></div>
         <div className="budget__stepper">
-          <button type="button" aria-label="Restar 500 mil pesos" disabled={!downPaymentArs} onClick={() => setDownPayment(downPaymentArs - DOWN_PAYMENT_STEP)}><Minus /></button>
+          <button type="button" aria-label={t.budget.less} disabled={!downPaymentArs} onClick={() => setDownPayment(downPaymentArs - DOWN_PAYMENT_STEP)}><Minus /></button>
           <MoneyInput id="budget-down" className="budget__amount" value={downPaymentArs} max={cap} format={formatArs} onChange={setDownPayment} />
-          <button type="button" aria-label="Sumar 500 mil pesos" disabled={downPaymentArs >= cap} onClick={() => setDownPayment(downPaymentArs + DOWN_PAYMENT_STEP)}><Plus /></button>
+          <button type="button" aria-label={t.budget.more} disabled={downPaymentArs >= cap} onClick={() => setDownPayment(downPaymentArs + DOWN_PAYMENT_STEP)}><Plus /></button>
         </div>
       </div>
 
       <fieldset className="budget__terms">
-        <legend>Plazo de financiación</legend>
+        <legend>{t.budget.term}</legend>
         <div>
           {project.plans.map((item) => (
             <button key={item.id} type="button" aria-pressed={item.id === planId} onClick={() => dispatch({ type: 'setPlan', planId: item.id })}>
-              {item.years} años<small>{item.installments} cuotas</small>
+              {t.budget.years(item.years)}<small>{t.budget.installments(item.installments)}</small>
             </button>
           ))}
         </div>
@@ -83,11 +85,11 @@ export default function BudgetPanel({ project, selection, dispatch, onShowRates,
       {plan && (
         <div className="budget__note">
           <div className="budget__row">
-            <span className="budget__label">Precio máximo del lote</span>
-            <button type="button" className="sim-icon-button" aria-label="Ver valores de referencia" onClick={onShowRates}><Info /></button>
+            <span className="budget__label">{t.budget.maxPrice}</span>
+            <button type="button" className="sim-icon-button" aria-label={t.budget.rates} onClick={onShowRates}><Info /></button>
           </div>
           <strong>{formatUsd(maxLotPriceUsd(project, selection))}</strong>
-          <p>Anticipo + {plan.installments} cuotas de hasta <b>{formatUcb(monthlyArs / project.cementRateArs)} UCB</b>. El valor en pesos varía con el cemento.</p>
+          <p>{t.budget.noteBefore(plan.installments)}<b>{formatUcb(monthlyArs / project.cementRateArs)} UCB</b>{t.budget.noteAfter}</p>
         </div>
       )}
 

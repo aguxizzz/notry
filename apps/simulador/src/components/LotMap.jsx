@@ -3,6 +3,7 @@
 // and glides between stages; App decides which lots and which stage.
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useElementSize } from '../hooks/useElementSize.js';
+import { t } from '../i18n.js';
 import { fitPlane, labelsFitAmounts, photoCrop, planeMatrix, tweenCrop, tweenPlane, unionBounds } from '../planLayout.js';
 import { formatInstallment } from '../simulator.js';
 import './LotMap.css';
@@ -196,7 +197,7 @@ function LotMap({ image, lots, stage, selectedId, onSelect, landscape, focus, fi
 
   return (
     <div ref={ref} className="lot-map" inert={inactive}>
-      {plane && <canvas ref={canvasRef} className="lot-map__photo" role="img" aria-label="Plano del loteo" />}
+      {plane && <canvas ref={canvasRef} className="lot-map__photo" role="img" aria-label={t.app.map} />}
       {plane && (
         <div ref={planeRef} className={`lot-map__plane${compact ? ' is-compact' : ''}`}>
           <LotOverlay lots={lots} stage={stage} selectedId={selectedId} onSelect={onSelect} />

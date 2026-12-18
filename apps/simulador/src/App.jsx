@@ -21,6 +21,7 @@ import SimulatorGuide from './components/SimulatorGuide.jsx';
 import StageSwitch from './components/StageSwitch.jsx';
 import ViewSwitch from './components/ViewSwitch.jsx';
 import { useImageSize } from './hooks/useImageSize.js';
+import { LANG, t } from './i18n.js';
 import { useIntroOpen } from './hooks/useIntroOpen.js';
 import { PHONE_QUERY, useMediaQuery } from './hooks/useMediaQuery.js';
 import { useSentConsultations } from './hooks/useSentConsultations.js';
@@ -73,7 +74,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const { sent, markSent, replaceSent } = useSentConsultations(project?.id ?? null);
   const configurationError = hasProjectIdentity
     ? configQuery.error?.message ?? null
-    : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.';
+    : t.app.noProject;
   // isPending also covers the automatic retries: the error screen only shows after the last one.
   const isLoadingConfiguration = hasProjectIdentity && configQuery.isPending;
 
@@ -125,18 +126,18 @@ function Simulator({ projectSlug, onFrameStatus }) {
   }, [isLoadingConfiguration, project, configurationError, onFrameStatus]);
 
   if (isLoadingConfiguration) {
-    return <StatusScreen title="Preparando simulador…">Estamos consultando la configuración comercial del proyecto.</StatusScreen>;
+    return <StatusScreen title={t.app.loading[0]}>{t.app.loading[1]}</StatusScreen>;
   }
 
   // A failed background refetch keeps the last config: only a first load without data is an error.
   if (!project) {
-    return <StatusScreen title="No pudimos iniciar el simulador." icon={<Info />}>{configurationError || 'El proyecto no está disponible.'}</StatusScreen>;
+    return <StatusScreen title={t.app.failed} icon={<Info />}>{configurationError || t.app.unavailable}</StatusScreen>;
   }
 
   const panelProps = { project, selection, dispatch, onShowRates: () => setHelpOpen(true) };
   // Shared by the intro and the simulator: the budget's (i) button opens it from both.
   const helpDialog = (
-    <Dialog title="Cómo funciona" open={helpOpen} onClose={() => setHelpOpen(false)}>
+    <Dialog title={t.header.help} open={helpOpen} onClose={() => setHelpOpen(false)}>
       <HowItWorks project={project} />
     </Dialog>
   );
@@ -170,7 +171,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
     }, '*');
 
     if (!project.viewerLoteoId) return;
-    const url = visorLotUrl({ visorUrl: VISOR_URL, apiBase: API_BASE, loteoId: project.viewerLoteoId, lotId, recommendedIds: eligibleLotIds });
+    const url = visorLotUrl({ visorUrl: VISOR_URL, apiBase: API_BASE, loteoId: project.viewerLoteoId, lotId, recommendedIds: eligibleLotIds, lang: LANG });
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
@@ -199,9 +200,9 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const hasStages = showMap && stages.length > 0;
   // What the sheet's button leads back to: the filtered list in list view, the plan otherwise.
   const shown = view === 'lista' ? listed.length : count;
-  let applyLabel = 'Ver ajuste sugerido';
-  if (shown) applyLabel = `Ver ${shown} ${shown === 1 ? 'lote' : 'lotes'}`;
-  else if (count) applyLabel = 'Revisar filtros';
+  let applyLabel = t.app.suggested;
+  if (shown) applyLabel = t.app.showLots(shown);
+  else if (count) applyLabel = t.app.reviewFilters;
 
   const applyMonthly = (value) => dispatch({ type: 'setMonthly', value });
   const locate = (lotId) => {
@@ -224,7 +225,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
     });
   };
   const detailLot = detail?.terms.lot;
-  const monthlyLabel = monthlyArs ? `${formatArs(monthlyArs)} / mes` : 'Sin cuota';
+  const monthlyLabel = monthlyArs ? t.app.monthly(formatArs(monthlyArs)) : t.app.noMonthly;
 
   return (
     <div className="sim-app">
@@ -233,20 +234,20 @@ function Simulator({ projectSlug, onFrameStatus }) {
         {isPhone ? (
           <>
             <button type="button" className="sim-budget-toggle primary-button" onClick={() => setBudgetOpen(true)}>
-              <b><SlidersHorizontal aria-hidden="true" />Ajustar presupuesto</b>
+              <b><SlidersHorizontal aria-hidden="true" />{t.app.adjustBudget}</b>
               <span>{monthlyLabel}</span>
             </button>
-            <Dialog variant="sheet" label="Ajustar presupuesto" open={budgetOpen} onClose={() => setBudgetOpen(false)}>
+            <Dialog variant="sheet" label={t.app.adjustBudget} open={budgetOpen} onClose={() => setBudgetOpen(false)}>
               <BudgetPanel {...panelProps} onClose={() => setBudgetOpen(false)} onApply={() => setBudgetOpen(false)} applyLabel={applyLabel} />
             </Dialog>
           </>
         ) : (
-          <aside className="sim-aside" aria-label="Simulador de compra">
+          <aside className="sim-aside" aria-label={t.budget.title}>
             {/* Keep the trigger mounted and anchored above the form in both states. */}
             <div className="view-switch">
               <button type="button" aria-expanded={panelOpen} aria-controls="desktop-budget"
                 onClick={() => setPanelOpen(!panelOpen)}>
-                <SlidersHorizontal aria-hidden="true" />Presupuesto
+                <SlidersHorizontal aria-hidden="true" />{t.app.budget}
                 <ChevronDown aria-hidden="true" />
               </button>
             </div>
@@ -256,7 +257,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
           </aside>
         )}
 
-        <section className={`sim-results${view === 'lista' ? ' is-listing' : ''}`} aria-label="Lotes">
+        <section className={`sim-results${view === 'lista' ? ' is-listing' : ''}`} aria-label={t.app.lots}>
           <div className="sim-toolbar">
             {/* One slot left of Plano / Lista: the stage picker on the plan, Filtros on the list. */}
             {(hasStages || canFilter) && (
@@ -308,9 +309,9 @@ function Simulator({ projectSlug, onFrameStatus }) {
           )}
           {showMap && emptyStage && (
             <div className="sim-stage-empty" inert={view === 'lista'}>
-              <p>Ningún lote de {stage} entra en tu presupuesto.</p>
+              <p>{t.app.stageEmpty(stage)}</p>
               <button type="button" className="sim-link" onClick={() => dispatch({ type: 'setStage', stage: emptyStage })}>
-                Ver {emptyStage} ({stageCounts.get(emptyStage)})
+                {t.app.seeStage(emptyStage, stageCounts.get(emptyStage))}
               </button>
             </div>
           )}
@@ -377,7 +378,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
         )}
       </Dialog>
       {helpDialog}
-      <Dialog title="Filtrar lista" open={filtersOpen} onClose={() => setFiltersOpen(false)}>
+      <Dialog title={t.app.filterList} open={filtersOpen} onClose={() => setFiltersOpen(false)}>
         {/* Mounted only while open, so a draft closed without applying starts over next time. */}
         {filtersOpen && (
           <LotFilters

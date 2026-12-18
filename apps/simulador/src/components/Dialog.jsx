@@ -2,6 +2,7 @@
 // page behind inert and gives focus back on close. Used for the budget sheet and the modals.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { t } from '../i18n.js';
 import './Dialog.css';
 
 /**
@@ -38,7 +39,7 @@ export default function Dialog({ open, onClose, title, label = title, variant, s
         {title && (
           <div className="sim-dialog__head">
             <h2>{title}</h2>
-            <button type="button" className="sim-icon-button" aria-label="Cerrar" onClick={() => ref.current.close()}><X /></button>
+            <button type="button" className="sim-icon-button" aria-label={t.close} onClick={() => ref.current.close()}><X /></button>
           </div>
         )}
         {children}

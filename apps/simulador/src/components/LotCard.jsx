@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
+import { t } from '../i18n.js';
 import { formatArs, formatInstallment, formatUcb, formatUsd, lotFacts } from '../simulator.js';
 import './LotCard.css';
 
@@ -31,14 +32,14 @@ export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, o
 
   const outOfBudget = suggestedArs != null;
   let note;
-  if (outOfBudget) note = `Faltan ${formatArs(suggestedArs - monthlyArs)} / mes`;
+  if (outOfBudget) note = t.card.short(formatArs(suggestedArs - monthlyArs));
   // A cash purchase has no monthly UCB: the lot's price says more.
-  else note = lot.installmentArs ? `${formatUcb(lot.installmentUcb)} UCB / mes` : formatUsd(lot.listPriceUsd);
+  else note = lot.installmentArs ? t.ucbPerMonth(formatUcb(lot.installmentUcb)) : formatUsd(lot.listPriceUsd);
 
   return (
     <div ref={ref} className="lot-card" aria-live="polite" inert={inactive}>
       <div className="lot-card__info">
-        <span className="lot-card__eyebrow">{outOfBudget ? 'El más cercano a tu cuota' : 'Lote elegido'}</span>
+        <span className="lot-card__eyebrow">{outOfBudget ? t.card.closest : t.card.chosen}</span>
         <strong>{lot.name}</strong>
         <small>{lotFacts(lot)}</small>
       </div>
@@ -48,11 +49,11 @@ export default function LotCard({ lot, monthlyArs, suggestedArs, onUseMonthly, o
       </div>
       {outOfBudget ? (
         <Button className="lot-card__action" onClick={() => onUseMonthly(suggestedArs)}>
-          Usar {formatArs(suggestedArs)} por mes
+          {t.card.useMonthly(formatArs(suggestedArs))}
         </Button>
       ) : onOpen && (
         <Button className="lot-card__action lot-card__open" onClick={onOpen}>
-          Ver detalle <ArrowRight aria-hidden="true" />
+          {t.card.detail} <ArrowRight aria-hidden="true" />
         </Button>
       )}
     </div>

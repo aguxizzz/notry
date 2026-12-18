@@ -2,17 +2,20 @@
 // project config and the buyer's choices. No React and no window, so node --test runs it.
 import { fmtArea } from '../../visor/src/lotData.js';
 import { manzanaCode } from '../../visor/src/loteLabels.js';
+import { LANG, LOCALE, t } from './i18n.js';
 
+// es-AR writes "$ 1.234" for pesos and "US$ 12.000" for dollars, which reads right in Argentina.
+// Elsewhere "$" means dollars (and en-US writes USD as a bare "$"), so the codes go instead: "ARS 1,234".
+const currencyDisplay = LANG === 'es' ? 'symbol' : 'code';
 // Share the formatters across all lots. The map and list can show hundreds of amounts at once.
-const arsFormatter = new Intl.NumberFormat('es-AR', {
-  style: 'currency', currency: 'ARS', maximumFractionDigits: 0,
+const arsFormatter = new Intl.NumberFormat(LOCALE, {
+  style: 'currency', currency: 'ARS', currencyDisplay, maximumFractionDigits: 0,
 });
-const ucbFormatter = new Intl.NumberFormat('es-AR', {
+const ucbFormatter = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 1, minimumFractionDigits: 0,
 });
-// es-AR writes "US$ 12.000": a bare "$12,000" reads as pesos next to the ARS installments.
-const usdFormatter = new Intl.NumberFormat('es-AR', {
-  style: 'currency', currency: 'USD', maximumFractionDigits: 0,
+const usdFormatter = new Intl.NumberFormat(LOCALE, {
+  style: 'currency', currency: 'USD', currencyDisplay, maximumFractionDigits: 0,
 });
 
 export function formatArs(value) {
@@ -29,16 +32,16 @@ export function formatUsd(value) {
 
 /** A candidate's installment in today's pesos, or "Contado" when the down payment covers the lot. */
 export function formatInstallment(lot) {
-  return lot.installmentArs ? formatArs(lot.installmentArs) : 'Contado';
+  return lot.installmentArs ? formatArs(lot.installmentArs) : t.cash;
 }
 
 /** "15 de diciembre": when a consultation was sent. */
 export function formatDayMonth(date) {
-  return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' }).format(date);
+  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' }).format(date);
 }
 
 export function formatMonthYear(date) {
-  const text = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(date);
+  const text = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' }).format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -120,7 +123,7 @@ export function cheapestOption(project, { downPaymentArs, planId }) {
  */
 export function lotFacts(lot) {
   const block = manzanaCode(lot.manzana);
-  return [lot.sector, block ? `Mz. ${block}` : null, lot.area != null ? fmtArea(lot.area) : null].filter(Boolean).join(' · ');
+  return [lot.sector, block ? t.block(block) : null, lot.area != null ? fmtArea(lot.area) : null].filter(Boolean).join(' · ');
 }
 
 // Round steps for the filter thresholds, so options read "650 m²" or "US$ 25.000", not 643,2.
@@ -204,21 +207,23 @@ export function consultationMessage(project, lot, { downPaymentArs, plan }) {
   const { appliedArs } = lotBreakdown(project, lot, downPaymentArs);
   const place = [lot.sector, project.name].filter(Boolean).join(', ');
   const area = lot.area ? ` (${lot.area} m²)` : '';
-  const payment = lot.installmentUcb
-    ? `un anticipo de ${formatArs(appliedArs)} y ${plan.installments} cuotas de ${formatUcb(lot.installmentUcb)} UCB (${formatArs(lot.installmentArs)} a valores de hoy)`
-    : `un pago de contado por ${formatArs(appliedArs)}`;
-  return `Hola, me interesa el ${lot.name} de ${place}${area}. Simulé ${payment}. ¿Me confirmarían disponibilidad y condiciones?`;
+  // `cash` set means a cash purchase; the installment parts are left out of the sentence then.
+  return t.consultation.message(lot.installmentUcb
+    ? { lot: lot.name, place, area, down: formatArs(appliedArs), installments: plan.installments, ucb: formatUcb(lot.installmentUcb), today: formatArs(lot.installmentArs) }
+    : { lot: lot.name, place, area, cash: formatArs(appliedArs) });
 }
 
 /**
  * Link to the 360 viewer that opens on `lotId`, with the rest of the lots in budget
  * highlighted (?recommended=). The viewer picks the stage that holds the lot.
  */
-export function visorLotUrl({ visorUrl, apiBase, loteoId, lotId, recommendedIds = [] }) {
+export function visorLotUrl({ visorUrl, apiBase, loteoId, lotId, recommendedIds = [], lang = 'es' }) {
   const url = new URL(`${visorUrl}/`);
   // The whole group (every stage), not one loteo: the lot may live in any of them.
   url.searchParams.set('data', `${apiBase}/loteos/${loteoId}/group_visor_data`);
   url.searchParams.set('lote', lotId);
   if (recommendedIds.length) url.searchParams.set('recommended', recommendedIds.join(','));
+  // The buyer keeps their language in the visor. Spanish is its default, so it needs no param.
+  if (lang !== 'es') url.searchParams.set('lang', lang);
   return url.toString();
 }
