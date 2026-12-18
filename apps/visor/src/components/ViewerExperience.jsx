@@ -225,6 +225,8 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
     hideContactForm: group.hideContactForm,
     origin: VISIT_ORIGIN,
     loteoId: currentStage?.id,
+    // Missing in old single-stage data: treat it as on sale.
+    launched: currentStage?.launched !== false,
     showcase: IS_SHOWCASE,
   };
 

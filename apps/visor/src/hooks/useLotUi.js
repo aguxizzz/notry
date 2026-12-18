@@ -86,6 +86,7 @@ export function useLotUi({
   hideContactForm,
   origin,
   loteoId,
+  launched = true,
   showcase = false,
 }) {
   const browser = useLotBrowser({ annotations, labels, loteoId, onFilterChange });
@@ -108,6 +109,8 @@ export function useLotUi({
     services,
     contact: { whatsappPhone, hideContactForm, origin, loteoId, showcase },
     showPrice: Boolean(project?.show_price),
+    // false: the stage is "Próximamente", so the ficha drops price and inquiry.
+    launched,
     onSelect: onSelectLot,
     onHover: onHoverLot,
     form,

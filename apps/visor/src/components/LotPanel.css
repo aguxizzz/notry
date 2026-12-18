@@ -83,6 +83,8 @@ html.lp-on.lp-collapsed .lp { transform: translateX(calc(-100% - 24px)); }
 .lp-seg button:hover { color: var(--lp-ink); }
 .lp-seg button:disabled { cursor: progress; opacity: 0.6; }
 .lp-seg button[aria-pressed='true'] { background: #fff; color: var(--lp-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); opacity: 1; }
+/* "Próximamente" next to a stage that isn't on sale yet: small and quiet so the segment keeps its height. */
+.lp-seg-soon { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.06); font-size: 10.5px; font-weight: 600; color: var(--lp-ink-2); vertical-align: 1px; }
 
 .lp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--lp-line); }
 .lp-tabs button { border: 0; background: none; padding: 10px 4px 11px; margin-right: 12px; margin-bottom: -1px; font-size: 14px; font-weight: 500; color: var(--lp-muted); border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 6px; }

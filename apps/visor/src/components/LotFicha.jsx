@@ -39,7 +39,7 @@ function Gallery({ images, title }) {
  * volver (`onBack`, `backLabel`) y, en celular, `onClose`. Se monta con
  * `key` del lote: cada lote arranca con su estado limpio.
  */
-export function LotFicha({ ann, browser, services, contact, showPrice, onSelect, onHover, form, onBack, backLabel, onClose }) {
+export function LotFicha({ ann, browser, services, contact, showPrice, launched = true, onSelect, onHover, form, onBack, backLabel, onClose }) {
   const { labelOf, visibleLots, lots: allLots, filtersActive, clearFilters } = browser;
   const { whatsappPhone, hideContactForm, origin, loteoId, showcase } = contact;
   const { showForm, setShowForm, submitStatus, setSubmitStatus, resetForm } = form;
@@ -87,7 +87,8 @@ export function LotFicha({ ann, browser, services, contact, showPrice, onSelect,
     area != null && [t.ficha.area, fmtArea(area)],
     medidas && [t.ficha.measures, medidas],
     ann.orientation && [t.ficha.orientation, ann.orientation],
-    [t.ficha.price, showPrice && ann.price ? formatPrice(ann.price) : null],
+    // Etapa no lanzada: el precio no se muestra aunque el proyecto lo tenga activado.
+    [t.ficha.price, !launched ? t.panel.comingSoon : showPrice && ann.price ? formatPrice(ann.price) : null],
   ].filter(Boolean);
 
   return (
@@ -131,7 +132,23 @@ export function LotFicha({ ann, browser, services, contact, showPrice, onSelect,
         </div>
       )}
 
-      {status === 'available' ? (
+      {!launched ? (
+        // Etapa no lanzada: ni consulta ni lotes parecidos (tampoco están a la venta), solo el aviso.
+        <div className="lp-ficha-alt">
+          <p className="lp-alt-note">{t.ficha.notLaunched}</p>
+          {whatsappPhone && (
+            <WhatsAppLink
+              className="lp-btn lp-btn--ghost lp-btn--block"
+              phone={whatsappPhone}
+              text={t.whatsapp.launch(title, shareUrl(ann))}
+              loteoId={loteoId}
+              track={waTrack}
+            >
+              <Ico d={I.bell} />{t.ficha.notifyLaunch}
+            </WhatsAppLink>
+          )}
+        </div>
+      ) : status === 'available' ? (
         <div className="lp-ficha-cta">
           {!hideContactForm && (alreadySubmitted ? (
             <p className="lp-note lp-note--ok">{t.ficha.alreadySent}</p>

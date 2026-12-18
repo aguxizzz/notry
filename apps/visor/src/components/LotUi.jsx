@@ -93,11 +93,15 @@ export function LanguageSwitch({ className = '' }) {
   );
 }
 
+// A stage that isn't on sale yet stays selectable (its lots can be browsed) but carries a "coming soon" tag.
 export function StageSwitch({ stages, currentStageId, busy, onSelect, className = '' }) {
   return (
     <div className={`lp-seg ${className}`} role="group" aria-label={t.panel.stage}>
       {stages.map((s) => (
-        <button key={s.id} type="button" disabled={busy} aria-pressed={s.id === currentStageId} onClick={() => onSelect(s.id)}>{s.name}</button>
+        <button key={s.id} type="button" disabled={busy} aria-pressed={s.id === currentStageId} onClick={() => onSelect(s.id)}>
+          {s.name}
+          {s.launched === false && <small className="lp-seg-soon">{t.panel.comingSoon}</small>}
+        </button>
       ))}
     </div>
   );
