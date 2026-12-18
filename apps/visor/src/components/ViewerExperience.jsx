@@ -18,6 +18,7 @@ import { usePanelLayout, getLotPanelInsets, expandPanel, togglePanelCollapsed } 
 import { useRecommendedLots } from '../hooks/useRecommendedLots.js';
 import { useOnboarding } from '../hooks/useOnboarding.js';
 import { useCompass } from '../hooks/useCompass.js';
+import { t } from '../i18n.js';
 import { detectOrigin } from '../analytics.js';
 import { IS_SHOWCASE, DEV_LOADING_GALLERY } from '../urlParams.js';
 import './ViewerExperience.css';
@@ -191,7 +192,7 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
     return (
       <div className="viewer-load-error" role="alert">
         <p>{loadError}</p>
-        <button type="button" onClick={retry}>Reintentar</button>
+        <button type="button" onClick={retry}>{t.retry}</button>
       </div>
     );
   }
@@ -255,10 +256,10 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
           className={`recommended-filter-toggle${nav.stages.length > 1 ? ' recommended-filter-toggle--above-switcher' : ''}`}
           onClick={toggleFocusMode}
           aria-pressed={focusMode}
-          title={focusMode ? 'Mostrar todos los lotes' : 'Mostrar solo los recomendados'}
+          title={focusMode ? t.recommended.showAllHint : t.recommended.showOnlyHint}
         >
           <span className="recommended-filter-toggle__dot" />
-          {focusMode ? 'Ver todos los lotes' : 'Ver solo recomendados'}
+          {focusMode ? t.recommended.showAll : t.recommended.showOnly}
         </button>
       )}
 

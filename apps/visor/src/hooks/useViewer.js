@@ -6,6 +6,7 @@ import '@photo-sphere-viewer/markers-plugin/index.css';
 import { createLotOrbit } from '../lotOrbit.js';
 import { createPanoramaLotLayer, isPanoramaLotShape } from '../panoramaLotLayer.js';
 import { isPanoramaBadge } from '../panoramaBadgeLayer.js';
+import { t } from '../i18n.js';
 
 const NO_MARKERS = [];
 const NO_SURFACES = [];
@@ -282,7 +283,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
         callbacksRef.current.onStageError?.({
           stageId,
           code: 'stalled',
-          message: 'La descarga dejó de avanzar. Revisá la conexión e intentá nuevamente.',
+          message: t.errors.stalled,
         });
       }, STALL_TIMEOUT_MS);
     };
@@ -336,7 +337,7 @@ export function useViewer(handles, viewerData, { preloadCandidates = [], homePos
       callbacksRef.current.onStageError?.({
         stageId,
         code: 'load_failed',
-        message: 'No se pudo cargar esta etapa. Revisá la conexión e intentá nuevamente.',
+        message: t.errors.stage,
       });
       console.error('Visor: error cargando panorama', error);
     });

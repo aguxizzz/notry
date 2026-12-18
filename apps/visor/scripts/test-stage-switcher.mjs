@@ -48,7 +48,8 @@ async function waitForCommitted(page, name) {
 }
 
 async function testLatestSelectionWins(browser, images) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  // En español: los selectores buscan los textos del visor ("Etapa") y el idioma sale del navegador.
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce', locale: 'es-AR' });
   // Verifica que la GPU reciba el dibujo de las insignias, además de revisar el DOM.
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
@@ -134,7 +135,7 @@ async function testLatestSelectionWins(browser, images) {
 }
 
 async function testFailureKeepsPreviousAndRetryWorks(browser, images) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: 'es-AR' });
   const dataUrl = `${BASE_URL}/__tests/retry.json`;
   await fulfillGroup(page, dataUrl, [
     stage('a', 'Inicial', `${BASE_URL}/__tests/retry-a.jpg`, 'general'),

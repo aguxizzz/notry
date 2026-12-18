@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import DOMPurify from 'dompurify';
 import { POI_ICON_MARKERS } from '../icons/poiIcons';
+import { t } from '../i18n.js';
 import './PoiPanel.css';
 
 // Ficha de un punto de interés (los lotes tienen la suya en LotPanel/LotFloat).
@@ -70,8 +71,8 @@ export function PoiPanel({ poi, onClose, onGoToStage }) {
               <span id="info-panel-lot-title">{shown?.title}</span>
             </div>
             <div id="info-panel-header-right">
-              <button type="button" id="info-panel-close" aria-label="Cerrar" onClick={onClose}>
-                <span className="sr-only">Cerrar</span>
+              <button type="button" id="info-panel-close" aria-label={t.close} onClick={onClose}>
+                <span className="sr-only">{t.close}</span>
                 <IconClose />
               </button>
             </div>
@@ -82,7 +83,7 @@ export function PoiPanel({ poi, onClose, onGoToStage }) {
               <div id="info-panel-view">
                 {isPhotoPoi ? (
                   <figure className="poi-photo-view">
-                    <img src={shown.image_url} alt={shown.title || 'Foto del lugar'} />
+                    <img src={shown.image_url} alt={shown.title || t.poi.photo} />
                   </figure>
                 ) : (
                   <>
@@ -95,7 +96,7 @@ export function PoiPanel({ poi, onClose, onGoToStage }) {
                         </div>
                       )}
                       <div className="poi-header-text">
-                        <span className="poi-label">Punto de interés</span>
+                        <span className="poi-label">{t.poi.label}</span>
                         {shown.icon_type && (
                           <span className="poi-type-tag">{shown.icon_type}</span>
                         )}
@@ -118,18 +119,18 @@ export function PoiPanel({ poi, onClose, onGoToStage }) {
                           onClick={() => onGoToStage(shown.target_loteo_id)}
                         >
                           <IconLink />
-                          {shown.target_stage_name ? `Ir a ${shown.target_stage_name}` : 'Ir a la etapa'}
+                          {shown.target_stage_name ? t.poi.goTo(shown.target_stage_name) : t.poi.goToStage}
                         </button>
                       </div>
                     ) : shown.link_url ? (
                       <div id="info-actions">
                         <a href={shown.link_url} target="_self" className="poi-link-btn">
                           <IconLink />
-                          Visitar enlace
+                          {t.poi.link}
                         </a>
                       </div>
                     ) : !shown.content ? (
-                      <div className="poi-empty-state">Sin información adicional.</div>
+                      <div className="poi-empty-state">{t.poi.empty}</div>
                     ) : null}
                   </>
                 )}

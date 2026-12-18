@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   getBrandingSlugsFromPath, fetchProjectBranding, fetchViewerData, normalizeToGroup, normalizeLoadingGallery,
 } from '../viewerData.js';
+import { LANG, t } from '../i18n.js';
 
 /**
  * Carga el grupo de etapas del visor (group_visor_data) y, en paralelo, el
@@ -35,7 +36,10 @@ export function useViewerGroup() {
         if (!cancelled) setResult((prev) => ({ ...prev, group: data ? normalizeToGroup(data) : prev.group, loading: false }));
       })
       .catch((err) => {
-        if (!cancelled) setResult((prev) => ({ ...prev, loading: false, error: err.message || 'No se pudo cargar el visor.' }));
+        // El detalle técnico ("La URL devolvió 404") está en español y le sirve al
+        // que configura el visor; en otro idioma el comprador ve el aviso genérico.
+        const message = LANG === 'es' ? err.message || t.errors.load : t.errors.load;
+        if (!cancelled) setResult((prev) => ({ ...prev, loading: false, error: message }));
       });
     return () => { cancelled = true; };
   }, [attempt]);

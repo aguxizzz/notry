@@ -2,6 +2,7 @@ import { buildNormalizedBorders } from './normalizeLotBorders.js';
 import { POI_ICON_MARKERS } from './icons/poiIcons.js';
 import { annId, annStatus, annPoints, STATUS_COLORS, STATUS_FILL_COLORS, STATUS_FILL_FALLBACK } from './lotData.js';
 import { polygonLabelPoint } from './map3d/amenities.js';
+import { t } from './i18n.js';
 import './markers.css';
 
 /**
@@ -155,7 +156,7 @@ export function getLoteBadgeSvg(label, style = 'default', statusKey = null, useS
  * 'text' (callout sin foto: solo título).
  */
 function getPoiMarkerElement(title, stemHeight, variant, photoUrl, distanceText) {
-  const safeTitle = escapeHtml(title || (variant !== 'text' ? 'Ver foto' : 'Lugar'));
+  const safeTitle = escapeHtml(title || (variant !== 'text' ? t.poi.seePhoto : t.poi.place));
   const height = Math.max(40, Math.min(260, Number(stemHeight) || 96));
   const element = document.createElement('div');
   element.style.setProperty('--poi-callout-stem', `${height}px`);

@@ -45,7 +45,7 @@ describe('sizeBuckets', () => {
   it('corta por tercios redondeando a 10', () => {
     const lots = [300, 310, 320, 400, 410, 420, 500, 510, 520].map((a, i) => lot(i, a));
     const buckets = sizeBuckets(lots);
-    expect(buckets.map((b) => b.label)).toEqual(['Hasta 400 m²', '400–500 m²', 'Más de 500 m²']);
+    expect(buckets.map((b) => [b.min, b.max])).toEqual([[null, 400], [400, 500], [500, null]]);
     expect(buckets[0].test(400)).toBe(true);
     expect(buckets[1].test(401)).toBe(true);
   });

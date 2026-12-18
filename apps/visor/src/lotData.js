@@ -52,7 +52,9 @@ export const lotMedidas = (ann) => (ann.frente && ann.fondo ? `${ann.frente} × 
 const roundTo = (n, step) => Math.max(step, Math.round(n / step) * step);
 
 // Rangos de superficie por tercios de lo que hay en el loteo (no fijos: un
-// loteo de quintas y uno urbano no comparten cortes).
+// loteo de quintas y uno urbano no comparten cortes). Devuelve los cortes
+// (`min`/`max` en m², null en la punta abierta) y la etiqueta la arma la
+// pantalla en su idioma: el simulador importa este módulo sin los textos del visor.
 export function sizeBuckets(lots) {
   const areas = lots.map(lotArea).filter((n) => n != null).sort((a, b) => a - b);
   if (areas.length < 6) return null;
@@ -61,9 +63,9 @@ export function sizeBuckets(lots) {
   const q2 = roundTo(areas[Math.floor((areas.length * 2) / 3)], step);
   if (q2 <= q1) return null;
   return [
-    { id: 's', label: `Hasta ${q1} m²`, test: (a) => a <= q1 },
-    { id: 'm', label: `${q1}–${q2} m²`, test: (a) => a > q1 && a <= q2 },
-    { id: 'l', label: `Más de ${q2} m²`, test: (a) => a > q2 },
+    { id: 's', min: null, max: q1, test: (a) => a <= q1 },
+    { id: 'm', min: q1, max: q2, test: (a) => a > q1 && a <= q2 },
+    { id: 'l', min: q2, max: null, test: (a) => a > q2 },
   ];
 }
 

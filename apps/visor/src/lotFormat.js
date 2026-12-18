@@ -1,15 +1,18 @@
 // Formato de datos del lote y registro local de precalificaciones enviadas.
+import { LOCALE, t } from './i18n.js';
 
-export const STATUS_LABEL = { available: 'Disponible', reserved: 'Reservado', sold: 'Vendido', unavailable: 'No disponible' };
+// Etiqueta del estado en el idioma del visor (ver i18n.js).
+export const STATUS_LABEL = t.status;
 
 // Consulta general (no de un lote) por WhatsApp.
-export const projectWaText = (project, stageName) => `Hola, quiero más información sobre ${project?.name ?? stageName ?? 'el loteo'}.`;
+export const projectWaText = (project, stageName) => t.whatsapp.project(project?.name ?? stageName);
 
+// El "$" queda en todos los idiomas: el visor no sabe en qué moneda carga el precio cada proyecto.
 export const formatPrice = (price) => {
   if (!price) return '';
   const num = parseFloat(price);
   if (isNaN(num)) return price;
-  return `$${num.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+  return `$${num.toLocaleString(LOCALE, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 };
 
 const SUBMITTED_LOTS_KEY = 'notry_precal_submitted';

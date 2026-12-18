@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n.js';
 import './LoadingScreen.css';
 
 const SLIDE_MS = 4500;        // tiempo por foto
@@ -207,8 +208,8 @@ export function LoadingScreen({ logoUrl = null, progress = 0, gallery = [], done
           </div>
           <span className="vls-pill" role="progressbar" aria-valuenow={indeterminate ? undefined : pct} aria-valuemin={0} aria-valuemax={100}>
             <span className="vls-spinner" aria-hidden="true" />
-            <span className="vls-pill__label">Preparando recorrido 360° · </span>
-            <span className="vls-pill__label--short">Preparando 360° · </span>
+            <span className="vls-pill__label">{t.loading.pill} · </span>
+            <span className="vls-pill__label--short">{t.loading.pillShort} · </span>
             {pctLabel}
           </span>
           <div className={`vls-edge${indeterminate ? ' is-indet' : ''}`} aria-hidden="true">
@@ -243,8 +244,8 @@ export function LoadingScreen({ logoUrl = null, progress = 0, gallery = [], done
             strokeDashoffset={RING_LEN * (1 - pct / 100)}
           />
         </svg>
-        <b>Todavía estamos preparando el recorrido</b>
-        <span>{indeterminate ? 'Cargando…' : `${pct}% · en un momento entrás`}</span>
+        <b>{t.loading.title}</b>
+        <span>{indeterminate ? t.loading.indeterminate : t.loading.progress(pct)}</span>
       </div>
     </div>
   );

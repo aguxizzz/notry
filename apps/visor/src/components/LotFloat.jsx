@@ -7,8 +7,9 @@ import { projectWaText } from '../lotFormat.js';
 import { I } from '../icons/uiIcons.js';
 import {
   Ico, IconWhatsApp, WhatsAppLink, Brand, StageSwitch, ViewModeSwitch, LotTabs,
-  SearchField, LotesPane, CercaPane,
+  SearchField, LotesPane, CercaPane, LanguageSwitch,
 } from './LotUi.jsx';
+import { t } from '../i18n.js';
 
 // Coincide con el cierre de .lf-results en LotPanel.css.
 const RESULTS_CLOSE_MS = 400;
@@ -72,19 +73,20 @@ export function LotFloat(props) {
         <div className="lf-top-row">
           <Brand project={project} stageName={stageName} showStage={stages.length <= 1} />
           {stages.length > 1 && <StageSwitch className="lf-stages" stages={stages} currentStageId={currentStageId} busy={stageBusy} onSelect={onSelectStage} />}
+          <LanguageSwitch className="lf-lang" />
         </div>
         {viewModes.length > 1 && <ViewModeSwitch className="lf-modes" modes={viewModes} value={viewMode} onSelect={onSelectViewMode} withIcons />}
         {compass}
       </header>
 
-      {listOpen && <button type="button" className="lf-scrim" aria-label="Cerrar lista" tabIndex={-1} onClick={() => setListOpen(false)} />}
+      {listOpen && <button type="button" className="lf-scrim" aria-label={t.float.closeList} tabIndex={-1} onClick={() => setListOpen(false)} />}
 
       <div className="lf-dock">
-        <section id="lf-results" className="lf-results lf-glass" aria-label="Lotes y lugares" aria-hidden={!listOpen}>
+        <section id="lf-results" className="lf-results lf-glass" aria-label={t.float.results} aria-hidden={!listOpen}>
           {showResults && (
             <>
               <LotTabs className="lf-tabs" tab={tab} onTab={setTab} lotCount={visibleLots.length} poiCount={pois.length}>
-                <button type="button" className="lp-icon-btn lf-close" onClick={() => setListOpen(false)} aria-label="Cerrar lista"><Ico d={I.close} /></button>
+                <button type="button" className="lp-icon-btn lf-close" onClick={() => setListOpen(false)} aria-label={t.float.closeList}><Ico d={I.close} /></button>
               </LotTabs>
               <div ref={restoreResultsScroll} className="lf-pane" onScroll={(event) => {
                 // El panel que se achica puede ajustar el scroll durante el cierre.
@@ -105,7 +107,7 @@ export function LotFloat(props) {
             className="lf-count"
             aria-expanded={listOpen}
             aria-controls="lf-results"
-            aria-label={listOpen ? 'Cerrar lista de lotes' : `Ver lista de lotes (${shown} ${filtersActive ? 'resultados' : 'disponibles'})`}
+            aria-label={listOpen ? t.float.closeLotList : t.float.openLotList(shown, filtersActive)}
             onClick={() => setListOpen((v) => !v)}
           >
             <i className="lp-dot s-available" /><b>{shown}</b><Ico d={I.up} />
@@ -120,7 +122,7 @@ export function LotFloat(props) {
           text={projectWaText(project, stageName)}
           loteoId={loteoId}
           track={{ type: 'project' }}
-          aria-label="Consultar por WhatsApp"
+          aria-label={t.ficha.whatsapp}
         >
           <IconWhatsApp />
         </WhatsAppLink>
@@ -133,7 +135,7 @@ export function LotFloat(props) {
             key={selectedId}
             {...fichaProps}
             onBack={backToList}
-            backLabel="Ver lotes"
+            backLabel={t.float.seeLots}
             onClose={onCloseLot}
           />
         )}

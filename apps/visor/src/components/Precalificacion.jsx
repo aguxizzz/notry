@@ -4,6 +4,7 @@ import { API_BASE } from '../api/config.js';
 import { DRY_RUN } from '../urlParams.js';
 // Reglas de nombre y teléfono compartidas con la consulta del simulador.
 import { isValidPersonName, isValidPhone, normalizePersonNameInput, normalizePhoneInput } from '../contactFields.js';
+import { t } from '../i18n.js';
 import './Precalificacion.css';
 
 // Formulario de precalificación de la ficha del lote (LotPanel/LotFloat) y su
@@ -47,11 +48,11 @@ export function PrecalificacionForm({ lotDetail, onClose, origin, loteoId, submi
     e.preventDefault();
     if (lotDetail.estado !== 'available') { onClose(); return; }
     if (!isValidPersonName(nombre)) {
-      setFormError('Ingresá un nombre válido, sin números ni símbolos.');
+      setFormError(t.form.badName);
       return;
     }
     if (!isValidPhone(numero)) {
-      setFormError('Ingresá un teléfono válido de entre 7 y 15 dígitos.');
+      setFormError(t.form.badPhone);
       return;
     }
     setFormError('');
@@ -89,12 +90,12 @@ export function PrecalificacionForm({ lotDetail, onClose, origin, loteoId, submi
     <div className="info-panel-form">
       <div className="precal-form-inner" style={{ opacity: submitStatus !== 'idle' ? 0.35 : 1, pointerEvents: submitStatus === 'error' ? 'none' : 'auto', transition: 'opacity 0.2s' }}>
         <form onSubmit={handleSubmit} autoComplete="off">
-          <label htmlFor="precal-nombre">Nombre completo</label>
+          <label htmlFor="precal-nombre">{t.form.name}</label>
           <input
             type="text"
             id="precal-nombre"
             name="nombre"
-            placeholder="Ingrese su nombre completo"
+            placeholder={t.form.namePlaceholder}
             value={nombre}
             onChange={(e) => setNombre(normalizePersonNameInput(e.target.value))}
             onFocus={trackFirstInteraction}
@@ -103,12 +104,12 @@ export function PrecalificacionForm({ lotDetail, onClose, origin, loteoId, submi
             minLength={2}
             maxLength={255}
           />
-          <label htmlFor="precal-numero">Número de teléfono</label>
+          <label htmlFor="precal-numero">{t.form.phone}</label>
           <input
             type="tel"
             id="precal-numero"
             name="numero"
-            placeholder="Ingrese su número de teléfono"
+            placeholder={t.form.phonePlaceholder}
             value={numero}
             onChange={(e) => setNumero(normalizePhoneInput(e.target.value))}
             onFocus={trackFirstInteraction}
@@ -125,7 +126,7 @@ export function PrecalificacionForm({ lotDetail, onClose, origin, loteoId, submi
             </p>
           )}
           <button type="submit" className="btn-enviar" disabled={submitStatus !== 'idle'}>
-            {submitStatus === 'loading' ? 'Enviando...' : 'Enviar solicitud'}
+            {submitStatus === 'loading' ? t.form.sending : t.form.send}
           </button>
         </form>
       </div>
@@ -147,8 +148,8 @@ export function PrecalificacionOverlay({ submitStatus, setSubmitStatus, onClose 
               <circle className="precal-badge-arc" cx="22" cy="22" r="18" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="34 200" />
             </svg>
           </div>
-          <span className="precal-feedback-title">Enviando solicitud</span>
-          <span className="precal-feedback-detail">Estamos procesando tus datos, un momento.</span>
+          <span className="precal-feedback-title">{t.form.sendingTitle}</span>
+          <span className="precal-feedback-detail">{t.form.sendingDetail}</span>
         </div>
       )}
       {submitStatus === 'success' && (
@@ -158,9 +159,9 @@ export function PrecalificacionOverlay({ submitStatus, setSubmitStatus, onClose 
               <path className="precal-check" d="M6 12.5l4 4 8-9" />
             </svg>
           </div>
-          <span className="precal-feedback-title">Solicitud enviada</span>
-          <span className="precal-feedback-detail">Nos contactaremos a través de los datos proporcionados.</span>
-          <button type="button" className="btn-cerrar" onClick={onClose}>Cerrar</button>
+          <span className="precal-feedback-title">{t.form.sentTitle}</span>
+          <span className="precal-feedback-detail">{t.form.sentDetail}</span>
+          <button type="button" className="btn-cerrar" onClick={onClose}>{t.form.close}</button>
         </div>
       )}
       {submitStatus === 'error' && (
@@ -172,9 +173,9 @@ export function PrecalificacionOverlay({ submitStatus, setSubmitStatus, onClose 
               <circle cx="12" cy="16.3" r="1" fill="currentColor" stroke="none" />
             </svg>
           </div>
-          <span className="precal-feedback-title">No pudimos enviar tu solicitud</span>
-          <span className="precal-feedback-detail">Verificá tu conexión e intentá nuevamente.</span>
-          <button type="button" className="btn-retry" onClick={() => setSubmitStatus('idle')}>Reintentar</button>
+          <span className="precal-feedback-title">{t.form.errorTitle}</span>
+          <span className="precal-feedback-detail">{t.form.errorDetail}</span>
+          <button type="button" className="btn-retry" onClick={() => setSubmitStatus('idle')}>{t.form.retry}</button>
         </div>
       )}
     </div>

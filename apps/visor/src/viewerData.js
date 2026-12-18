@@ -2,6 +2,8 @@
 // puede testear solo (viewerData.test.js).
 
 import { API_BASE } from './api/config.js';
+import { t } from './i18n.js';
+import { localizeLotName } from './loteLabels.js';
 
 const API_URL = '/api/viewer/current';
 const DATA_URL_PARAM = 'data';
@@ -90,6 +92,18 @@ export async function fetchViewerData() {
   return null;
 }
 
+// El back nombra los lotes "Lote 12": fuera del español cambia la palabra y el
+// número queda ("Lot 12"). Los POIs no se tocan, son nombres propios.
+function localizeVisor(visor) {
+  if (!Array.isArray(visor?.annotations)) return visor;
+  return {
+    ...visor,
+    annotations: visor.annotations.map((ann) => (
+      ann.type === 'poi' || typeof ann.tooltip !== 'string' ? ann : { ...ann, tooltip: localizeLotName(ann.tooltip, t.lot) }
+    )),
+  };
+}
+
 // Normaliza la respuesta a un grupo de etapas. Soporta la forma nueva
 // (group_visor_data: { stages, entry_stage_id }) y la vieja (visor_data plano),
 // que se envuelve como un grupo de una sola etapa.
@@ -98,7 +112,7 @@ export function normalizeToGroup(data) {
     return {
       projectId: data.project_id ?? null,
       entryStageId: data.entry_stage_id ?? data.stages[0]?.id ?? null,
-      stages: data.stages,
+      stages: data.stages.map((stage) => ({ ...stage, visor: localizeVisor(stage.visor) })),
       project: data.project ?? null,
       loteoLogoUrl: data.loteo_logo_url ?? null,
       loadingGallery: normalizeLoadingGallery(data.loading_gallery),
@@ -110,7 +124,7 @@ export function normalizeToGroup(data) {
   return {
     projectId: null,
     entryStageId: 'single',
-    stages: [{ id: 'single', name: '', orden: 0, visor: data }],
+    stages: [{ id: 'single', name: '', orden: 0, visor: localizeVisor(data) }],
     project: null,
     loteoLogoUrl: null,
     loadingGallery: normalizeLoadingGallery(data?.loading_gallery),

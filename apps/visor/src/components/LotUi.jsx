@@ -1,4 +1,6 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useId, useRef } from 'react';
+// El mismo Select del design system que usa el selector de idioma del simulador.
+import Select from '../../../plataforma-web/src/ui/components/Select.jsx';
 import { SERVICE_DEFS } from '../serviceDefs.js';
 import { formatPoiDistance } from '../annotations.js';
 import { annId, lotStatus, lotArea, fmtArea, lotManzana, lotMedidas, STATUSES } from '../lotData.js';
@@ -6,15 +8,13 @@ import { trackEvent } from '../analytics.js';
 // Compartido con el simulador, que arma el mismo link para la consulta.
 import { whatsappUrl } from '../contactFields.js';
 import { STATUS_LABEL } from '../lotFormat.js';
+import { LANG, t } from '../i18n.js';
+import { LANGUAGES, switchLanguage } from '../language.js';
 import { I } from '../icons/uiIcons.js';
 import './LotPanel.css';
 
 // Piezas que comparten el panel de escritorio (LotPanel), el flotante de
-// celular (LotFloat) y la ficha del lote (LotFicha).
-
-const STATUS_PLURAL = { available: 'Disponibles', reserved: 'Reservados', sold: 'Vendidos', unavailable: 'No disponibles' };
-const SERVICE_STATE = { available: 'Listo', in_progress: 'En obra', unavailable: 'Pendiente' };
-const VIEW_LABEL = { panorama: '360°', blueprint: 'Plano', satellite: 'Satélite', render: 'Render' };
+// celular (LotFloat) y la ficha del lote (LotFicha). Los textos salen de i18n.js.
 
 export const IconWhatsApp = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -58,16 +58,41 @@ export function Brand({ project, stageName, showStage = true }) {
         ? <img className="lp-brand-logo" src={project.logo_primary} alt="" />
         : <span className="lp-brand-mark" aria-hidden="true">{(project?.name ?? stageName ?? 'L').trim().slice(0, 2).toUpperCase()}</span>}
       <span className="lp-brand-txt">
-        <b>{project?.name ?? stageName ?? 'Loteo'}</b>
+        <b>{project?.name ?? stageName ?? t.project}</b>
         {project?.name && stageName && showStage && <small>{stageName}</small>}
       </span>
     </div>
   );
 }
 
+// Cada idioma con su nombre en ese idioma (quien no lee el actual igual encuentra el suyo);
+// cerrado, el Select muestra solo el código.
+const LANGUAGE_OPTIONS = LANGUAGES.map(({ code, name }) => ({ value: code, label: name, shortLabel: code.toUpperCase() }));
+
+// Idioma del visor con el mismo Select que el simulador ("ES ▾"). Elegir uno
+// recarga la página en ese idioma (switchLanguage deja `?lang=` en la URL).
+export function LanguageSwitch({ className = '' }) {
+  // Panel y flotante no se montan juntos, pero cada Select necesita un id propio para su lista.
+  const id = useId();
+  return (
+    <div className={`lp-lang ${className}`}>
+      <Select
+        id={id}
+        ariaLabel={t.language}
+        variant="ghost"
+        size="sm"
+        menuAlign="end"
+        value={LANG}
+        onChange={(e) => { if (e.target.value !== LANG) switchLanguage(e.target.value); }}
+        options={LANGUAGE_OPTIONS}
+      />
+    </div>
+  );
+}
+
 export function StageSwitch({ stages, currentStageId, busy, onSelect, className = '' }) {
   return (
-    <div className={`lp-seg ${className}`} role="group" aria-label="Etapa">
+    <div className={`lp-seg ${className}`} role="group" aria-label={t.panel.stage}>
       {stages.map((s) => (
         <button key={s.id} type="button" disabled={busy} aria-pressed={s.id === currentStageId} onClick={() => onSelect(s.id)}>{s.name}</button>
       ))}
@@ -77,10 +102,10 @@ export function StageSwitch({ stages, currentStageId, busy, onSelect, className 
 
 export function ViewModeSwitch({ modes, value, onSelect, withIcons = false, className = 'lp-seg' }) {
   return (
-    <div className={className} role="group" aria-label="Modo de vista">
+    <div className={className} role="group" aria-label={t.panel.viewMode}>
       {modes.map((m) => (
         <button key={m} type="button" aria-pressed={m === value} onClick={() => onSelect(m)}>
-          {withIcons && <Ico d={I[m]} />}{VIEW_LABEL[m]}
+          {withIcons && <Ico d={I[m]} />}{t.views[m]}
         </button>
       ))}
     </div>
@@ -92,9 +117,9 @@ export function ViewModeSwitch({ modes, value, onSelect, withIcons = false, clas
 export function LotTabs({ tab, onTab, lotCount, poiCount, className = '', children }) {
   return (
     <nav className={`lp-tabs ${className}`} role="tablist">
-      <button type="button" role="tab" aria-selected={tab === 'lotes'} onClick={() => onTab('lotes')}>Lotes <span className="lp-tab-n">{lotCount}</span></button>
+      <button type="button" role="tab" aria-selected={tab === 'lotes'} onClick={() => onTab('lotes')}>{t.panel.lots} <span className="lp-tab-n">{lotCount}</span></button>
       {poiCount > 0 && (
-        <button type="button" role="tab" aria-selected={tab === 'cerca'} onClick={() => onTab('cerca')}>Alrededores <span className="lp-tab-n">{poiCount}</span></button>
+        <button type="button" role="tab" aria-selected={tab === 'cerca'} onClick={() => onTab('cerca')}>{t.panel.nearby} <span className="lp-tab-n">{poiCount}</span></button>
       )}
       {children}
     </nav>
@@ -113,7 +138,7 @@ export const LotRow = memo(function LotRow({ ann, label, selected, onSelect, onH
   const area = lotArea(ann);
   const manzana = lotManzana(ann);
   const medidas = lotMedidas(ann);
-  const sub = [manzana && `Manzana ${manzana}`, medidas].filter(Boolean).join(' · ');
+  const sub = [manzana && t.list.block(manzana), medidas].filter(Boolean).join(' · ');
   // Si la fila desaparece con el mouse encima (filtro, ficha nueva) no llega
   // el mouseleave: se apaga el resaltado al desmontar.
   const hoverRef = useRef(false);
@@ -146,9 +171,9 @@ export const LotRow = memo(function LotRow({ ann, label, selected, onSelect, onH
 
 export function Legend({ counts }) {
   return (
-    <div className="lp-legend" aria-label="Referencias de estado">
+    <div className="lp-legend" aria-label={t.panel.legendLabel}>
       {STATUSES.filter((s) => counts[s] > 0).map((s) => (
-        <span key={s} className="lp-lg"><i className={`lp-dot s-${s}`} />{STATUS_PLURAL[s]} <b>{counts[s]}</b></span>
+        <span key={s} className="lp-lg"><i className={`lp-dot s-${s}`} />{t.statusPlural[s]} <b>{counts[s]}</b></span>
       ))}
     </div>
   );
@@ -165,7 +190,7 @@ export function ServicesList({ services }) {
           <li key={s.tipo} className={`lp-sv lp-sv--${s.estado}`}>
             <span className="lp-sv-ico" aria-hidden="true"><Icon /></span>
             <span className="lp-sv-name">{label}</span>
-            <small className="lp-sv-st"><i />{SERVICE_STATE[s.estado] ?? s.estado}</small>
+            <small className="lp-sv-st"><i />{t.serviceState[s.estado] ?? s.estado}</small>
           </li>
         );
       })}
@@ -183,32 +208,40 @@ export function SearchField({ browser, onSelectLot, onFocus, className = '' }) {
         ref={inputRef}
         type="search"
         inputMode="numeric"
-        placeholder="Buscar lote por número"
-        aria-label="Buscar lote"
+        placeholder={t.list.search}
+        aria-label={t.list.searchLabel}
         value={query}
         onFocus={onFocus}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && visibleLots[0]) onSelectLot(annId(visibleLots[0])); }}
       />
-      <button type="button" className="lp-search-clear" aria-label="Borrar búsqueda" onClick={() => { setQuery(''); inputRef.current?.focus(); }}><Ico d={I.close} /></button>
+      <button type="button" className="lp-search-clear" aria-label={t.list.clearSearch} onClick={() => { setQuery(''); inputRef.current?.focus(); }}><Ico d={I.close} /></button>
     </label>
   );
 }
+
+// Texto del rango de superficie de sizeBuckets: abierto abajo, abierto arriba o entre dos cortes.
+const sizeLabel = ({ min, max }) => {
+  if (min == null) return t.list.sizeUpTo(max);
+  if (max == null) return t.list.sizeOver(min);
+  return `${min}–${max} m²`;
+};
 
 export function LotesPane({ browser, selectedId, onSelectLot, onHoverLot }) {
   const { lots, counts, buckets, labelOf, onlyAvailable, setOnlyAvailable, size, setSize, filtersActive, visibleLots, clearFilters } = browser;
   return (
     <>
       {filtersActive ? (
-        <p className="lp-counter"><b>{visibleLots.length}</b> {visibleLots.length === 1 ? 'lote' : 'lotes'} con estos filtros · <button type="button" className="lp-link" onClick={clearFilters}>Limpiar</button></p>
+        <p className="lp-counter"><b>{visibleLots.length}</b> {t.list.filtered(visibleLots.length)} · <button type="button" className="lp-link" onClick={clearFilters}>{t.list.clear}</button></p>
       ) : (
-        <p className="lp-counter"><b>{counts.available}</b> disponibles de {lots.length} lotes</p>
+        <p className="lp-counter"><b>{counts.available}</b> {t.list.availableOf(lots.length)}</p>
       )}
       <Legend counts={counts} />
       <div className="lp-chips">
-        <button type="button" className="lp-chip lp-chip--avail" aria-pressed={onlyAvailable} onClick={() => setOnlyAvailable((v) => !v)}><i className="lp-dot s-available" />Solo disponibles</button>
-        {buckets && [{ id: 'all', label: 'Todas' }, ...buckets].map((b) => (
-          <button key={b.id} type="button" className="lp-chip" aria-pressed={size === b.id} onClick={() => setSize(b.id)}>{b.label}</button>
+        <button type="button" className="lp-chip lp-chip--avail" aria-pressed={onlyAvailable} onClick={() => setOnlyAvailable((v) => !v)}><i className="lp-dot s-available" />{t.list.onlyAvailable}</button>
+        <button type="button" className="lp-chip" aria-pressed={size === 'all'} onClick={() => setSize('all')}>{t.list.allSizes}</button>
+        {buckets?.map((b) => (
+          <button key={b.id} type="button" className="lp-chip" aria-pressed={size === b.id} onClick={() => setSize(b.id)}>{sizeLabel(b)}</button>
         ))}
       </div>
       {visibleLots.length ? (
@@ -219,8 +252,8 @@ export function LotesPane({ browser, selectedId, onSelectLot, onHoverLot }) {
         </div>
       ) : (
         <div className="lp-empty">
-          <p>Ningún lote coincide.</p>
-          <button type="button" className="lp-btn lp-btn--ghost" onClick={clearFilters}>Limpiar filtros</button>
+          <p>{t.list.none}</p>
+          <button type="button" className="lp-btn lp-btn--ghost" onClick={clearFilters}>{t.list.clearFilters}</button>
         </div>
       )}
     </>
@@ -230,7 +263,7 @@ export function LotesPane({ browser, selectedId, onSelectLot, onHoverLot }) {
 export function CercaPane({ pois, onPoiSelect }) {
   return (
     <>
-      <p className="lp-hint">Tocá un lugar para verlo en la foto.</p>
+      <p className="lp-hint">{t.list.poiHint}</p>
       <div className="lp-poi-list">
         {pois.map((p) => {
           const dist = formatPoiDistance(p.distance_value, p.distance_unit);
@@ -238,7 +271,7 @@ export function CercaPane({ pois, onPoiSelect }) {
             <button key={annId(p)} type="button" className="lp-poi-row" onClick={() => onPoiSelect(annId(p))}>
               {p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <span className="lp-poi-ph"><Ico d={I.pin} /></span>}
               <span className="lp-poi-main"><b>{p.tooltip}</b>{p.category && <small>{p.category}</small>}</span>
-              {dist && <span className="lp-poi-dist">{dist}{p.distance_unit === 'min' && <small>en auto</small>}</span>}
+              {dist && <span className="lp-poi-dist">{dist}{p.distance_unit === 'min' && <small>{t.list.byCar}</small>}</span>}
             </button>
           );
         })}

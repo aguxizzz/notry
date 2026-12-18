@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback, Fragment } from 'react';
 import { getLoteBadgeSvg } from '../annotations.js';
 import { annId, annStatus, STATUS_FILL_COLORS, STATUS_FILL_FALLBACK } from '../lotData.js';
 import { polygonLabelPoint } from '../map3d/amenities.js';
+import { t } from '../i18n.js';
 import './BlueprintViewer.css';
 
 // Por defecto el lote no lleva relleno de color (pedido del cliente, ver
@@ -277,7 +278,7 @@ export default function BlueprintViewer({
         ref={containerRef}
         className="viewer-state viewer-state--empty"
       >
-        Sin blueprint disponible
+        {t.blueprint.none}
       </div>
     );
   }
@@ -288,8 +289,8 @@ export default function BlueprintViewer({
         ref={containerRef}
         className="viewer-state viewer-state--error"
       >
-        <span>Error al cargar la imagen del blueprint</span>
-        <span className="viewer-state__sub">Verifica que la URL sea accesible</span>
+        <span>{t.blueprint.error}</span>
+        <span className="viewer-state__sub">{t.blueprint.errorHint}</span>
       </div>
     );
   }
@@ -317,7 +318,7 @@ export default function BlueprintViewer({
       >
         <img
           src={blueprintUrl}
-          alt="Plano del terreno"
+          alt={t.blueprint.image}
           className="viewer-canvas__img"
           loading="lazy"
           draggable={false}
@@ -347,7 +348,7 @@ export default function BlueprintViewer({
       >
         <img
           src={blueprintUrl}
-          alt="Plano de lotes con áreas interactivas"
+          alt={t.blueprint.lots}
           className="viewer-bp-img"
           style={{ width: dw, height: dh }}
           loading="lazy"

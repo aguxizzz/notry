@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { formatPrice, getSubmittedLotsSet, markLotAsSubmitted } from './lotFormat.js';
-import { getLoteLabels, badgeLabelFromName, badgeLabelFromLot } from './loteLabels.js';
+import { getLoteLabels, badgeLabelFromName, badgeLabelFromLot, localizeLotName } from './loteLabels.js';
 
 function memoryStorage() {
   const data = new Map();
@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('formatPrice', () => {
   it('formatea números sin decimales y deja pasar texto', () => {
-    expect(formatPrice('25000')).toBe(`$${(25000).toLocaleString('es-CO')}`);
+    expect(formatPrice('25000')).toBe(`$${(25000).toLocaleString('es-AR')}`);
     expect(formatPrice('Consultar')).toBe('Consultar');
     expect(formatPrice(null)).toBe('');
   });
@@ -80,5 +80,21 @@ describe('badgeLabelFromName', () => {
     expect(badgeLabelFromName('Lote')).toBe('Lote');
     expect(badgeLabelFromName('test01')).toBe('test01');
     expect(badgeLabelFromName(null)).toBe('');
+  });
+
+  it('entiende el nombre ya traducido', () => {
+    expect(badgeLabelFromName('Lot 12')).toBe('12');
+    expect(badgeLabelFromName('Grundstück 1 B1')).toBe('1 B1');
+    expect(badgeLabelFromName('Lotus 3')).toBe('Lotus 3');
+  });
+});
+
+describe('localizeLotName', () => {
+  it('cambia solo la palabra "lote" del principio', () => {
+    expect(localizeLotName('Lote 12', 'Lot')).toBe('Lot 12');
+    expect(localizeLotName('lote10a', 'Grundstück')).toBe('Grundstück10a');
+    expect(localizeLotName('Loteo norte', 'Lot')).toBe('Loteo norte');
+    expect(localizeLotName('Casa del lago', 'Lot')).toBe('Casa del lago');
+    expect(localizeLotName(null, 'Lot')).toBe('');
   });
 });

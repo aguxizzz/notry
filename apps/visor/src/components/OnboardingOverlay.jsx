@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n.js';
 import './OnboardingOverlay.css';
 
 const IconHand = () => (
@@ -87,8 +88,8 @@ export function OnboardingOverlay({ visible, onDismiss, containerRef, psvRef, sw
   return (
     <div className={`gesture-hint${phase === 'in' ? ' is-on' : ''}`} role="status">
       <div className="gesture-hint__track"><span className="gesture-hint__hand"><IconHand /></span></div>
-      <b>Arrastrá para mirar alrededor</b>
-      <small>Tocá un lote para ver su ficha</small>
+      <b>{t.onboarding.drag}</b>
+      <small>{t.onboarding.tap}</small>
     </div>
   );
 }

@@ -4,11 +4,13 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createMapScene } from '../map3d/mapScene.js';
 import { getLotPanelInsets, subscribePanelCollapsed } from '../hooks/usePanelLayout.js';
+import { t } from '../i18n.js';
 import './MapViewer.css';
 
 // Credits per mode, required on screen by Esri's terms and OSM's license (ODbL).
+// Only the generic words follow the visor's language; the provider names don't change.
 const ATTRIBUTION = {
-  satellite: <>Imágenes © Esri, Maxar, Earthstar Geographics</>,
+  satellite: <>{t.credits.imagery} © Esri, Maxar, Earthstar Geographics</>,
   render: (
     <>
       <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>
@@ -21,7 +23,7 @@ const ATTRIBUTION = {
 // Buildings (CC BY 4.0), Microsoft and OSM footprints.
 const BUILDINGS_ATTRIBUTION = (
   <>
-    {' · Edificios: '}
+    {` · ${t.credits.buildings}: `}
     <a href="https://overturemaps.org" target="_blank" rel="noopener noreferrer">Overture Maps</a>
     {' (Google, Microsoft, OSM)'}
   </>
@@ -122,13 +124,13 @@ export default function MapViewer({
         onLoadingChange: setLoading,
         onError: (err) => {
           console.error('MapViewer: no se pudo armar el mapa', err);
-          setError('No se pudo cargar el mapa.');
+          setError(t.errors.map);
         },
       });
     } catch (err) {
       // WebGL unavailable (very old phone, disabled GPU) lands here.
       console.error('MapViewer: no se pudo iniciar WebGL', err);
-      setError('Este dispositivo no puede mostrar el mapa 3D.');
+      setError(t.errors.noWebgl);
       return undefined;
     }
     sceneRef.current = scene;
@@ -176,7 +178,7 @@ export default function MapViewer({
   return (
     <div className="map-viewer">
       <div ref={containerRef} className="map-viewer__canvas" />
-      {loading && !error && <div className="map-viewer__loading">Cargando mapa…</div>}
+      {loading && !error && <div className="map-viewer__loading">{t.loading.map}</div>}
       {error && <div className="map-viewer__error">{error}</div>}
       <div className="map-viewer__attrib">
         {ATTRIBUTION[variant] ?? ATTRIBUTION.satellite}

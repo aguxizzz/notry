@@ -12,6 +12,7 @@ import { AMENITY_FLOOR_M, AMENITY_ICONS, AMENITY_ROOF_COLOR, amenityColor, ameni
 import { WALL_FOOT_SHADE, buildRoofs, buildWalls, signedArea } from './buildingLayer.js';
 import { flatFillGeometry } from './flatFill.js';
 import { DEFAULT_TEXT_FONT, outlineColorFor, textBox } from './textLayer.js';
+import { t } from '../i18n.js';
 
 // Fills over agua (0.56) and under calles (0.6), like a plaza inside a
 // manzana; court lines over them. Edificios go with the buildings (2.5, depth
@@ -173,7 +174,8 @@ const amenityHeight = a => (isFlat(a) ? 0 : (a.floors > 1 ? a.floors : 1) * AMEN
  */
 export function amenityTextItems(items, measure = text => textBox(text, 1).halfW * 2) {
   return items.flatMap((a) => {
-    const text = (a.name?.trim() || AMENITY_ICONS[a.icon]?.label || '').trim();
+    // Without its own name, the icon's name in the visor's language (the editor's Spanish one as a fallback).
+    const text = (a.name?.trim() || t.amenities[a.icon] || AMENITY_ICONS[a.icon]?.label || '').trim();
     if (!text) return [];
     const { u, length, width } = courtFrame(a.ring);
     const along = length >= width * ALONG_RATIO;

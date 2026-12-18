@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
 import { headingDegrees, shortestDelta } from '../headingStore.js';
+import { t } from '../i18n.js';
 import './Compass.css';
 
 // Degree ticks around the bezel, like a real compass card. Cardinals (0/90/180/270)
-// are skipped — the needle and N/S/E/O labels already mark them.
+// are skipped — the needle and the cardinal letters already mark them.
 const TICKS = Array.from({ length: 24 }, (_, i) => i * 15).filter((deg) => deg % 90 !== 0);
 
 function tickLine(deg) {
@@ -21,11 +22,12 @@ function tickLine(deg) {
 
 // Letras de los puntos cardinales: giran al revés que la rosa para quedar
 // derechas. [letra, x, y, clase extra]
+// Las letras salen del idioma del visor: el oeste es "W" en inglés y alemán.
 const LABELS = [
-  ['N', 50, 20, ' compass-label--north'],
-  ['S', 50, 80, ''],
-  ['O', 20, 53, ''],
-  ['E', 80, 53, ''],
+  [t.cardinal[0], 50, 20, ' compass-label--north'],
+  [t.cardinal[180], 50, 80, ''],
+  [t.cardinal[270], 20, 53, ''],
+  [t.cardinal[90], 80, 53, ''],
 ];
 
 /**
@@ -68,7 +70,7 @@ export function Compass({ heading, northOffset = null, visible, logoUrl }) {
   return (
     <>
       <div className="compass-wrap">
-        <div className="compass-circle" role="img" aria-label="Brújula de orientación">
+        <div className="compass-circle" role="img" aria-label={t.controls.compass}>
           <svg
             className="compass-rose"
             viewBox="0 0 100 100"

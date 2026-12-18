@@ -10,6 +10,7 @@
 // every rendered frame.
 import { applyHomography } from './homography.js';
 import { geoHomography } from './geoSurfaces.js';
+import { LOCALE, t } from '../i18n.js';
 
 // Past this distance from the loteo a POI is never a pin: the sharp map ends
 // way before, and a pin at the horizon reads as a glitch.
@@ -51,16 +52,19 @@ const centroid = (pts) => [
 ];
 
 /** "800 m" / "3,2 km" from meters, for what the map measured itself. */
+// One decimal at most, with the visor language's separator ("3,9" in Spanish, "3.9" in English).
+const oneDecimal = (n) => n.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
+
 function formatMeters(m) {
   if (m < 1000) return `${Math.round(m / 10) * 10} m`;
-  return `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+  return `${oneDecimal(m / 1000)} km`;
 }
 
-/** The distance the developer typed ("12 min", "4.5 km"), or '' if none. */
+/** The distance the developer typed ("12 min", "4,5 km"), or '' if none. */
 function typedDistance(ann) {
   const v = parseFloat(ann.distance_value);
   if (!Number.isFinite(v)) return '';
-  const n = Number.isInteger(v) ? v : String(Math.round(v * 10) / 10).replace('.', ',');
+  const n = oneDecimal(v);
   return ann.distance_unit === 'min' ? `${n} min` : `${n} km`;
 }
 
@@ -68,7 +72,7 @@ function typedDistance(ann) {
 function routeText(route) {
   if (!route?.duration_s) return '';
   const min = Math.max(1, Math.round(route.duration_s / 60));
-  return `${min} min en auto · ${formatMeters(route.distance_m)}`;
+  return t.poi.drive(min, formatMeters(route.distance_m));
 }
 
 /** Closest point to `p` on the segment a → b, and how far it is. */
@@ -241,8 +245,8 @@ export function createPoiLayer({ container, pois, exits = [], reducedMotion = fa
       el.innerHTML = `<span class="map-poi-way__card"><button type="button" class="map-poi-far__open">
           <span class="map-poi-far__icon">${icon}</span>
           <span class="map-poi-far__text"><span class="map-poi-far__title">${title}</span>
-          <span class="map-poi-far__dist">${escapeHtml(distText)}${p.exact ? '' : ' · aprox.'} · ver ficha</span></span>
-        </button><button type="button" class="map-poi-far__close" aria-label="Dejar de mostrar">${CLOSE_ICON}</button></span>
+          <span class="map-poi-far__dist">${escapeHtml(distText)}${p.exact ? '' : ` · ${t.poi.approx}`} · ${t.poi.openFicha}</span></span>
+        </button><button type="button" class="map-poi-far__close" aria-label="${t.poi.stopShowing}">${CLOSE_ICON}</button></span>
         <span class="map-poi-way__stem"></span><span class="map-poi-way__dot"></span>`;
       el.querySelector('.map-poi-far__open').addEventListener('click', (e) => { e.stopPropagation(); onPoiClick?.(p.ann); });
       el.querySelector('.map-poi-far__close').addEventListener('click', (e) => { e.stopPropagation(); onPoiClose?.(); });

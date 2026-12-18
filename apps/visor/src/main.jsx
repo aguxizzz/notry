@@ -4,8 +4,13 @@ import './index.css';
 import App from './App.jsx';
 import { IS_SHOWCASE } from './urlParams.js';
 import { applyPerfClass } from './devicePerf.js';
+import { LANG, t } from './i18n.js';
 
 applyPerfClass();
+
+// index.html sale en español; el idioma real recién se sabe acá (i18n.js).
+document.documentElement.lang = LANG;
+document.title = t.title;
 
 // ?showcase=1 — grabación para video 16:9: el visor es vertical (mobile),
 // así que grabarlo tal cual en una ventana landscape solo aprovecha el

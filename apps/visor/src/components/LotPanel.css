@@ -1,7 +1,8 @@
 /* Panel lateral del visor en escritorio y flotante en celular — ver LotPanel.jsx.
    Prototipo de referencia: design-lab/leyenda.{html,js,css} (versiones 1 y 2). */
 
-.lp, .lp-reopen, .lp-map-ctrl, .lf {
+/* .select-dropdown: la lista del selector de idioma se monta en <body>, fuera del panel. */
+.lp, .lp-reopen, .lp-map-ctrl, .lf, .select-dropdown {
   --lp-ink: #1a1a1a;
   --lp-ink-2: #444;
   --lp-muted: #6b6b6b;
@@ -134,6 +135,38 @@ html.lp-on.lp-collapsed .lp { transform: translateX(calc(-100% - 24px)); }
 
 .lp-icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: rgba(0, 0, 0, 0.05); color: var(--lp-ink-2); flex: none; }
 .lp-icon-btn:hover { background: rgba(0, 0, 0, 0.09); color: var(--lp-ink); }
+
+/* Idioma (LanguageSwitch): el Select de plataforma-web con los colores del visor. Sus variables
+   se definen acá y no importando los tokens globales, que pisarían las del visor con el mismo
+   nombre. La lista se monta en <body>, por eso .select-dropdown va aparte del .lp-lang. */
+.lp-head-tools { display: flex; align-items: center; gap: 4px; flex: none; }
+.lp-lang, .select-dropdown {
+  --control-height: 36px;
+  --radius-control: 10px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --text-sm: 12.5px;
+  --text-base: 14px;
+  --weight-bold: 600;
+  --duration-fast: 150ms;
+  --ease-out: var(--lp-ease);
+  --color-text: var(--lp-ink);
+  --text-muted: var(--lp-muted);
+  --bg-dark: rgba(0, 0, 0, 0.05);
+  --bg-hover: rgba(0, 0, 0, 0.09);
+  --border-color: var(--lp-line);
+  --accent-color: var(--lp-accent-ink);
+  --panel-bg: #ffffff;
+  /* Por encima del panel (80) y del flotante (95). */
+  --z-dropdown: 1001;
+}
+.lp-lang { flex: none; }
+.lp-lang .form-group { margin: 0; }
+.lp-lang .select-trigger { width: auto; padding: 0 26px 0 10px; color: var(--lp-ink-2); font-weight: 600; }
+.lp-lang .select-trigger__label { padding-right: 0; }
+.lp-lang .select-trigger__chevron { right: 8px; width: 14px; height: 14px; }
+.select-dropdown { box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.3); font-family: var(--lp-body); }
 
 /* Fila de lote */
 .lp-lot-list { display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; }

@@ -6,8 +6,9 @@ import { hasServices } from '../serviceDefs.js';
 import { I } from '../icons/uiIcons.js';
 import {
   Ico, IconWhatsApp, WhatsAppLink, Brand, StageSwitch, ViewModeSwitch, LotTabs,
-  Legend, ServicesList, SearchField, LotesPane, CercaPane,
+  Legend, ServicesList, SearchField, LotesPane, CercaPane, LanguageSwitch,
 } from './LotUi.jsx';
+import { t } from '../i18n.js';
 
 /**
  * Panel lateral del visor en escritorio (prototipo design-lab/leyenda, versión
@@ -28,10 +29,14 @@ export function LotPanel(props) {
   return (
     <>
       {/* Oculto/visible no pasa por acá: lo resuelve la clase lp-collapsed de <html> (ver usePanelLayout). */}
-      <aside id="lot-panel" className="lp" data-selected={selected ? '1' : '0'} aria-label="Panel del loteo">
+      <aside id="lot-panel" className="lp" data-selected={selected ? '1' : '0'} aria-label={t.panel.label}>
         <header className="lp-head">
-          <Brand project={project} stageName={stageName} />
-          <button type="button" className="lp-icon-btn" onClick={onToggleCollapsed} aria-label="Ocultar panel" title="Ocultar panel"><Ico d={I.prev} /></button>
+          {/* La etapa ya está en el selector de abajo cuando hay más de una. */}
+          <Brand project={project} stageName={stageName} showStage={stages.length <= 1} />
+          <div className="lp-head-tools">
+            <LanguageSwitch />
+            <button type="button" className="lp-icon-btn" onClick={onToggleCollapsed} aria-label={t.panel.hide} title={t.panel.hide}><Ico d={I.prev} /></button>
+          </div>
         </header>
 
         <div className="lp-nav">
@@ -42,7 +47,7 @@ export function LotPanel(props) {
             </div>
           )}
           <LotTabs tab={tab} onTab={setTab} lotCount={visibleLots.length} poiCount={pois.length}>
-            <button type="button" role="tab" aria-selected={tab === 'proyecto'} onClick={() => setTab('proyecto')}>Proyecto</button>
+            <button type="button" role="tab" aria-selected={tab === 'proyecto'} onClick={() => setTab('proyecto')}>{t.panel.project}</button>
           </LotTabs>
           {tab === 'lotes' && <SearchField browser={browser} onSelectLot={onSelectLot} />}
         </div>
@@ -64,16 +69,16 @@ export function LotPanel(props) {
             <section className="lp-pane">
               {hasServices(services) && (
                 <>
-                  <h3 className="lp-sub">Servicios</h3>
+                  <h3 className="lp-sub">{t.panel.services}</h3>
                   <ServicesList services={services} />
                 </>
               )}
-              <h3 className="lp-sub">Referencias</h3>
+              <h3 className="lp-sub">{t.panel.legend}</h3>
               <Legend counts={counts} />
               {viewModes.includes('satellite') && (
                 <>
-                  <h3 className="lp-sub">Ubicación</h3>
-                  <button type="button" className="lp-btn lp-btn--ghost lp-btn--block" onClick={() => onSelectViewMode('satellite')}><Ico d={I.pin} />Ver en vista satelital</button>
+                  <h3 className="lp-sub">{t.panel.location}</h3>
+                  <button type="button" className="lp-btn lp-btn--ghost lp-btn--block" onClick={() => onSelectViewMode('satellite')}><Ico d={I.pin} />{t.panel.seeSatellite}</button>
                 </>
               )}
             </section>
@@ -85,7 +90,7 @@ export function LotPanel(props) {
                 key={selectedId}
                 {...fichaProps}
                 onBack={onCloseLot}
-                backLabel={tab === 'cerca' ? 'Lugares cercanos' : 'Todos los lotes'}
+                backLabel={tab === 'cerca' ? t.panel.backToNearby : t.panel.backToLots}
               />
             )}
           </section>
@@ -101,14 +106,14 @@ export function LotPanel(props) {
               loteoId={loteoId}
               track={{ type: 'project' }}
             >
-              <IconWhatsApp />Hablar con un asesor
+              <IconWhatsApp />{t.panel.advisor}
             </WhatsAppLink>
           </footer>
         )}
       </aside>
 
       <button type="button" className="lp-reopen" onClick={onToggleCollapsed}>
-        <Ico d={I.next} /><b>{counts.available}</b> disponibles
+        <Ico d={I.next} /><b>{counts.available}</b> {t.panel.available}
       </button>
     </>
   );
