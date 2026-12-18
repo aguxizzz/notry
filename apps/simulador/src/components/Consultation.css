@@ -35,8 +35,23 @@ textarea.consultation__message { min-height: 150px; resize: vertical; }
   .consultation__done.is-sent > :not(.sent-badge) { animation: sent-rise .42s ease-out both; }
   .consultation__done.is-sent > h3 { animation-delay: .45s; }
   .consultation__done.is-sent > p { animation-delay: .52s; }
-  .consultation__done.is-sent > :is(a, button) { animation-delay: .6s; }
+  .consultation__done.is-sent > :is(a, button, .consultation__changes) { animation-delay: .6s; }
 
+  /* Undone: the sent badge played backwards. The check erases, the circle cools to neutral and
+     the arrow turns in. Then the text rises, with the same delays as the sent screen. */
+  .undone-badge .sent-badge__circle { animation: undone-cool .4s .3s ease-out both; }
+  .undone-badge { animation: none; }
+  .undone-badge .undone-badge__check path { animation: undone-erase .3s ease-in both; }
+  .undone-badge__arrow { animation: undone-turn .45s .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+  .consultation__done.is-undone > :not(.sent-badge) { animation: sent-rise .42s ease-out both; }
+  .consultation__done.is-undone > h3 { animation-delay: .6s; }
+  .consultation__done.is-undone > p { animation-delay: .68s; }
+  .consultation__done.is-undone > :is(a, button) { animation-delay: .76s; }
+
+  /* From drawn (0) back to hidden (24): the draw of the sent badge, reversed. */
+  @keyframes undone-erase { from { stroke-dashoffset: 0; } }
+  @keyframes undone-cool { from { background: var(--color-success-bg); color: var(--color-success-hover); } }
+  @keyframes undone-turn { from { opacity: 0; transform: rotate(-120deg) scale(.5); } }
   @keyframes consultation-sweep { from { background-position: 100% 0; } to { background-position: -150% 0; } }
   @keyframes consultation-spin { to { transform: rotate(360deg); } }
   @keyframes sent-pop { from { opacity: 0; transform: scale(.4); } }
@@ -44,3 +59,19 @@ textarea.consultation__message { min-height: 150px; resize: vertical; }
   @keyframes sent-beat { 50% { transform: scale(1.08); } }
   @keyframes sent-rise { from { opacity: 0; transform: translateY(8px); } }
 }
+/* After sending: what the buyer can still change, and the two actions side by side. */
+.consultation__hint { margin-top: 12px; color: var(--color-text-muted); font-size: var(--text-sm); }
+.consultation__changes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 4px; }
+.consultation__changes .sim-link { display: inline-flex; align-items: center; gap: 6px; }
+.consultation__changes svg { width: 16px; height: 16px; }
+.consultation__changes .sim-link:disabled { opacity: .5; cursor: progress; }
+/* Undone badge at rest: neutral circle with the undo arrow. The check is only there to erase. */
+.undone-badge .sent-badge__circle { background: var(--color-bg); color: var(--color-text-muted); box-shadow: inset 0 0 0 1px var(--color-border); }
+/* Check and arrow share the circle's single grid cell, one over the other. */
+.undone-badge .sent-badge__circle > svg { grid-area: 1 / 1; }
+.undone-badge .undone-badge__check path { stroke-dasharray: 24; stroke-dashoffset: 24; }
+/* The arrow is drawn with paths too: keep the sent badge's dash and draw-in off them. */
+.undone-badge .undone-badge__arrow path { stroke-dasharray: none; animation: none; }
+.undone-badge__arrow { width: 34px; height: 34px; }
+/* Missing: a quiet line over the form, not an error. */
+.consultation__notice { margin-bottom: 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-bg); font-size: var(--text-sm); }

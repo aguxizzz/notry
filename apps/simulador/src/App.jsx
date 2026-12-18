@@ -70,7 +70,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
   // Lives here, not in the form, so closing the modal or consulting another lot keeps what was typed.
   const [contact, setContact] = useState({ name: '', phone: '' });
   // Lots already consulted from this browser: one consultation per lot, also after a reload.
-  const { sent, markSent } = useSentConsultations(project?.id ?? null);
+  const { sent, markSent, replaceSent } = useSentConsultations(project?.id ?? null);
   const configurationError = hasProjectIdentity
     ? configQuery.error?.message ?? null
     : 'Esta URL no tiene un proyecto asociado. Agregá el slug del proyecto o configurá VITE_NOTRY_PROJECT_ID.';
@@ -361,6 +361,7 @@ function Simulator({ projectSlug, onFrameStatus }) {
             onContactChange={setContact}
             sentEntry={sent[detailLot.id] ?? null}
             onSent={markSent}
+            onReplaceSent={replaceSent}
             onBack={() => setDetail({ ...detail, step: 'detail' })}
             onClose={() => setDetail(null)}
           />

@@ -47,12 +47,13 @@ function toProjectConfig(data) {
  * retries on 4xx. `fallbackMessage` is the copy when the back sends no readable detail or the
  * request never got an answer (offline): then the error has no `status`.
  */
-async function request(path, { fallbackMessage = 'No pudimos consultar el simulador.', ...options } = {}) {
+async function request(path, { fallbackMessage = 'No pudimos consultar el simulador.', headers, ...options } = {}) {
   let response;
   try {
+    // Headers after the spread: a call passing its own (the consultation token) keeps the JSON type.
     response = await fetch(`${API_BASE}${path}`, {
-      headers: { 'Content-Type': 'application/json', ...options.headers },
       ...options,
+      headers: { 'Content-Type': 'application/json', ...headers },
     });
   } catch (error) {
     // An aborted query isn't an error to show: TanStack Query expects the AbortError as is.
@@ -81,7 +82,8 @@ export async function fetchSimulatorConfigBySlug(slug, options) {
 /**
  * Sends the buyer's consultation: the back creates a prospect with origin `simulator` and writes
  * the simulation into its notes, recalculated from these inputs (never from copy we send).
- * A 404 or 409 means the lot is gone or no longer available.
+ * A 404 or 409 means the lot is gone or no longer available. Resolves to `{ id, token }`: the
+ * token is the only proof that this browser sent it, needed to correct or withdraw it later.
  */
 export async function submitConsultation({ lotId, name, phone, simulation }) {
   return request('/public/pre-qualification', {
@@ -98,5 +100,27 @@ export async function submitConsultation({ lotId, name, phone, simulation }) {
         down_payment_ars: simulation.downPaymentArs,
       },
     }),
+  });
+}
+
+/**
+ * Corrects the name and phone of a consultation this browser sent (`id` and `token` as stored).
+ * 404: it no longer exists. 409: an advisor already took it, so changes go through them.
+ */
+export async function updateConsultation({ id, token, name, phone }) {
+  return request(`/public/pre-qualification/${id}`, {
+    method: 'PATCH',
+    headers: { 'X-Consultation-Token': token },
+    fallbackMessage: 'No pudimos guardar los cambios. Revisá tu conexión e intentá de nuevo.',
+    body: JSON.stringify({ name, phone }),
+  });
+}
+
+/** Withdraws a consultation this browser sent: the prospect leaves the CRM. Same 404 / 409 as above. */
+export async function deleteConsultation({ id, token }) {
+  return request(`/public/pre-qualification/${id}`, {
+    method: 'DELETE',
+    headers: { 'X-Consultation-Token': token },
+    fallbackMessage: 'No pudimos deshacer la consulta. Revisá tu conexión e intentá de nuevo.',
   });
 }
