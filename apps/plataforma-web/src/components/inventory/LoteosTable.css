@@ -134,3 +134,7 @@
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;
 }
+
+/* "Próximamente" next to the name of a stage that isn't on sale (LoteoRow). */
+.loteo-soon-badge { margin-left: var(--space-xs); vertical-align: 1px; white-space: nowrap; }
+.row-card-head .loteo-soon-badge { margin-left: 0; flex: none; }

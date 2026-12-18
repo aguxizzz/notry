@@ -1,6 +1,12 @@
 import { API_BASE } from '../config';
 import { logActivity } from './activityLogs';
 
+// Blank create form, shared by the create modal and the reset after a successful create.
+// `launched` starts on, like the server default: a new stage is on sale unless turned off.
+export function emptyLoteoForm() {
+  return { name: '', slug: '', image_url: '', thumbnail_url: '', blueprint_url: '', blueprint_thumbnail_url: '', panorama_width: null, panorama_height: null, latitude: '', longitude: '', loading_gallery: [], launched: true };
+}
+
 export async function createLoteo({ apiFetch, createLoteoForm, setCreateLoteoLoading, setCreateLoteoError, setCreateLoteoOpen, setCreateLoteoForm, onSuccess, onAddLoteo, loteOwnerId, addActivity }) {
   setCreateLoteoLoading(true);
   setCreateLoteoError(null);
@@ -21,12 +27,13 @@ export async function createLoteo({ apiFetch, createLoteoForm, setCreateLoteoLoa
         latitude: createLoteoForm.latitude !== '' ? parseFloat(createLoteoForm.latitude) : undefined,
         longitude: createLoteoForm.longitude !== '' ? parseFloat(createLoteoForm.longitude) : undefined,
         loading_gallery: createLoteoForm.loading_gallery?.length ? createLoteoForm.loading_gallery : undefined,
+        launched: createLoteoForm.launched,
         text_annotations: [],
       }),
     });
     onAddLoteo?.(res);
     setCreateLoteoOpen(false);
-    setCreateLoteoForm({ name: '', slug: '', image_url: '', thumbnail_url: '', blueprint_url: '', blueprint_thumbnail_url: '', panorama_width: null, panorama_height: null, latitude: '', longitude: '', loading_gallery: [] });
+    setCreateLoteoForm(emptyLoteoForm());
     if (res?.id) {
       logActivity({ apiFetch, activityType: 'loteo_created', entityType: 'loteo', entityId: res.id, loteOwnerId, description: `Loteo "${res.name}" creado`, name: res.name, addActivity });
     }
@@ -57,6 +64,8 @@ export function loteoPatchBody(form) {
     ...(form.latitude !== '' && { latitude: parseFloat(form.latitude) }),
     ...(form.longitude !== '' && { longitude: parseFloat(form.longitude) }),
     loading_gallery: form.loading_gallery ?? [],
+    // false: the visor shows this stage as "Próximamente" and doesn't let visitors in.
+    launched: form.launched,
   };
 }
 

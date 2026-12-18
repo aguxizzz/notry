@@ -10,6 +10,7 @@ import { Fragment } from 'react';
 import { PencilLine, Trash2, Eye, Droplet, ExternalLink, SquarePen } from 'lucide-react';
 import { API_BASE, VISOR_URL } from '../../config';
 import { editableRowProps } from '../../hooks/useRowActionsMode';
+import { Badge } from '../../ui/components';
 
 const openVisor = (loteo) =>
   window.open(`${VISOR_URL}/?data=${API_BASE}/loteos/${loteo.id}/group_visor_data`, '_blank', 'noopener,noreferrer');
@@ -56,6 +57,11 @@ export function LoteoRowActions({ loteo, onEditLoteo, onDeleteLoteo, onOpenLoteo
   );
 }
 
+// Etapa apagada en "Etapa a la venta": el visor no deja entrar, así que se marca en la tabla.
+function SoonBadge() {
+  return <Badge value="unavailable" className="loteo-soon-badge">Próximamente</Badge>;
+}
+
 export default function LoteoRow({ row, mode, isExpanded, onToggleExpand, onOpenSheet, onEditLoteo, onDeleteLoteo, onOpenLoteoServices, onSafeOpen, onOpenEditor }) {
   const { loteo } = row;
   const rowClass = ['row-clickable'];
@@ -85,6 +91,7 @@ export default function LoteoRow({ row, mode, isExpanded, onToggleExpand, onOpen
           <div className="row-card">
             <div className="row-card-head">
               <span className="row-card-title" title={loteo.name}>{loteo.name}</span>
+              {loteo.launched === false && <SoonBadge />}
             </div>
             <div className="row-card-cta">
               <button
@@ -115,7 +122,7 @@ export default function LoteoRow({ row, mode, isExpanded, onToggleExpand, onOpen
       onClick={handleRowClick}
       {...editableRowProps(mode, loteo.name, () => onEditLoteo(loteo))}
     >
-      <td className="td-name td-truncate" title={loteo.name}>{loteo.name}</td>
+      <td className="td-name td-truncate" title={loteo.name}>{loteo.name}{loteo.launched === false && <SoonBadge />}</td>
       <td className="td-secondary">
         {loteo.image_url ? (
           <button

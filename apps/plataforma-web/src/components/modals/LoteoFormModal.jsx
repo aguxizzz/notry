@@ -1,7 +1,7 @@
 // Shared loteo form. Both modes use the same scrollable two-pane dialog.
 import React, { useRef, useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import { Button, Loader } from '../../ui/components';
+import { Button, Loader, Switch } from '../../ui/components';
 import '../../ui/components/Modal.css';
 import './LoteoFormModal.css';
 import ImageUploadField from '../ImageUploadField';
@@ -16,7 +16,7 @@ import LocationPickerMap from '../LocationPickerMap';
  * @param {boolean} props.isOpen
  * @param {boolean} [props.isClosing] - true during the 200ms closing animation (edit mode only)
  * @param {Function} props.onClose
- * @param {Object} props.formData - { name, slug, image_url, blueprint_url, loading_gallery }
+ * @param {Object} props.formData - { name, slug, launched, image_url, blueprint_url, loading_gallery }
  * @param {Function} props.onFieldChange - (field, value) => void
  * @param {Function} props.onSubmit
  * @param {boolean} props.loading
@@ -127,6 +127,15 @@ export default function LoteoFormModal({
         <p className="form-hint" id={slugHintId}>
           Se usa en el enlace del visor.
         </p>
+      </div>
+      <div className="form-group">
+        <Switch
+          id={isCreate ? 'loteo-launched' : 'edit-loteo-launched'}
+          label="Etapa a la venta"
+          hint="Apagado, el visor la muestra como «Próximamente» y no deja entrar a verla."
+          checked={formData.launched}
+          onChange={v => onFieldChange('launched', v)}
+        />
       </div>
     </>
   );

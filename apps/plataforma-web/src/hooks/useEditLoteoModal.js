@@ -17,7 +17,7 @@ export function useEditLoteoModal({ apiFetch, orgId, addToast, loteOwnerId, addA
   const [editLoteoOpen, setEditLoteoOpen] = useState(false);
   const [editLoteoClosing, setEditLoteoClosing] = useState(false);
   const [editingLoteoId, setEditingLoteoId] = useState(null);
-  const [editLoteoForm, setEditLoteoForm] = useState({ name: '', slug: '', image_url: '', original_image_url: '', thumbnail_url: '', blueprint_url: '', blueprint_thumbnail_url: '', panorama_width: null, panorama_height: null, previous_panorama_width: null, previous_panorama_height: null, latitude: '', longitude: '', loading_gallery: [] });
+  const [editLoteoForm, setEditLoteoForm] = useState({ name: '', slug: '', image_url: '', original_image_url: '', thumbnail_url: '', blueprint_url: '', blueprint_thumbnail_url: '', panorama_width: null, panorama_height: null, previous_panorama_width: null, previous_panorama_height: null, latitude: '', longitude: '', loading_gallery: [], launched: true });
   const [editLoteoError, setEditLoteoError] = useState(null);
 
   const { isUpdating, submit } = useOptimisticMutation({
@@ -47,6 +47,8 @@ export function useEditLoteoModal({ apiFetch, orgId, addToast, loteOwnerId, addA
       latitude: loteo.latitude ?? '',
       longitude: loteo.longitude ?? '',
       loading_gallery: loteo.loading_gallery ?? [],
+      // Older rows may not carry the field yet: treat them as on sale, like the server.
+      launched: loteo.launched !== false,
     });
     if (loteo.image_url && (!loteo.panorama_width || !loteo.panorama_height)) {
       readRemoteImageDimensions(loteo.image_url).then((dimensions) => {
