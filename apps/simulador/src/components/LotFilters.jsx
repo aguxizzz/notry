@@ -1,50 +1,69 @@
 // Form inside the "Filtrar lista" dialog: sector, minimum area and maximum price, each one only
 // when the project's lots give it something to choose (see filterOptions in simulator.js).
+import { useState } from 'react';
 import Button from '../../../plataforma-web/src/ui/components/Button.jsx';
+import Select from '../../../plataforma-web/src/ui/components/Select.jsx';
 import { formatUsd } from '../simulator.js';
 
+// '' is the "no filter" option in the draft; the state keeps null for it.
+const draftValue = (value) => value ?? '';
+const fromDraft = (value) => (value === '' ? null : value);
+
 /**
- * Uncontrolled: the selects start from `filters` and nothing changes until "Aplicar filtros".
+ * Keeps a draft that starts from `filters`; nothing changes until "Aplicar filtros".
  * Mount it only while the dialog is open, so a closed-without-applying draft doesn't come back.
  */
 export default function LotFilters({ options, filters, onApply, onClear }) {
+  const [sector, setSector] = useState(draftValue(filters.sector));
+  const [minArea, setMinArea] = useState(draftValue(filters.minArea));
+  const [maxPriceUsd, setMaxPriceUsd] = useState(draftValue(filters.maxPriceUsd));
+
   const handleSubmit = (event) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    // Numbers in the state, so filterLots compares m² and dollars, not strings. '' means no filter.
-    const number = (name) => (form.get(name) ? Number(form.get(name)) : null);
-    onApply({ sector: form.get('sector') || null, minArea: number('minArea'), maxPriceUsd: number('maxPriceUsd') });
+    // Option values are already numbers for area and price, so filterLots compares m² and dollars.
+    onApply({ sector: fromDraft(sector), minArea: fromDraft(minArea), maxPriceUsd: fromDraft(maxPriceUsd) });
   };
 
   return (
-    // Native selects on purpose: the phone's own picker, and no dropdown stuck under the dialog's top layer.
     <form className="sim-form" onSubmit={handleSubmit}>
       {options.sectors.length > 0 && (
-        <>
-          <label htmlFor="filter-sector">Sector</label>
-          <select id="filter-sector" name="sector" defaultValue={filters.sector ?? ''}>
-            <option value="">Todos los sectores</option>
-            {options.sectors.map((sector) => <option key={sector}>{sector}</option>)}
-          </select>
-        </>
+        <Select
+          id="filter-sector"
+          label="Sector"
+          size="lg"
+          value={sector}
+          onChange={(event) => setSector(event.target.value)}
+          options={[
+            { value: '', label: 'Todos los sectores' },
+            ...options.sectors.map((value) => ({ value, label: value })),
+          ]}
+        />
       )}
       {options.minAreas.length > 0 && (
-        <>
-          <label htmlFor="filter-area">Superficie mínima</label>
-          <select id="filter-area" name="minArea" defaultValue={filters.minArea ?? ''}>
-            <option value="">Cualquier superficie</option>
-            {options.minAreas.map((area) => <option key={area} value={area}>{area} m²</option>)}
-          </select>
-        </>
+        <Select
+          id="filter-area"
+          label="Superficie mínima"
+          size="lg"
+          value={minArea}
+          onChange={(event) => setMinArea(event.target.value)}
+          options={[
+            { value: '', label: 'Cualquier superficie' },
+            ...options.minAreas.map((area) => ({ value: area, label: `${area} m²` })),
+          ]}
+        />
       )}
       {options.maxPricesUsd.length > 0 && (
-        <>
-          <label htmlFor="filter-price">Precio máximo del lote</label>
-          <select id="filter-price" name="maxPriceUsd" defaultValue={filters.maxPriceUsd ?? ''}>
-            <option value="">Sin límite</option>
-            {options.maxPricesUsd.map((price) => <option key={price} value={price}>{formatUsd(price)}</option>)}
-          </select>
-        </>
+        <Select
+          id="filter-price"
+          label="Precio máximo del lote"
+          size="lg"
+          value={maxPriceUsd}
+          onChange={(event) => setMaxPriceUsd(event.target.value)}
+          options={[
+            { value: '', label: 'Sin límite' },
+            ...options.maxPricesUsd.map((price) => ({ value: price, label: formatUsd(price) })),
+          ]}
+        />
       )}
       <Button type="submit" size="lg">Aplicar filtros</Button>
       <button type="button" className="sim-link" onClick={onClear}>Quitar filtros</button>

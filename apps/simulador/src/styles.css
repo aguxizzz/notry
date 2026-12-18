@@ -23,7 +23,7 @@
 }
 * { box-sizing: border-box; }
 body { min-width: 320px; margin: 0; }
-button, input, textarea, select { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 ::selection { background: #f2dfb9; }
 :focus-visible { outline: 3px solid var(--color-accent-dark); outline-offset: 2px; }
@@ -40,7 +40,7 @@ a.sim-link { justify-content: center; color: inherit; }
 
 /* Dialog forms (filters, consultation): stacked label and full-width control, apply button below. */
 .sim-form label { display: block; margin: 18px 0 6px; font-weight: 600; }
-.sim-form :is(input, select) { width: 100%; height: 46px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
+.sim-form input { width: 100%; height: 46px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
 .sim-form .primary-button { margin-top: 24px; }
 
 /* Shell: header row and a main area that fills the rest of the viewport without page scroll. */
