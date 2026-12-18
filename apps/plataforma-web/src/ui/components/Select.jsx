@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import './Select.css';
 
@@ -22,8 +22,17 @@ export default function Select({
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [dropdownStyle, setDropdownStyle] = useState({});
+  const [portalTarget, setPortalTarget] = useState(() => document.body);
   const wrapperRef = useRef(null);
   const triggerRef = useRef(null);
+
+  // Inside a native modal <dialog> (the simulator's), a panel in <body> would sit under the
+  // dialog's top layer whatever its z-index, so it goes inside the dialog instead.
+  // Stable callback ref: runs once when the wrapper mounts, before the list can be opened.
+  const setWrapper = useCallback((el) => {
+    wrapperRef.current = el;
+    if (el) setPortalTarget(el.closest('dialog') ?? document.body);
+  }, []);
 
   const selected = options.find(o => o.value === value);
   const listboxId = `${id}-listbox`;
@@ -101,6 +110,8 @@ export default function Select({
       e.preventDefault();
       handleToggle();
     } else if (e.key === 'Escape') {
+      // With the list open, Escape only closes the list, not the <dialog> it may be in.
+      if (open) e.preventDefault();
       setOpen(false);
       setActiveIdx(-1);
     } else if (e.key === 'ArrowDown' && open) {
@@ -125,7 +136,7 @@ export default function Select({
   return (
     <div className={`form-group ${className}`}>
       {label && <label htmlFor={id}>{label}</label>}
-      <div className="select-wrapper" ref={wrapperRef}>
+      <div className="select-wrapper" ref={setWrapper}>
         <button
           ref={triggerRef}
           type="button"
@@ -190,7 +201,7 @@ export default function Select({
               </button>
             ))}
           </div>,
-          document.body
+          portalTarget
         )}
       </div>
     </div>
