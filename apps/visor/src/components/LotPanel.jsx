@@ -32,7 +32,7 @@ export function LotPanel(props) {
       <aside id="lot-panel" className="lp" data-selected={selected ? '1' : '0'} aria-label={t.panel.label}>
         <header className="lp-head">
           {/* La etapa ya está en el selector de abajo cuando hay más de una. */}
-          <Brand project={project} stageName={stageName} showStage={stages.length <= 1} />
+          <Brand project={project} stageName={stageName} showStage={stages.length <= 1} logoOnly />
           <div className="lp-head-tools">
             <LanguageSwitch />
             <button type="button" className="lp-icon-btn" onClick={onToggleCollapsed} aria-label={t.panel.hide} title={t.panel.hide}><Ico d={I.prev} /></button>

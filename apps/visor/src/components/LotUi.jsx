@@ -51,16 +51,19 @@ export function WhatsAppLink({ phone, text, loteoId, track, className, children,
   );
 }
 
-export function Brand({ project, stageName, showStage = true }) {
+// `logoOnly`: con logo no se repite el nombre al lado (el logo ya lo dice), y el
+// logo pasa a llevar el nombre como texto alternativo.
+export function Brand({ project, stageName, showStage = true, logoOnly = false }) {
+  const hideText = logoOnly && Boolean(project?.logo_primary);
   return (
     <div className="lp-brand">
       {project?.logo_primary
-        ? <img className="lp-brand-logo" src={project.logo_primary} alt="" />
+        ? <img className="lp-brand-logo" src={project.logo_primary} alt={hideText ? (project.name ?? '') : ''} />
         : <span className="lp-brand-mark" aria-hidden="true">{(project?.name ?? stageName ?? 'L').trim().slice(0, 2).toUpperCase()}</span>}
-      <span className="lp-brand-txt">
+      {!hideText && <span className="lp-brand-txt">
         <b>{project?.name ?? stageName ?? t.project}</b>
         {project?.name && stageName && showStage && <small>{stageName}</small>}
-      </span>
+      </span>}
     </div>
   );
 }

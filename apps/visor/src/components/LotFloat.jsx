@@ -71,7 +71,7 @@ export function LotFloat(props) {
     <div id="lot-float" className="lf" data-list={listOpen ? '1' : '0'} data-selected={selected ? '1' : '0'} style={{ '--lf-sheet': `${FLOAT_SHEET_RATIO * 100}dvh` }}>
       <header className="lf-top lf-glass">
         <div className="lf-top-row">
-          <Brand project={project} stageName={stageName} showStage={stages.length <= 1} />
+          <Brand project={project} stageName={stageName} showStage={stages.length <= 1} logoOnly />
           {stages.length > 1 && <StageSwitch className="lf-stages" stages={stages} currentStageId={currentStageId} busy={stageBusy} onSelect={onSelectStage} />}
           <LanguageSwitch className="lf-lang" />
         </div>
