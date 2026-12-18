@@ -52,9 +52,13 @@ export async function updateOrg({ apiFetch, phone, org_name, cement_bag_rate_ars
 }
 
 // Solo owner: borra los datos de medición (embudo, clicks por lote) de la org. Irreversible.
-export async function resetOrgAnalytics({ apiFetch }) {
+// `filter` acota por loteo y fechas (ver utils/dataReset.js); vacío borra todo.
+// Con dryRun solo cuenta lo que se borraría, sin tocar nada.
+export async function resetOrgAnalytics({ apiFetch, filter = {}, dryRun = false }) {
   return apiFetch(`${API_BASE}/organizations/me/analytics/reset`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...filter, dry_run: dryRun }),
   });
 }
 

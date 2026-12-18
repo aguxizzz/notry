@@ -1,0 +1,54 @@
+/* Filters of each delete field in Cuenta → Datos (DataPanel.jsx): measurements and activity. */
+
+.data-panel-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.data-panel-filters > .form-group {
+  margin: 0;
+}
+
+/* Long loteo names ("Proyecto · Etapa") get the room; the period select stays compact. */
+.data-panel-filters > .data-panel-target {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.data-panel-filters > .data-panel-period {
+  flex: 0 1 180px;
+}
+
+/* The danger button sits at the end of the row, after the dates when they show. */
+.data-panel-filters > button {
+  margin-left: auto;
+}
+
+.data-panel-range {
+  display: flex;
+  gap: var(--space-sm);
+  flex: 1 1 100%;
+}
+
+.data-panel-range .form-group {
+  flex: 1;
+  margin: 0;
+}
+
+.data-panel-range label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* Sits between the message and the actions of the confirm modal. */
+.delete-confirm .data-panel-count {
+  margin: calc(var(--space-sm) * -1) 0 var(--space-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-main);
+}

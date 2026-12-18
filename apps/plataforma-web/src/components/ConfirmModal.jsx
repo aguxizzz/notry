@@ -14,6 +14,8 @@ export default function ConfirmModal({
   confirmLabel = 'Eliminar',
   cancelLabel = 'Cancelar',
   loading = false,
+  // Keeps confirm off while the caller still checks something (e.g. counting what a delete takes).
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   inline = false,
@@ -61,7 +63,7 @@ export default function ConfirmModal({
           <Button variant="outline" size="sm" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button size="sm" onClick={onConfirm} disabled={loading} loading={loading}>
+          <Button size="sm" onClick={onConfirm} disabled={loading || confirmDisabled} loading={loading}>
             {confirmLabel}
           </Button>
         </div>

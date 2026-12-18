@@ -1,3 +1,4 @@
+// Activity log requests: record an entry (logActivity) and delete a batch.
 import { API_BASE } from '../config';
 
 export async function postActivityLog({ apiFetch, activityType, entityType, entityId, loteOwnerId, description, extraData }) {
@@ -34,5 +35,15 @@ export function logActivity({ apiFetch, activityType, entityType, entityId, lote
     type: activityType,
     name: name ?? extraData?.prospect_name ?? 'Sin nombre',
     description,
+  });
+}
+
+// Owner only: deletes the clients or inventory feed (`filter.scope`) for a range of days
+// (see utils/dataReset.js). With dryRun it only counts. Resolves to { deleted }.
+export function deleteActivityLogs({ apiFetch, filter = {}, dryRun = false }) {
+  return apiFetch(`${API_BASE}/activity-logs/delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...filter, dry_run: dryRun }),
   });
 }

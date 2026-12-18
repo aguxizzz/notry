@@ -387,6 +387,12 @@ function PlatformApp() {
     void refreshSync();
   };
 
+  // The feed comes with /sync: refetch it so the deleted entries leave every view.
+  const handleActivityReset = () => {
+    void queryClient.cancelQueries({ queryKey: queryKeys.sync(syncOrgId) });
+    void refreshSync();
+  };
+
   // True while org/proyectos/sync/cobranzas están recargando para la org activa:
   // cubre tanto la carga inicial post-login como el cambio de org de un
   // super_admin en el OrgSwitcher (effectiveActiveOrgId dispara los 4 fetches).
@@ -683,6 +689,7 @@ function PlatformApp() {
         uploadFn={uploadFn}
         onUploadEvent={handleUploadEvent}
         onAnalyticsReset={handleAnalyticsReset}
+        onActivityReset={handleActivityReset}
         allLoteos={inventoryLoteos}
         projects={projects}
         projectsLoading={projectsLoading}
