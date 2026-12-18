@@ -3,23 +3,28 @@
 import { fmtArea } from '../../visor/src/lotData.js';
 import { manzanaCode } from '../../visor/src/loteLabels.js';
 
+// Share the formatters across all lots. The map and list can show hundreds of amounts at once.
+const arsFormatter = new Intl.NumberFormat('es-AR', {
+  style: 'currency', currency: 'ARS', maximumFractionDigits: 0,
+});
+const ucbFormatter = new Intl.NumberFormat('es-AR', {
+  maximumFractionDigits: 1, minimumFractionDigits: 0,
+});
+// es-AR writes "US$ 12.000": a bare "$12,000" reads as pesos next to the ARS installments.
+const usdFormatter = new Intl.NumberFormat('es-AR', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 0,
+});
+
 export function formatArs(value) {
-  return new Intl.NumberFormat('es-AR', {
-    style: 'currency', currency: 'ARS', maximumFractionDigits: 0,
-  }).format(value);
+  return arsFormatter.format(value);
 }
 
 export function formatUcb(value) {
-  return new Intl.NumberFormat('es-AR', {
-    maximumFractionDigits: 1, minimumFractionDigits: 0,
-  }).format(value);
+  return ucbFormatter.format(value);
 }
 
-// es-AR writes "US$ 12.000": a bare "$12,000" reads as pesos next to the ARS installments.
 export function formatUsd(value) {
-  return new Intl.NumberFormat('es-AR', {
-    style: 'currency', currency: 'USD', maximumFractionDigits: 0,
-  }).format(value);
+  return usdFormatter.format(value);
 }
 
 /** A candidate's installment in today's pesos, or "Contado" when the down payment covers the lot. */
