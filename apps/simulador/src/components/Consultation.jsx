@@ -98,15 +98,22 @@ function CopyMessage({ message }) {
   );
 }
 
+/** Keep typing local to the consultation. Only the contact survives closing or changing lots. */
+export default function Consultation({ terms, ...props }) {
+  const [contact, setContact] = useState({ name: '', phone: '' });
+  // Unmount the form to reset errors, edits and send status on the next visit.
+  if (!terms) return null;
+  return <ConsultationForm {...props} terms={terms} contact={contact} onContactChange={setContact} />;
+}
+
 /**
  * `terms` is the snapshot of the detail (lot, plan, down payment) and `monthlyArs` the amount the
  * buyer said they can pay, sent so the back writes the simulation into the prospect's notes.
- * `contact` ({ name, phone }) and `onContactChange` come from App, so what was typed survives
- * closing the modal. `sentEntry` is this lot's earlier consultation (sentConsultations.js), if any:
+ * `sentEntry` is this lot's earlier consultation (sentConsultations.js), if any:
  * then there's no form, only what was sent. `onSent` records a new one and `onReplaceSent(lotId,
  * entry | null)` a correction or an undo. `onBack` returns to the detail.
  */
-export default function Consultation({
+function ConsultationForm({
   project, terms, monthlyArs, contact, onContactChange, sentEntry, onSent, onReplaceSent, onBack, onClose,
 }) {
   const { lot, plan, downPaymentArs } = terms;

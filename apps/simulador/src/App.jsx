@@ -68,8 +68,6 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Lot modal: `{ step: 'detail' | 'consult', fromList, terms }`, null when closed.
   const [detail, setDetail] = useState(null);
-  // Lives here, not in the form, so closing the modal or consulting another lot keeps what was typed.
-  const [contact, setContact] = useState({ name: '', phone: '' });
   // Lots already consulted from this browser: one consultation per lot, also after a reload.
   const { sent, markSent, replaceSent } = useSentConsultations(project?.id ?? null);
   const configurationError = hasProjectIdentity
@@ -362,20 +360,17 @@ function Simulator({ projectSlug, onFrameStatus }) {
             onViewInVisor={project.viewerLoteoId ? () => openInVisor(detailLot.id) : null}
           />
         )}
-        {detail?.step === 'consult' && (
-          <Consultation
-            project={project}
-            terms={detail.terms}
-            monthlyArs={deferred.monthlyArs}
-            contact={contact}
-            onContactChange={setContact}
-            sentEntry={sent[detailLot.id] ?? null}
-            onSent={markSent}
-            onReplaceSent={replaceSent}
-            onBack={() => setDetail({ ...detail, step: 'detail' })}
-            onClose={() => setDetail(null)}
-          />
-        )}
+        {/* Keep the contact draft mounted across lots, even when the form is closed. */}
+        <Consultation
+          project={project}
+          terms={detail?.step === 'consult' ? detail.terms : null}
+          monthlyArs={deferred?.monthlyArs}
+          sentEntry={detailLot ? sent[detailLot.id] ?? null : null}
+          onSent={markSent}
+          onReplaceSent={replaceSent}
+          onBack={() => setDetail({ ...detail, step: 'detail' })}
+          onClose={() => setDetail(null)}
+        />
       </Dialog>
       {helpDialog}
       <Dialog title={t.app.filterList} open={filtersOpen} onClose={() => setFiltersOpen(false)}>
