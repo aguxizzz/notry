@@ -83,12 +83,18 @@ function Simulator({ projectSlug, onFrameStatus }) {
   if (!isPhone && budgetOpen) setBudgetOpen(false);
 
   // Values from the selection, not the raw state: a shared link may carry amounts out of range.
-  const { monthlyArs = 0 } = selection ?? {};
+  const { monthlyArs = 0, downPaymentArs, planId } = selection ?? {};
+  // A lot, stage, view or filter change leaves the budget intact. Keep the same object so
+  // those interactions don't queue another calculation and sort of every lot.
+  const budget = useMemo(
+    () => (planId ? { monthlyArs, downPaymentArs, planId } : null),
+    [monthlyArs, downPaymentArs, planId],
+  );
   // The results trail the slider by a frame or two when React is busy, so redrawing dozens of
   // lots on the plan never makes the slider stutter. The panel keeps reading `selection`.
-  const deferred = useDeferredValue(selection);
+  const deferred = useDeferredValue(budget);
   const simulation = useMemo(
-    () => (project && deferred?.planId ? computeSimulation(project, deferred) : null),
+    () => (project && deferred ? computeSimulation(project, deferred) : null),
     [project, deferred],
   );
   // With nothing in budget, the plan still points at the cheapest lot and what it would take.
