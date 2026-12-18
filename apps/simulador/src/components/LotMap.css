@@ -1,34 +1,24 @@
 /* Plan area: dotted paper while the image loads, the drawing centered (and maybe turned) on top,
    lot outlines in an SVG over the image and a tag per lot anchored at its label point. */
 .lot-map { position: relative; min-height: 0; overflow: hidden; background: radial-gradient(#dcd5ca .8px, transparent 1px) center / 15px 15px; }
-/* transform-origin comes inline: the center of the stage in focus (fitPlane). */
-.lot-map__plane { position: absolute; border-radius: 12px; box-shadow: var(--shadow-md); }
-@media (prefers-reduced-motion: no-preference) {
-  /* Glides from one stage to the other instead of jumping. */
-  .lot-map__plane { transition: width .4s ease, height .4s ease, left .4s ease, top .4s ease; }
-  /* Keep the photo crop in step with the stage change. */
-  .lot-map__plane img { transition: clip-path .4s ease; }
-}
-.lot-map__plane img, .lot-map__plane svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
-/* Toned down so the gold outlines and white tags read over a busy aerial. */
-.lot-map__plane img { filter: saturate(.7) brightness(.87); user-select: none; }
-/* A stage near one edge leaves extra scenery on the opposite side. Mirror the nearer
-   edge across the focus on both axes, so the visible photo stays centered even after rotation. */
-@media (min-width: 851px) {
-  .lot-map__plane { box-shadow: none; }
-  .lot-map__plane img {
-    clip-path: inset(
-      max(0%, 2 * var(--focus-y) - 100%)
-      max(0%, 100% - 2 * var(--focus-x))
-      max(0%, 100% - 2 * var(--focus-y))
-      max(0%, 2 * var(--focus-x) - 100%)
-      round 12px
-    );
-  }
-}
+/* The canvas and overlay share a camera. Only the overlay's transform moves during a glide. */
+.lot-map__plane { position: absolute; transform-origin: 0 0; }
+.lot-map__plane[data-gliding] { will-change: transform; }
+.lot-map__plane svg, .lot-map__photo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Tone down the aerial so the gold outlines and white tags stay legible. */
+.lot-map__photo { filter: saturate(.7) brightness(.87); }
 .lot-map__plane polygon { fill: #fff7d948; stroke: white; stroke-width: 1.6; vector-effect: non-scaling-stroke; cursor: pointer; pointer-events: all; }
 /* Copy drawn over the hovered or chosen lot (LotMap): clicks go through to the real one below. */
 .lot-map__plane polygon.is-highlight { fill: #ffbf37a1; stroke: #ffdb80; stroke-width: 3; pointer-events: none; }
+/* Lots of the stage out of frame: still there as a hint of what's in budget over there, but
+   quiet and out of reach (picking one is done with the stage switch). */
+.lot-map__plane polygon.is-offstage { opacity: .45; pointer-events: none; }
+/* The new selection should appear with its tag, not flash over a distant lot at takeoff. */
+.lot-map__tag.is-offstage, .lot-map__plane[data-gliding] :is(.lot-map__tag, .is-highlight) { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Fade out before the turn and bring the new tags back at their final size. */
+  .lot-map__plane polygon, .lot-map__tag { transition: opacity .18s ease; }
+}
 
 /* Tag sits above its point with a small arrow pointing down at it. */
 .lot-map__tag {

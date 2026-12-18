@@ -173,7 +173,8 @@ function Simulator({ projectSlug, onFrameStatus }) {
   const cheapestStage = !count && stages.some((item) => item.name === cheapest?.lot.sector) ? cheapest.lot.sector : null;
   const stage = cheapestStage ?? selection.stage;
   const focus = stages.find((item) => item.name === stage)?.bounds;
-  // Only the zoomed stage's lots get tags: the other stage is out of frame anyway.
+  // Lots of the zoomed stage: the only ones with tags and the ones the card picks from. The plan
+  // still draws the rest, faded, so switching stages slides between them.
   const stageLots = stage ? mapLots.filter((lot) => lot.sector === stage) : mapLots;
   // Lots in budget per stage, for the switch. Without any, mapLots holds the cheapest one: not "in budget".
   const stageCounts = new Map(stages.map(({ name }) => [name, count ? mapLots.filter((lot) => lot.sector === name).length : 0]));
@@ -275,10 +276,12 @@ function Simulator({ projectSlug, onFrameStatus }) {
               the image and slow phones stuttered on every switch back to Plano. */}
           {showMap && (
             <LotMap
-              imageUrl={project.planImageUrl}
               image={planImage}
-              lots={stageLots}
+              lots={mapLots}
+              stage={stage}
               focus={focus}
+              // On phones, shift edge stages to avoid a gap beside the photo.
+              fill={isPhone}
               selectedId={selectedId}
               onSelect={(lotId) => dispatch({ type: 'selectLot', lotId })}
               // Phones keep north steady by device orientation; desktop turns only if it pays off.

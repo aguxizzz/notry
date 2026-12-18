@@ -23,7 +23,8 @@ const STAGE_PAD = 0.02;
 /**
  * Size and position of the drawing inside `box` ({ width, height }), for an image of
  * `image` ({ width, height }) px. The result is the unrotated box (CSS width/height/left/top)
- * plus `angle` (0 or 90) and the point it turns around (`originX`/`originY`, 0..1 of the image).
+ * plus `angle` (0 or 90) and the point it turns around (`originX`/`originY`, 0..1 of the image),
+ * and the camera it came from (`scale`, see placePlane), which is what the stage change animates.
  *
  * `focus` ({ x0, y0, x1, y1 }, normalized) is the part of the drawing that has to fit: a stage
  * zooms in on its lots and the rest overflows the box. Without it, the whole drawing fits.
@@ -32,8 +33,10 @@ const STAGE_PAD = 0.02;
  * `landscape` forces the orientation: phones pass the device's, so north doesn't flip when the
  * browser bars make the map area squarish. Without it, the drawing turns only if that makes it
  * noticeably bigger.
+ *
+ * `fill`: see placePlane. Phones pass it; desktop crops the photo around the focus instead.
  */
-export function fitPlane(box, image, { landscape, focus = FULL_AREA } = {}) {
+export function fitPlane(box, image, { landscape, focus = FULL_AREA, fill = false } = {}) {
   const areaWidth = image.width * (focus.x1 - focus.x0);
   const areaHeight = image.height * (focus.y1 - focus.y0);
   const scaleFor = (rotated) => {
@@ -47,19 +50,133 @@ export function fitPlane(box, image, { landscape, focus = FULL_AREA } = {}) {
   const rotated = canTurn && (landscape == null
     ? scaleFor(true) > scaleFor(false) * ROTATE_GAIN
     : landscape !== ratio > 1);
-  const scale = scaleFor(rotated);
+  const camera = {
+    scale: scaleFor(rotated),
+    originX: (focus.x0 + focus.x1) / 2,
+    originY: (focus.y0 + focus.y1) / 2,
+    angle: rotated ? 90 : 0,
+  };
+  return placePlane(box, image, camera, { fill });
+}
+
+/**
+ * The drawing's CSS box for a `camera` ({ scale, originX, originY, angle }): `scale` px of the
+ * box per image px, the image point at the box center and the turn around it. Keeps the camera
+ * fields so a later animation can start from what's on screen.
+ *
+ * With `fill`, the drawing slides (never zooms) so it covers the box on each axis where it's big
+ * enough: a stage near the drawing's edge, centered, left a strip of dotted background beside it.
+ * The focus still fits, since it lies inside the drawing and the drawing only moves toward it.
+ */
+export function placePlane(box, image, camera, { fill = false } = {}) {
+  const { scale, originX, originY, angle } = camera;
   const width = image.width * scale;
   const height = image.height * scale;
-  const originX = (focus.x0 + focus.x1) / 2;
-  const originY = (focus.y0 + focus.y1) / 2;
+  let shiftX = 0;
+  let shiftY = 0;
+  if (fill) {
+    // On-screen extent of the drawing around the box center. CSS rotate(90deg) turns clockwise:
+    // the image's top edge ends up on the right, its left edge on top.
+    const turned = angle >= 45;
+    const [left, right] = turned ? [(1 - originY) * height, originY * height] : [originX * width, (1 - originX) * width];
+    const [above, below] = turned ? [originX * width, (1 - originX) * width] : [originY * height, (1 - originY) * height];
+    shiftX = coverShift(box.width / 2 - left, box.width / 2 + right, box.width);
+    shiftY = coverShift(box.height / 2 - above, box.height / 2 + below, box.height);
+  }
   return {
     width,
     height,
-    left: box.width / 2 - originX * width,
-    top: box.height / 2 - originY * height,
-    angle: rotated ? 90 : 0,
-    originX,
-    originY,
+    left: box.width / 2 - originX * width + shiftX,
+    top: box.height / 2 - originY * height + shiftY,
+    ...camera,
+  };
+}
+
+/** How far to move a span [start, end] so it covers [0, size], or 0 if it's too short to. */
+function coverShift(start, end, size) {
+  if (end - start < size) return 0;
+  if (start > 0) return -start;
+  if (end < size) return size - end;
+  return 0;
+}
+
+/** The smallest bounds holding both `a` and `b` (normalized { x0, y0, x1, y1 }). */
+export function unionBounds(a = FULL_AREA, b = FULL_AREA) {
+  return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+}
+
+/**
+ * The photo's crop on desktop ([top, right, bottom, left] insets, 0..1 of the drawing): a stage
+ * near one edge would leave extra scenery on the opposite side, so the nearer edge is mirrored
+ * across the focus on both axes and the visible photo stays centered on it, turned or not.
+ */
+export function photoCrop({ originX, originY }) {
+  return [
+    Math.max(0, 2 * originY - 1),
+    Math.max(0, 1 - 2 * originX),
+    Math.max(0, 1 - 2 * originY),
+    Math.max(0, 2 * originX - 1),
+  ];
+}
+
+/** Open to both stages by halfway, then close around the destination without snapping either edge. */
+export function tweenCrop(from, to, t) {
+  const weight = Math.cos(Math.PI * t) ** 2;
+  return from.map((start, side) => {
+    const open = Math.min(start, to[side]);
+    return open + ((t < 0.5 ? start : to[side]) - open) * weight;
+  });
+}
+
+/**
+ * CSS matrix() that makes an element laid out as `base` (a placePlane result, with
+ * transform-origin 0 0) show up on screen as `plane`. A glide lays the drawing out once and moves
+ * only this transform: resizing it every frame re-scaled and repainted the whole photo, which
+ * lagged and flickered.
+ */
+export function planeMatrix(base, plane) {
+  const k = plane.scale / base.scale;
+  const rad = (plane.angle * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  // plane turns around its origin (in its own px), then sits at its left/top.
+  const ox = plane.originX * plane.width;
+  const oy = plane.originY * plane.height;
+  const e = plane.left + ox - (cos * ox - sin * oy) - base.left;
+  const f = plane.top + oy - (sin * ox + cos * oy) - base.top;
+  return [k * cos, k * sin, -k * sin, k * cos, e, f];
+}
+
+/**
+ * The camera `t` (0..1, already eased) of the way from `from` to `to`. Center and angle move
+ * straight; the zoom goes in log steps so it feels even, and dips on the way to `wideScale` at
+ * the middle (when that's farther out), so the buyer sees both stages and where the new one is.
+ */
+export function tweenCamera(from, to, t, wideScale = Infinity) {
+  const lerp = (a, b) => a + (b - a) * t;
+  const logFrom = Math.log(from.scale);
+  const logTo = Math.log(to.scale);
+  const dip = Math.min(0, Math.log(wideScale) - (logFrom + logTo) / 2);
+  return {
+    scale: Math.exp(lerp(logFrom, logTo) + dip * Math.sin(Math.PI * t)),
+    originX: lerp(from.originX, to.originX),
+    originY: lerp(from.originY, to.originY),
+    angle: lerp(from.angle, to.angle),
+  };
+}
+
+/** Interpolate the already fitted screen anchors. Reapplying phone edge constraints mid-turn
+ * would switch axes at 45 degrees or drop the offset as soon as the photo got too small. */
+export function tweenPlane(from, to, t, wideScale) {
+  const camera = tweenCamera(from, to, t, wideScale);
+  const width = from.width * camera.scale / from.scale;
+  const height = from.height * camera.scale / from.scale;
+  const x = (p) => p.left + p.originX * p.width;
+  const y = (p) => p.top + p.originY * p.height;
+  return {
+    ...camera, width, height,
+    left: x(from) + (x(to) - x(from)) * t - camera.originX * width,
+    top: y(from) + (y(to) - y(from)) * t - camera.originY * height,
   };
 }
 

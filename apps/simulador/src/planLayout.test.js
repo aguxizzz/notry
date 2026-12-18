@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { fitPlane, labelsFitAmounts, planLots, planStages } from './planLayout.js';
+import {
+  fitPlane, labelsFitAmounts, photoCrop, placePlane, planeMatrix, planLots, planStages, tweenCamera, tweenCrop, tweenPlane,
+} from './planLayout.js';
 
 // The prototype's drawing: portrait, 830 × 1245.
 const portrait = { width: 830, height: 1245 };
@@ -10,8 +12,105 @@ const portrait = { width: 830, height: 1245 };
 test('en un espacio vertical el plano no gira y queda centrado', () => {
   // Con los márgenes (24 y 12) entra justo a escala 1.
   assert.deepEqual(fitPlane({ width: 854, height: 1257 }, portrait), {
-    width: 830, height: 1245, left: 12, top: 6, angle: 0, originX: 0.5, originY: 0.5,
+    width: 830, height: 1245, left: 12, top: 6, angle: 0, originX: 0.5, originY: 0.5, scale: 1,
   });
+});
+
+test('con fill una etapa pegada al borde corre el plano hasta tapar el espacio', () => {
+  // Etapa en la franja izquierda: centrada, el dibujo dejaría 200 px de fondo a la izquierda.
+  const focus = { x0: 0, y0: 0.4, x1: 0.2, y1: 0.6 };
+  const box = { width: 400, height: 400 };
+  const centered = fitPlane(box, portrait, { focus });
+  assert.equal(centered.left, 400 / 2 - 0.1 * centered.width);
+  assert.ok(centered.left > 0);
+  const filled = fitPlane(box, portrait, { focus, fill: true });
+  assert.equal(filled.left, 0);
+  // Arriba y abajo sobraba dibujo: ahí no se mueve.
+  assert.equal(filled.top, centered.top);
+  // La etapa sigue entrando entera.
+  assert.ok(0.2 * filled.width <= box.width);
+});
+
+test('con fill y girado, el borde izquierdo de la imagen queda arriba', () => {
+  // Girado 90°, la franja de arriba del dibujo (y chico) queda a la derecha en pantalla y el
+  // borde izquierdo (x chico) arriba: una etapa en x0 = 0 dejaba fondo arriba.
+  const focus = { x0: 0, y0: 0.4, x1: 0.2, y1: 0.6 };
+  const box = { width: 400, height: 400 };
+  const plane = fitPlane(box, portrait, { focus, fill: true, landscape: true });
+  assert.equal(plane.angle, 90);
+  // El punto de giro (centro del foco) cae a 0,1 × ancho del borde izquierdo de la imagen, que
+  // girada es el borde de arriba: tiene que quedar en y = 0.
+  const originOnScreenY = plane.top + plane.originY * plane.height;
+  assert.equal(Math.round(originOnScreenY - plane.originX * plane.width), 0);
+});
+
+test('un dibujo más chico que el espacio no se corre aunque pida fill', () => {
+  const plane = fitPlane({ width: 2000, height: 2000 }, portrait, { fill: true });
+  assert.equal(plane.left, fitPlane({ width: 2000, height: 2000 }, portrait).left);
+});
+
+test('la matriz lleva el plano de partida a donde está la cámara', () => {
+  // Espacio vertical: la matriz parte del plano sin girar.
+  const box = { width: 700, height: 1000 };
+  const base = fitPlane(box, portrait, { focus: { x0: 0.5, y0: 0.1, x1: 1, y1: 0.5 } });
+  assert.equal(base.angle, 0);
+  // Sin moverse, la identidad.
+  assert.deepEqual(planeMatrix(base, base).map((v) => Math.round(v * 1e9) / 1e9 + 0), [1, 0, 0, 1, 0, 0]);
+  // Con otra cámara girada, una esquina de la imagen cae donde la pondría el plano real.
+  const plane = placePlane(box, portrait, { scale: base.scale / 2, originX: 0.3, originY: 0.7, angle: 90 });
+  const [a, b, c, d, e, f] = planeMatrix(base, plane);
+  // Esquina de arriba a la izquierda (0, 0) del plano base, en px del elemento base.
+  const screen = [base.left + e, base.top + f];
+  // En el plano real: (0, 0) gira 90° alrededor del origen y queda en left/top.
+  const ox = plane.originX * plane.width;
+  const oy = plane.originY * plane.height;
+  const expected = [plane.left + ox + oy, plane.top + oy - ox];
+  assert.deepEqual(screen.map(Math.round), expected.map(Math.round));
+  // El ancho de la imagen base se achica a la mitad y gira: (1, 0) → (0, ½).
+  assert.deepEqual([a, b, c, d].map((v) => Math.round(v * 1e9) / 1e9 + 0), [0, 0.5, -0.5, 0]);
+});
+
+test('el recorte de la foto se centra en la etapa y en el viaje abarca las dos', () => {
+  // Etapa a la izquierda abajo: se recorta a la derecha y arriba para que quede en el centro.
+  const mitte = photoCrop({ originX: 0.15, originY: 0.7 });
+  assert.deepEqual(mitte.map((v) => Math.round(v * 100) / 100), [0.4, 0.7, 0, 0]);
+  const linden = photoCrop({ originX: 0.7, originY: 0.35 });
+  assert.deepEqual(tweenCrop(mitte, linden, 0), mitte);
+  assert.deepEqual(tweenCrop(mitte, linden, 0.5).map((v) => Math.round(v * 100) / 100), [0, 0, 0, 0]);
+  assert.deepEqual(tweenCrop(mitte, linden, 1), linden);
+  // Si se vuelve antes de llegar, el recorte arranca donde estaba.
+  const partial = tweenCrop(mitte, linden, 0.25);
+  assert.ok(Math.abs(partial[1] - 0.35) < 1e-9);
+  assert.deepEqual(tweenCrop(partial, mitte, 0), partial);
+});
+
+test('el giro en celular no salta a los 45 grados ni al invertir el viaje', () => {
+  const box = { width: 400, height: 400 };
+  const focus = { x0: 0, y0: 0.4, x1: 0.2, y1: 0.6 };
+  const from = fitPlane(box, portrait, { focus, fill: true });
+  const to = fitPlane(box, portrait, { focus, fill: true, landscape: true });
+  const before = tweenPlane(from, to, 0.49999, 0.4);
+  const after = tweenPlane(from, to, 0.50001, 0.4);
+  const reverse = tweenPlane(after, from, 0, 0.4);
+  for (const key of ['left', 'top', 'width', 'height', 'angle']) {
+    assert.ok(Math.abs(before[key] - after[key]) < 0.1);
+    assert.ok(Math.abs(reverse[key] - after[key]) < 1e-9);
+    assert.ok(Math.abs(tweenPlane(from, to, 1, 0.4)[key] - to[key]) < 1e-9);
+  }
+});
+
+test('la cámara entre dos etapas pasa por el medio y se aleja hasta ver las dos', () => {
+  const from = { scale: 4, originX: 0.2, originY: 0.7, angle: 0 };
+  const to = { scale: 1, originX: 0.7, originY: 0.3, angle: 0 };
+  assert.deepEqual(tweenCamera(from, to, 0, 0.5), from);
+  const end = tweenCamera(from, to, 1, 0.5);
+  assert.equal(Math.round(end.scale * 1e9) / 1e9, 1);
+  const middle = tweenCamera(from, to, 0.5, 0.5);
+  assert.equal(Math.round(middle.originX * 100) / 100, 0.45);
+  // Sin el alejamiento serían 2 (media geométrica de 4 y 1); con él, la escala de las dos juntas.
+  assert.equal(Math.round(middle.scale * 1e9) / 1e9, 0.5);
+  // Si las dos ya entran más cerca que el medio, no se aleja de más.
+  assert.equal(Math.round(tweenCamera(from, to, 0.5, 3).scale * 1e9) / 1e9, 2);
 });
 
 test('con una etapa enfocada entra esa parte y el resto sobra', () => {
