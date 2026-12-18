@@ -1,4 +1,6 @@
+// Activity feed of the session's org: /sync rows plus local entries not saved yet.
 import { useState, useCallback, useLayoutEffect, useRef } from 'react';
+import { mergeActivityFeed } from '../utils/activityFeed';
 
 const EMPTY_FEED = [];
 
@@ -33,30 +35,10 @@ export function useActivityFeed(scope) {
     isOptimistic: false, // Mark as real data
   });
 
-  // Create a content signature to dedupe optimistic vs real activities
-  const getSignature = (activity) => {
-    return `${activity.type}|${activity.description}`;
-  };
-
-  // Merge activity_logs from the snapshot with entries already shown locally.
+  // Server rows replace whatever the feed had; local entries wait for theirs (see mergeActivityFeed).
   const handleRawActivities = useCallback((rawItems) => {
     const incoming = rawItems.map(normalizeItem);
-    setActivitiesState(prev => {
-      // Remove optimistic activities that now have real counterparts from the API
-      const incomingSignatures = new Set(incoming.map(getSignature));
-      const filtered = prev.filter(a => {
-        // Keep non-optimistic activities or optimistic ones without a real counterpart
-        return !a.isOptimistic || !incomingSignatures.has(getSignature(a));
-      });
-
-      // Only add incoming items that aren't already present (by ID or signature)
-      const existingIds = new Set(filtered.map(a => a.id));
-      const existingSignatures = new Set(filtered.map(getSignature));
-      const trulyNew = incoming.filter(a => !existingIds.has(a.id) && !existingSignatures.has(getSignature(a)));
-
-      if (trulyNew.length === 0) return filtered; // no changes
-      return [...trulyNew, ...filtered];
-    });
+    setActivitiesState(prev => mergeActivityFeed(prev, incoming));
   }, [setActivitiesState]);
 
   // High-level helper: optimistically push a single activity. Consumers should
