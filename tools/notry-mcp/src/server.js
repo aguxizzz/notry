@@ -108,7 +108,9 @@ server.registerTool('list_loteos', {
   annotations: { readOnlyHint: true },
 }, async () => {
   const loteos = await listAll('/loteos');
-  return json(loteos.map(l => ({ id: l.id, name: l.name, slug: l.slug, has_plano: Boolean(l.blueprint_url) })));
+  return json(loteos.map(l => ({
+    id: l.id, name: l.name, slug: l.slug, has_plano: Boolean(l.blueprint_url), launched: l.launched,
+  })));
 });
 
 server.registerTool('create_loteo', {
@@ -161,6 +163,9 @@ server.registerTool('update_loteo', {
     slug: loteoSlug.optional(),
     ...loteoImagePaths,
     ...loteoLocation,
+    // Without this field zod drops it, so the PATCH would never carry the flag.
+    launched: z.boolean().optional()
+      .describe('false marks the stage as "Próximamente": shown in the visor without price or inquiries.'),
     loading_gallery: loadingGalleryInput.optional()
       .describe('Append photos by default. Use replace with an empty list to clear the loteo gallery.'),
     previous_panorama_dimensions: z.object({

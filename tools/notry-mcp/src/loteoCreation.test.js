@@ -189,6 +189,16 @@ test('previews and applies loteo and lot writes through the MCP', async t => {
   assert.equal((await sharp(galleryUpload.bytes).metadata()).format, 'webp');
   writes.length = 0;
 
+  // false is the value that matters here: it must survive both the preview and the PATCH.
+  existing[0].launched = true;
+  const launchPreview = await update({ launched: false });
+  assert.deepEqual(JSON.parse(launchPreview.content[0].text).changes, {
+    launched: { before: true, after: false },
+  });
+  await update({ launched: false, dry_run: false });
+  assert.deepEqual(JSON.parse(writes.at(-1).bytes), { launched: false });
+  writes.length = 0;
+
   const cleared = await update({ loading_gallery: { mode: 'replace', photos: [] }, dry_run: false });
   assert.deepEqual(JSON.parse(cleared.content[0].text).loading_gallery, []);
   assert.deepEqual(writes.map(write => write.pathname), [loteoPath]);
