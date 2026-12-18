@@ -34,6 +34,8 @@ const ES = {
     lot: (title, url) => `Hola, me interesa el ${title}. ${url}`,
     notify: (title, url) => `Hola, quiero que me avisen si se libera el ${title}. ${url}`,
     launch: (title, url) => `Hola, quiero que me avisen cuando salga a la venta el ${title}. ${url}`,
+    // From the "coming soon" stage modal: the whole stage, not one lot.
+    stageLaunch: (stage, project) => `Hola, quiero que me avisen cuando salga a la venta la etapa ${stage}${project ? ` de ${project}` : ''}.`,
   },
   // Desktop side panel (LotPanel) and the pieces it shares with the phone layout (LotUi).
   panel: {
@@ -42,6 +44,9 @@ const ES = {
     stage: 'Etapa',
     // Tag on a stage that is shown but not on sale yet (Loteo.launched = false).
     comingSoon: 'Próximamente',
+    // Modal when someone taps a stage that isn't on sale yet: the visor doesn't switch to it.
+    stageNotLaunched: 'Esta etapa todavía no salió a la venta. Mientras tanto podés recorrer los lotes de las etapas disponibles.',
+    understood: 'Entendido',
     viewMode: 'Modo de vista',
     lots: 'Lotes',
     nearby: 'Alrededores',
@@ -229,12 +234,15 @@ const EN = {
     lot: (title, url) => `Hi, I'm interested in ${title}. ${url}`,
     notify: (title, url) => `Hi, please let me know if ${title} becomes available again. ${url}`,
     launch: (title, url) => `Hi, please let me know when ${title} goes on sale. ${url}`,
+    stageLaunch: (stage, project) => `Hi, please let me know when the ${stage} stage${project ? ` of ${project}` : ''} goes on sale.`,
   },
   panel: {
     label: 'Development panel',
     hide: 'Hide panel',
     stage: 'Stage',
     comingSoon: 'Coming soon',
+    stageNotLaunched: 'This stage isn’t on sale yet. In the meantime you can browse the lots of the stages that are.',
+    understood: 'Got it',
     viewMode: 'View mode',
     lots: 'Lots',
     nearby: 'Nearby',
@@ -412,12 +420,15 @@ const DE = {
     lot: (title, url) => `Hallo, ich interessiere mich für ${title}. ${url}`,
     notify: (title, url) => `Hallo, bitte geben Sie mir Bescheid, wenn ${title} wieder frei wird. ${url}`,
     launch: (title, url) => `Hallo, bitte geben Sie mir Bescheid, wenn der Verkauf von ${title} startet. ${url}`,
+    stageLaunch: (stage, project) => `Hallo, bitte geben Sie mir Bescheid, wenn der Verkauf des Bauabschnitts ${stage}${project ? ` von ${project}` : ''} startet.`,
   },
   panel: {
     label: 'Baugebiet-Übersicht',
     hide: 'Übersicht ausblenden',
     stage: 'Bauabschnitt',
     comingSoon: 'Demnächst',
+    stageNotLaunched: 'Dieser Bauabschnitt ist noch nicht im Verkauf. Bis dahin können Sie die Grundstücke der verfügbaren Bauabschnitte ansehen.',
+    understood: 'Verstanden',
     viewMode: 'Ansicht',
     lots: 'Grundstücke',
     nearby: 'Umgebung',
@@ -596,12 +607,15 @@ const PT = {
     lot: (title, url) => `Olá, tenho interesse no ${title}. ${url}`,
     notify: (title, url) => `Olá, quero ser avisado se o ${title} ficar disponível. ${url}`,
     launch: (title, url) => `Olá, quero ser avisado quando o ${title} for lançado. ${url}`,
+    stageLaunch: (stage, project) => `Olá, quero ser avisado quando a etapa ${stage}${project ? ` do ${project}` : ''} for lançada.`,
   },
   panel: {
     label: 'Painel do loteamento',
     hide: 'Ocultar painel',
     stage: 'Etapa',
     comingSoon: 'Em breve',
+    stageNotLaunched: 'Esta etapa ainda não foi lançada. Enquanto isso, você pode ver os lotes das etapas disponíveis.',
+    understood: 'Entendi',
     viewMode: 'Modo de visualização',
     lots: 'Lotes',
     nearby: 'Arredores',

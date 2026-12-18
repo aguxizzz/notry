@@ -3,6 +3,7 @@ import { PoiPanel } from './PoiPanel.jsx';
 import { Compass } from './Compass.jsx';
 import { LotPanel } from './LotPanel.jsx';
 import { LotFloat } from './LotFloat.jsx';
+import { StageSoonModal } from './LotUi.jsx';
 import { MapControls, CompassTape, MapViewStrip } from './MapControls.jsx';
 import { LoadingScreen } from './LoadingScreen.jsx';
 import { OnboardingOverlay } from './OnboardingOverlay.jsx';
@@ -142,13 +143,23 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
     getOrbitInsets: getLotPanelInsets,
   });
 
-  const { goToStage: showStage } = nav;
+  const { goToStage: showStage, stages: allStages } = nav;
+  // Nombre de la etapa no lanzada que tocaron; mientras no sea null se ve el aviso.
+  const [soonStageName, setSoonStageName] = useState(null);
+  const closeSoonNotice = useCallback(() => setSoonStageName(null), []);
   const goToStage = useCallback((stageId) => {
+    // Etapa "Próximamente": no se entra (sus lotes no están a la venta), solo se avisa.
+    // Todos los caminos pasan por acá: selector de escritorio, de celular y "Ir a la etapa" de un POI.
+    const target = allStages.find((s) => s.id === stageId);
+    if (target?.launched === false) {
+      setSoonStageName(target.name);
+      return;
+    }
     // El resaltado de la fila pertenece a la etapa que se está dejando.
     hoverLot(null);
     closePanel();
     showStage(stageId);
-  }, [hoverLot, closePanel, showStage]);
+  }, [allStages, hoverLot, closePanel, showStage]);
 
   // Desde la lista (o el link directo) la ficha tiene que quedar a la vista.
   const openLotFromList = useCallback((id) => {
@@ -365,6 +376,15 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
       )}
 
       <PoiPanel poi={panel.poi} onClose={closePanel} onGoToStage={goToStage} />
+      {soonStageName && (
+        <StageSoonModal
+          stageName={soonStageName}
+          projectName={project?.name}
+          whatsappPhone={group.whatsappPhone}
+          loteoId={currentStage?.id}
+          onClose={closeSoonNotice}
+        />
+      )}
     </>
   );
 }

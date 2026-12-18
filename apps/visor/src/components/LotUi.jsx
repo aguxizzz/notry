@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 // El mismo Select del design system que usa el selector de idioma del simulador.
 import Select from '../../../plataforma-web/src/ui/components/Select.jsx';
 import { SERVICE_DEFS } from '../serviceDefs.js';
@@ -93,7 +94,49 @@ export function LanguageSwitch({ className = '' }) {
   );
 }
 
-// A stage that isn't on sale yet stays selectable (its lots can be browsed) but carries a "coming soon" tag.
+/**
+ * Aviso al tocar una etapa que todavía no salió a la venta: el visor no cambia de etapa
+ * y muestra esto en el centro, sobre una capa oscura. Se cierra con el botón, Escape o
+ * tocando afuera. Se monta en body para quedar encima del panel y del flotante de celular.
+ */
+export function StageSoonModal({ stageName, projectName, whatsappPhone, loteoId, onClose }) {
+  const buttonRef = useRef(null);
+  const titleId = useId();
+  useEffect(() => {
+    buttonRef.current?.focus();
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return createPortal(
+    <div className="lp-modal" onClick={onClose}>
+      {/* stopPropagation: un clic dentro de la tarjeta no cuenta como "tocar afuera". */}
+      <div className="lp-modal-card" role="alertdialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
+        <span className="lp-modal-icon"><Ico d={I.bell} /></span>
+        <small className="lp-modal-tag">{t.panel.comingSoon}</small>
+        <h2 id={titleId}>{stageName}</h2>
+        <p>{t.panel.stageNotLaunched}</p>
+        {/* El que quería ver esta etapa queda como contacto en vez de irse. `loteoId` es la
+            etapa donde está la visita, así el clic cuenta en el mismo embudo que su session_start. */}
+        {whatsappPhone && (
+          <WhatsAppLink
+            className="lp-btn lp-btn--wa lp-btn--block"
+            phone={whatsappPhone}
+            text={t.whatsapp.stageLaunch(stageName, projectName)}
+            loteoId={loteoId}
+            track={{ type: 'project' }}
+          >
+            <IconWhatsApp />{t.ficha.notifyLaunch}
+          </WhatsAppLink>
+        )}
+        <button ref={buttonRef} type="button" className={`lp-btn lp-btn--block ${whatsappPhone ? 'lp-btn--ghost' : 'lp-btn--primary'}`} onClick={onClose}>{t.panel.understood}</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// A stage that isn't on sale yet shows a "coming soon" tag; clicking it doesn't switch (see goToStage in ViewerExperience).
 export function StageSwitch({ stages, currentStageId, busy, onSelect, className = '' }) {
   return (
     <div className={`lp-seg ${className}`} role="group" aria-label={t.panel.stage}>
