@@ -20,7 +20,7 @@ export function LotPanel(props) {
   const {
     project, stageName, stages, currentStageId, stageBusy, onSelectStage,
     viewModes, viewMode, onSelectViewMode, services, selectedId, onSelectLot, onHoverLot, onCloseLot,
-    onPoiSelect, onToggleCollapsed, whatsappPhone, loteoId,
+    onPoiSelect, whatsappPhone, loteoId,
   } = props;
   const [tab, setTab] = useState('lotes');
   const { browser, selected, form, fichaProps } = useLotUi(props);
@@ -28,14 +28,13 @@ export function LotPanel(props) {
 
   return (
     <>
-      {/* Oculto/visible no pasa por acá: lo resuelve la clase lp-collapsed de <html> (ver usePanelLayout). */}
+      {/* Siempre visible: con un lote elegido, la ficha tapa la lista y su botón de volver es la única salida. */}
       <aside id="lot-panel" className="lp" data-selected={selected ? '1' : '0'} aria-label={t.panel.label}>
         <header className="lp-head">
           {/* La etapa ya está en el selector de abajo cuando hay más de una. */}
           <Brand project={project} stageName={stageName} showStage={stages.length <= 1} logoOnly />
           <div className="lp-head-tools">
             <LanguageSwitch />
-            <button type="button" className="lp-icon-btn" onClick={onToggleCollapsed} aria-label={t.panel.hide} title={t.panel.hide}><Ico d={I.prev} /></button>
           </div>
         </header>
 
@@ -110,10 +109,6 @@ export function LotPanel(props) {
           </footer>
         )}
       </aside>
-
-      <button type="button" className="lp-reopen" onClick={onToggleCollapsed}>
-        <Ico d={I.next} /><b>{counts.available}</b> {t.panel.available}
-      </button>
     </>
   );
 }

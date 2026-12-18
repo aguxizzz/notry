@@ -2,7 +2,7 @@
    Prototipo de referencia: design-lab/leyenda.{html,js,css} (versiones 1 y 2). */
 
 /* .select-dropdown y .lp-modal se montan en <body>, fuera del panel: también necesitan las variables. */
-.lp, .lp-reopen, .lp-map-ctrl, .lf, .select-dropdown, .lp-modal {
+.lp, .lp-map-ctrl, .lf, .select-dropdown, .lp-modal {
   --lp-ink: #1a1a1a;
   --lp-ink-2: #444;
   --lp-muted: #6b6b6b;
@@ -27,13 +27,13 @@
   color: var(--lp-ink);
   -webkit-font-smoothing: antialiased;
 }
-.lp *, .lp-reopen *, .lp-map-ctrl *, .lf * { box-sizing: border-box; }
+.lp *, .lp-map-ctrl *, .lf * { box-sizing: border-box; }
 /* :where() deja la especificidad en 0 para que las clases de cada botón (ej. .lp-btn--primary) definan el color. */
-:where(.lp, .lp-map-ctrl, .lf, .lp-modal) button, :where(.lp-reopen) { font: inherit; color: inherit; cursor: pointer; }
+:where(.lp, .lp-map-ctrl, .lf, .lp-modal) button { font: inherit; color: inherit; cursor: pointer; }
 .lp button:focus-visible, .lp a:focus-visible, .lp input:focus-visible, .lp summary:focus-visible,
 .lf button:focus-visible, .lf a:focus-visible,
-.lp-reopen:focus-visible, .lp-map-ctrl button:focus-visible, .lp-modal button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lp svg, .lp-reopen svg, .lp-map-ctrl svg, .lf svg { width: 18px; height: 18px; flex: none; }
+.lp-map-ctrl button:focus-visible, .lp-modal button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lp svg, .lp-map-ctrl svg, .lf svg { width: 18px; height: 18px; flex: none; }
 
 /* -------------------------------------------------------- contenedor */
 .lp {
@@ -51,10 +51,7 @@
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   box-shadow: var(--lp-shadow);
   overflow: hidden;
-  transition: transform 0.45s var(--lp-ease);
 }
-/* Oculto por clase en <html> y no por prop: así ocultarlo no re-renderiza el visor (ver usePanelLayout). */
-html.lp-on.lp-collapsed .lp { transform: translateX(calc(-100% - 24px)); }
 
 .lp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 16px 14px; }
 .lp-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -240,6 +237,13 @@ html.lp-on.lp-collapsed .lp { transform: translateX(calc(-100% - 24px)); }
 .lp-ficha { display: flex; flex-direction: column; gap: 14px; }
 .lp-ficha-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 10px 6px 4px 0; color: var(--lp-ink-2); font-size: 13.5px; font-weight: 500; }
 .lp-ficha-back:hover { color: var(--lp-ink); }
+/* En escritorio es la única forma de salir de la ficha (el panel ya no se oculta): botón con fondo, no un link suelto. */
+.lp .lp-ficha-back {
+  gap: 8px; margin-top: 8px; padding: 8px 14px 8px 10px; border-radius: 999px;
+  background: var(--lp-soft); color: var(--lp-ink); font-weight: 600;
+  transition: background 0.15s;
+}
+.lp .lp-ficha-back:hover { background: rgba(0, 0, 0, 0.08); }
 .lp-ficha-head { display: flex; align-items: center; gap: 12px; }
 .lp-ficha-title { flex: 1; min-width: 0; }
 .lp-ficha-title small { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lp-muted); }
@@ -292,16 +296,6 @@ html.lp-on.lp-collapsed .lp { transform: translateX(calc(-100% - 24px)); }
 
 .lp-foot { padding: 12px 16px 16px; border-top: 1px solid var(--lp-line); background: rgba(255, 255, 255, 0.45); }
 
-/* -------------------------------------------------------- panel oculto */
-.lp-reopen {
-  position: fixed; left: calc(12px + env(safe-area-inset-left)); top: 12px; z-index: 79;
-  display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 10px 14px 10px 10px; border-radius: 12px;
-  background: var(--lp-glass); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4);
-  box-shadow: var(--lp-shadow); font-size: 13.5px; transform: translateX(-140%); transition: transform 0.4s var(--lp-ease) 0.1s;
-}
-.lp-reopen b { font: 600 15px var(--lp-head); }
-html.lp-on.lp-collapsed .lp-reopen { transform: none; }
-
 /* -------------------------------------------------------- controles de la vista */
 .lp-map-ctrl {
   position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 70;
@@ -318,11 +312,10 @@ html.lp-on.lp-collapsed .lp-reopen { transform: none; }
    Con el panel abierto lo que vivía arriba a la izquierda o centrado abajo se
    corre a la zona libre de la foto. */
 html.lp-on .compass-logo { display: none; }
-html.lp-on:not(.lp-collapsed) .compass-wrap { left: calc(396px + 16px + env(safe-area-inset-left)); }
-html.lp-on.lp-collapsed .compass-wrap { top: 72px; }
-html.lp-on:not(.lp-collapsed) .stage-transition-status,
-html.lp-on:not(.lp-collapsed) .stage-transition-error,
-html.lp-on:not(.lp-collapsed) .recommended-filter-toggle { left: calc(50% + 198px); }
+html.lp-on .compass-wrap { left: calc(396px + 16px + env(safe-area-inset-left)); }
+html.lp-on .stage-transition-status,
+html.lp-on .stage-transition-error,
+html.lp-on .recommended-filter-toggle { left: calc(50% + 198px); }
 
 /* -------------------------------------------------------- flotante (celular)
    El contenedor no ocupa lugar: cada pieza se posiciona sola sobre la foto. */
@@ -475,7 +468,7 @@ html.lf-on .stage-transition-status,
 html.lf-on .stage-transition-error { bottom: calc(76px + 46px + env(safe-area-inset-bottom)); }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp, .lp-reopen, .lp-ficha-wrap, .lp-map-ctrl,
+  .lp-ficha-wrap, .lp-map-ctrl,
   .lf-top, .lf-dock, .lf-results, .lf-fab, .lf-sheet { transition-duration: 0.01ms !important; }
   .lf-scrim { animation: none; }
 }
@@ -483,10 +476,10 @@ html.lf-on .stage-transition-error { bottom: calc(76px + 46px + env(safe-area-in
 /* -------------------------------------------------------- gama baja (devicePerf.js)
    El blur se recalcula en cada cuadro mientras se mueve el panorama de abajo:
    sin él, el vidrio pasa a casi opaco para que el texto se siga leyendo. */
-html.perf-lite .lp, html.perf-lite .lp-reopen, html.perf-lite .lp-map-ctrl, html.perf-lite .lf {
+html.perf-lite .lp, html.perf-lite .lp-map-ctrl, html.perf-lite .lf {
   --lp-glass: rgba(255, 255, 255, 0.95);
 }
-html.perf-lite .lp, html.perf-lite .lp-reopen, html.perf-lite .lp-map-ctrl, html.perf-lite .lf-glass {
+html.perf-lite .lp, html.perf-lite .lp-map-ctrl, html.perf-lite .lf-glass {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

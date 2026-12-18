@@ -5,6 +5,8 @@ export const I = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   prev: '<path d="M15 18l-6-6 6-6"/>',
   next: '<path d="M9 18l6-6-6-6"/>',
+  // Flecha con cola para "volver": el chevron solo se confunde con anterior/siguiente.
+  back: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
   share: '<path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',

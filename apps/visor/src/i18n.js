@@ -40,7 +40,6 @@ const ES = {
   // Desktop side panel (LotPanel) and the pieces it shares with the phone layout (LotUi).
   panel: {
     label: 'Panel del loteo',
-    hide: 'Ocultar panel',
     stage: 'Etapa',
     // Tag on a stage that is shown but not on sale yet (Loteo.launched = false).
     comingSoon: 'Próximamente',
@@ -56,10 +55,10 @@ const ES = {
     legendLabel: 'Referencias de estado',
     location: 'Ubicación',
     seeSatellite: 'Ver en vista satelital',
-    backToLots: 'Todos los lotes',
-    backToNearby: 'Lugares cercanos',
+    // Only way out of a lot's ficha on desktop: say where it goes back to.
+    backToLots: 'Volver a todos los lotes',
+    backToNearby: 'Volver a lugares cercanos',
     advisor: 'Hablar con un asesor',
-    available: 'disponibles',
   },
   list: {
     block: (code) => `Manzana ${code}`,
@@ -241,7 +240,6 @@ const EN = {
   },
   panel: {
     label: 'Development panel',
-    hide: 'Hide panel',
     stage: 'Stage',
     comingSoon: 'Coming soon',
     stageNotLaunched: 'This stage isn’t on sale yet. In the meantime you can browse the lots of the stages that are.',
@@ -255,10 +253,9 @@ const EN = {
     legendLabel: 'Status legend',
     location: 'Location',
     seeSatellite: 'See satellite view',
-    backToLots: 'All lots',
-    backToNearby: 'Nearby places',
+    backToLots: 'Back to all lots',
+    backToNearby: 'Back to nearby places',
     advisor: 'Talk to an advisor',
-    available: 'available',
   },
   list: {
     block: (code) => `Block ${code}`,
@@ -429,7 +426,6 @@ const DE = {
   },
   panel: {
     label: 'Baugebiet-Übersicht',
-    hide: 'Übersicht ausblenden',
     stage: 'Bauabschnitt',
     comingSoon: 'Demnächst',
     stageNotLaunched: 'Dieser Bauabschnitt ist noch nicht im Verkauf. Bis dahin können Sie die Grundstücke der verfügbaren Bauabschnitte ansehen.',
@@ -443,10 +439,9 @@ const DE = {
     legendLabel: 'Legende der Status',
     location: 'Lage',
     seeSatellite: 'Satellitenansicht öffnen',
-    backToLots: 'Alle Grundstücke',
-    backToNearby: 'Orte in der Nähe',
+    backToLots: 'Zurück zu allen Grundstücken',
+    backToNearby: 'Zurück zu Orten in der Nähe',
     advisor: 'Mit einem Berater sprechen',
-    available: 'verfügbar',
   },
   list: {
     block: (code) => `Block ${code}`,
@@ -618,7 +613,6 @@ const PT = {
   },
   panel: {
     label: 'Painel do loteamento',
-    hide: 'Ocultar painel',
     stage: 'Etapa',
     comingSoon: 'Em breve',
     stageNotLaunched: 'Esta etapa ainda não foi lançada. Enquanto isso, você pode ver os lotes das etapas disponíveis.',
@@ -632,10 +626,9 @@ const PT = {
     legendLabel: 'Legenda de status',
     location: 'Localização',
     seeSatellite: 'Ver na vista de satélite',
-    backToLots: 'Todos os lotes',
-    backToNearby: 'Lugares próximos',
+    backToLots: 'Voltar para todos os lotes',
+    backToNearby: 'Voltar para lugares próximos',
     advisor: 'Falar com um corretor',
-    available: 'disponíveis',
   },
   list: {
     // Quadra is the Brazilian word for the manzana.

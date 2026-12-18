@@ -25,7 +25,7 @@
 .gesture-hint.is-on { opacity: 1; }
 /* Centrada en la zona libre de la foto: a la derecha del panel (372px + 12px
    de margen) en escritorio, encima de la barra inferior en celular. */
-html.lp-on:not(.lp-collapsed) .gesture-hint { left: calc(50% + 192px); }
+html.lp-on .gesture-hint { left: calc(50% + 192px); }
 html.lf-on .gesture-hint { top: 46%; }
 .gesture-hint b { font-size: 16px; font-weight: 600; }
 .gesture-hint small { font-size: 13px; color: rgba(255, 255, 255, 0.72); }

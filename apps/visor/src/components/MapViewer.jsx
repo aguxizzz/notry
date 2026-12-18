@@ -3,7 +3,7 @@
 // and forwards mode, selected lot and panel insets to it.
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createMapScene } from '../map3d/mapScene.js';
-import { getLotPanelInsets, subscribePanelCollapsed } from '../hooks/usePanelLayout.js';
+import { getLotPanelInsets } from '../hooks/usePanelLayout.js';
 import { t } from '../i18n.js';
 import './MapViewer.css';
 
@@ -160,17 +160,13 @@ export default function MapViewer({
     sceneRef.current?.setSelectedPoi(selectedPoiId ?? null);
   }, [selectedPoiId]);
 
-  // The panel opens, collapses or switches to the phone layout: the free area
+  // A lot opens or the layout switches between panel and phone: the free area
   // changes. Window resizes too (the panel width doesn't, but the sheet does).
   useEffect(() => {
     const update = () => sceneRef.current?.setInsets(readInsets());
     update();
     window.addEventListener('resize', update);
-    const unsubscribe = subscribePanelCollapsed(update);
-    return () => {
-      window.removeEventListener('resize', update);
-      unsubscribe();
-    };
+    return () => window.removeEventListener('resize', update);
   }, [selectedId, usePanel]);
 
   if (latitude == null || longitude == null) return null;

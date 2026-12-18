@@ -15,7 +15,7 @@ import { useStageNavigation } from '../hooks/useStageNavigation.js';
 import { useStageMarkers } from '../hooks/useStageMarkers.js';
 import { useLotSelection, useDeepLinkLot } from '../hooks/useLotSelection.js';
 import { useCameraControls } from '../hooks/useCameraControls.js';
-import { usePanelLayout, getLotPanelInsets, expandPanel, togglePanelCollapsed } from '../hooks/usePanelLayout.js';
+import { usePanelLayout, getLotPanelInsets } from '../hooks/usePanelLayout.js';
 import { useRecommendedLots } from '../hooks/useRecommendedLots.js';
 import { useOnboarding } from '../hooks/useOnboarding.js';
 import { useCompass } from '../hooks/useCompass.js';
@@ -161,18 +161,14 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
     showStage(stageId);
   }, [allStages, hoverLot, closePanel, showStage]);
 
-  // Desde la lista (o el link directo) la ficha tiene que quedar a la vista.
-  const openLotFromList = useCallback((id) => {
-    expandPanel();
-    selectLotById(id);
-  }, [selectLotById]);
+  // Desde el panel el mouse queda sobre la fila: se limpia ese resaltado antes de abrir.
   const openLotFromPanel = useCallback((id) => {
     hoverLot(null);
-    openLotFromList(id);
-  }, [hoverLot, openLotFromList]);
+    selectLotById(id);
+  }, [hoverLot, selectLotById]);
 
   const entryReady = nav.committedStageId !== null && nav.committedStageId === currentStage?.id;
-  useDeepLinkLot({ ready: entryReady, annotations: stage.annotations, openLot: openLotFromList });
+  useDeepLinkLot({ ready: entryReady, annotations: stage.annotations, openLot: selectLotById });
 
   // "Ver en <etapa>" de la ficha: cambia de etapa y abre ese lote cuando la etapa termina de cargar.
   // A una etapa sin lanzar no se entra (goToStage muestra el aviso), así que no queda nada pendiente.
@@ -188,8 +184,8 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
     pendingLotRef.current = null;
     // Sin cleanup, como el link directo: los 400 ms dan tiempo a que la capa de lotes de la
     // etapa nueva esté lista, y el lote se abre aunque el efecto se vuelva a evaluar en el medio.
-    setTimeout(() => openLotFromList(pending.lotId), 400);
-  }, [entryReady, currentStage?.id, openLotFromList]);
+    setTimeout(() => selectLotById(pending.lotId), 400);
+  }, [entryReady, currentStage?.id, selectLotById]);
   // El encuadre de grabación arranca libre de la bienvenida de primera visita.
   const onboarding = useOnboarding({ ready: !onFrameStatus && nav.committedStageId !== null, projectId: group?.projectId });
 
@@ -270,8 +266,7 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
         psvRef={viewerRef}
         sway={viewMode === 'panorama'}
         silenceWhen={panel.isOpen}
-        // Panel oculto o no se resuelve recién al titilar: solo una de las dos ramas matchea.
-        pulseSelector={layout.usePanel ? 'html.lp-collapsed .lp-reopen, html:not(.lp-collapsed) .lp-tabs button' : '.lf-bar'}
+        pulseSelector={layout.usePanel ? '.lp-tabs button' : '.lf-bar'}
       />
 
       <Compass
@@ -356,7 +351,6 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
             {...lotUiProps}
             onSelectLot={openLotFromPanel}
             onHoverLot={hoverLot}
-            onToggleCollapsed={togglePanelCollapsed}
           />
           {viewMode === 'panorama' && (
             <MapControls
@@ -381,7 +375,7 @@ export default function ViewerExperience({ initialViewMode, onFrameStatus } = {}
       ) : (
         <LotFloat
           {...lotUiProps}
-          onSelectLot={openLotFromList}
+          onSelectLot={selectLotById}
           compass={viewMode === 'panorama' ? (
             <CompassTape heading={heading} northOffset={northOffset} onNorth={camera.faceNorth} />
           ) : isMap3d ? (

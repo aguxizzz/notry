@@ -93,7 +93,7 @@ export function LotFicha({ ann, browser, services, contact, showPrice, launched 
 
   return (
     <article className="lp-ficha" aria-labelledby="lp-ficha-title">
-      <button type="button" className="lp-ficha-back" onClick={onBack}><Ico d={I.prev} />{backLabel}</button>
+      <button type="button" className="lp-ficha-back" onClick={onBack}><Ico d={I.back} />{backLabel}</button>
       <header className="lp-ficha-head">
         <LotNum label={label} status={status} large />
         <div className="lp-ficha-title">
