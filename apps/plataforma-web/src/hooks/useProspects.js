@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 /**
- * useProspects — encapsulates prospects filter/advisor state for the clientes view.
+ * useProspects — encapsulates prospect filters for the clientes view.
  *
  * The prospects data itself (allProspectosList) is managed by useSync in App.jsx;
  * the table renders from it directly with client-side filtering — there is no
@@ -10,7 +10,6 @@ import { useState } from 'react';
 export function useProspects() {
   const [prospectosSearch, setProspectosSearch] = useState('');
   const [prospectosCategoryFilter, setProspectosCategoryFilter] = useState('');
-  const [advisorsList] = useState([]);
 
   return {
     // State
@@ -18,6 +17,5 @@ export function useProspects() {
     setProspectosSearch,
     prospectosCategoryFilter,
     setProspectosCategoryFilter,
-    advisorsList,
   };
 }

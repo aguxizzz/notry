@@ -1,12 +1,13 @@
 import { API_BASE } from '../config';
 
-export async function fetchMyOrg({ apiFetch }) {
-  return apiFetch(`${API_BASE}/organizations/me`);
+export async function fetchMyOrg({ apiFetch, signal }) {
+  // TanStack controla la cancelación y los reintentos de esta lectura.
+  return apiFetch(`${API_BASE}/organizations/me`, { signal, retries: 1 });
 }
 
 // Solo super_admin: lista todas las orgs para el selector cross-org del Sidebar.
-export async function fetchOrganizations({ apiFetch }) {
-  return apiFetch(`${API_BASE}/organizations`);
+export async function fetchOrganizations({ apiFetch, signal }) {
+  return apiFetch(`${API_BASE}/organizations`, { signal, retries: 1 });
 }
 
 export async function createInvite({ apiFetch, email, full_name, role, orgId }) {

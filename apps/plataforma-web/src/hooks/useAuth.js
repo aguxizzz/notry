@@ -127,8 +127,7 @@ export function useAuth() {
     const {
       setView,
       setInventorySearch, setInventoryTab, setProspectosCategoryFilter,
-      setAnalyticsCache,
-      setOrg, setProjects, setActiveOrgId,
+      setActiveOrgId,
     } = setters;
 
     localStorage.removeItem('auth_token');
@@ -143,9 +142,6 @@ export function useAuth() {
     setInventorySearch('');
     setInventoryTab('lotes');
     setProspectosCategoryFilter('');
-    setAnalyticsCache?.({});
-    setOrg?.(null);
-    setProjects?.([]);
   }, []);
 
   return { token, user, setUser, isInitializing, sessionError, retrySession: restoreSession, handleLogin, logout };

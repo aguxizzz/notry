@@ -1,28 +1,18 @@
-import { useEffect, useState } from 'react';
+// El listado se comparte entre selecciones y se invalida al crear una organización.
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../queryClient';
 import { Select } from '../ui/components';
 import { fetchOrganizations } from '../api/organizations';
 import './OrgSwitcher.css';
 
-// Solo para super_admin: no tiene organización propia, así que elige acá con
-// cuál operar. La selección viaja como header X-Active-Org-Id en cada request
-// (ver apiFetch en App.jsx) y todo lo demás (Inicio, Inventario, Cobranzas...)
-// se refresca solo porque apiFetch cambia de identidad al cambiar de org.
-export default function OrgSwitcher({ apiFetch, activeOrgId, onChangeOrg, orgListVersion }) {
-  const [orgs, setOrgs] = useState(null);
-  const [error, setError] = useState(null);
+export default function OrgSwitcher({ apiFetch, activeOrgId, onChangeOrg }) {
+  const { data: orgs, error } = useQuery({
+    queryKey: queryKeys.organizations,
+    queryFn: ({ signal }) => fetchOrganizations({ apiFetch, signal }),
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchOrganizations({ apiFetch })
-      .then((data) => { if (!cancelled) setOrgs(data); })
-      .catch(() => { if (!cancelled) setError('No se pudieron cargar las organizaciones'); });
-    return () => { cancelled = true; };
-    // orgListVersion: re-lista tras crear una org nueva (CreateOrgPanel), que no
-    // cambia la identidad de apiFetch si el admin no cambió de org activa.
-  }, [apiFetch, orgListVersion]);
-
-  if (error) {
-    return <div className="org-switcher org-switcher--error">{error}</div>;
+  if (error && !orgs) {
+    return <div className="org-switcher org-switcher--error">No se pudieron cargar las organizaciones</div>;
   }
 
   if (!orgs) {

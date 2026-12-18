@@ -1,74 +1,48 @@
+// Validates new clients and shows them in the table and Kanban while they save.
 import { useState } from 'react';
-import { createProspect as createProspectService } from '../api/prospects';
+import { createProspect, prospectCreateBody } from '../api/prospects';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
-export function useAddProspectModal({ apiFetch, onSuccess, addToast, onAddProspect, loteOwnerId, addActivity }) {
+export function useAddProspectModal({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
   const [addProspectOpen, setAddProspectOpen] = useState(false);
-  const [addProspectForm, setAddProspectForm] = useState({
-    name: '', email: '', phone: '', category: 'primer_contacto', lote_id: '',
-  });
-  const [addProspectLoading, setAddProspectLoading] = useState(false);
   const [addProspectError, setAddProspectError] = useState(null);
+
+  const { submit } = useOptimisticMutation({
+    orgId,
+    section: 'prospectos',
+    operation: 'create',
+    mutationFn: ({ id, body }) => createProspect({ apiFetch, id, body, loteOwnerId, addActivity }),
+    getUpdates: ({ body }) => body,
+    onSuccess: () => addToast('Prospecto creado.', 'success'),
+    onError: error => addToast(`No se pudo crear el prospecto. ${error.message}`, 'error'),
+  });
 
   const openAddProspectModal = () => {
     setAddProspectOpen(true);
     setAddProspectError(null);
   };
 
-  const closeAddProspectModal = () => {
-    setAddProspectOpen(false);
-    setAddProspectForm({ name: '', email: '', phone: '', category: 'primer_contacto', lote_id: '' });
-  };
+  const closeAddProspectModal = () => setAddProspectOpen(false);
 
   const validateForm = (formData) => {
-    if (!formData.category || formData.category.trim() === '') {
-      return 'La categoría es requerida';
-    }
-    const hasEmail = formData.email && formData.email.trim() !== '';
-    const hasPhone = formData.phone && formData.phone.trim() !== '';
-
-    if (!hasEmail && !hasPhone) {
-      return 'Se requiere al menos un email o teléfono';
-    }
+    // The API requires a lot. Keep the form open when that selection is missing.
+    if (!formData.lote_id) return 'Debes seleccionar un lote';
+    if (!formData.category?.trim()) return 'La categoría es requerida';
+    if (!formData.email?.trim() && !formData.phone?.trim()) return 'Se requiere al menos un email o teléfono';
     return null;
   };
 
-  const submitAddProspect = async (formData) => {
-    setAddProspectLoading(true);
-    setAddProspectError(null);
-
+  const submitAddProspect = (formData) => {
+    if (!addProspectOpen) return;
     const validationError = validateForm(formData);
-    if (validationError) {
-      setAddProspectError(validationError);
-      setAddProspectLoading(false);
-      return;
-    }
+    setAddProspectError(validationError);
+    if (validationError) return;
 
-    try {
-      await createProspectService({
-        apiFetch,
-        addProspectForm: formData,
-        setAddProspectLoading,
-        setAddProspectError,
-        setAddProspectOpen,
-        setAddProspectForm,
-        refreshSync: onSuccess,
-        addToast,
-        onAddProspect,
-        loteOwnerId,
-        addActivity,
-      });
-    } catch (err) {
-      setAddProspectError(err.message);
-    } finally {
-      setAddProspectLoading(false);
-    }
+    if (submit({ id: crypto.randomUUID(), body: prospectCreateBody(formData) })) closeAddProspectModal();
   };
 
   return {
     addProspectOpen,
-    addProspectForm,
-    setAddProspectForm,
-    addProspectLoading,
     addProspectError,
     openAddProspectModal,
     closeAddProspectModal,

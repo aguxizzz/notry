@@ -1,12 +1,25 @@
+// Stages a contact timestamp and optional notes in the shared client list.
 import { useState } from 'react';
-import { updateLastContact as updateLastContactService } from '../api/prospects';
+import { updateLastContact } from '../api/prospects';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
-export function useUpdateContactModal({ apiFetch, addToast, onSuccess, loteOwnerId, addActivity }) {
+export function useUpdateContactModal({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
   const [updateContactModalOpen, setUpdateContactModalOpen] = useState(false);
   const [selectedProspectId, setSelectedProspectId] = useState(null);
   const [selectedProspectName, setSelectedProspectName] = useState(null);
-  const [updateContactLoading, setUpdateContactLoading] = useState(false);
   const [updateContactClosing, setUpdateContactClosing] = useState(false);
+  const { isUpdating, submit } = useOptimisticMutation({
+    orgId,
+    section: 'prospectos',
+    activeId: selectedProspectId,
+    mutationFn: variables => updateLastContact({ apiFetch, ...variables, loteOwnerId, addActivity }),
+    getUpdates: ({ observationNotes }) => ({
+      last_contact: new Date().toISOString(),
+      ...(observationNotes && { observation_notes: observationNotes }),
+    }),
+    onSuccess: () => addToast('Último contacto actualizado.', 'success'),
+    onError: error => addToast(`No se pudo registrar el contacto. ${error.message}`, 'error'),
+  });
 
   const openUpdateContactModal = (prospectId, prospectName) => {
     setSelectedProspectId(prospectId);
@@ -24,27 +37,17 @@ export function useUpdateContactModal({ apiFetch, addToast, onSuccess, loteOwner
     }, 200);
   };
 
-  const handleUpdateContact = async (observationNotes) => {
-    if (!selectedProspectId) return;
-    await updateLastContactService({
-      apiFetch,
-      setUpdatingContact: setUpdateContactLoading,
-      addToast,
-      refreshSync: onSuccess,
-      prospectId: selectedProspectId,
-      prospectName: selectedProspectName,
-      observationNotes,
-      onUpdate: closeUpdateContactModal,
-      loteOwnerId,
-      addActivity,
-    });
+  const handleUpdateContact = (observationNotes) => {
+    if (!selectedProspectId || updateContactClosing) return;
+    if (submit({ id: selectedProspectId, prospectName: selectedProspectName, observationNotes })) {
+      closeUpdateContactModal();
+    }
   };
 
   return {
     updateContactModalOpen,
-    updateContactLoading,
+    updateContactLoading: !updateContactClosing && isUpdating,
     updateContactClosing,
-    selectedProspectId,
     openUpdateContactModal,
     closeUpdateContactModal,
     handleUpdateContact,

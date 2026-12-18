@@ -17,7 +17,8 @@ export default function KanbanRow({ prospect, isDragging, isPatching, onDragStar
   return (
     <div
       className={`kanban-row${isDragging ? ' dragging' : ''}${isPatching ? ' saving' : ''}`}
-      draggable
+      // Wait for the current write before allowing another move.
+      draggable={!isPatching}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       aria-busy={isPatching}

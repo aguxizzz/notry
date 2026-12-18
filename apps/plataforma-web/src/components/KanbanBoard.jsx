@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+// Groups the shared prospect snapshot into Kanban lanes on desktop and mobile.
+import { useState, useMemo } from 'react';
 import { Loader } from '../ui/components';
 import { usePatchProspect } from '../hooks/usePatchProspect';
 import KanbanLane from './kanban/KanbanLane';
@@ -14,32 +15,20 @@ const COL_META = {
   vendido:         { label: 'Vendido',           accentVar: '--kanban-vendido-accent' },
 };
 
-export default function KanbanBoard({ prospectosList = [], loteos = [], advisorsList = [], onUpdateProspectCategory, apiFetch, loteOwnerId, addActivity }) {
-  const [columns, setColumns] = useState({
-    primer_contacto: [],
-    seguimiento: [],
-    negociacion: [],
-    vendido: [],
-  });
-  const [loading, setLoading] = useState(true);
+export default function KanbanBoard({ prospectosList = [], loteos = [], advisorsList = [], loading, orgId, addToast, apiFetch, loteOwnerId, addActivity }) {
   const [dragOverCol, setDragOverCol] = useState(null);
   const [draggingId, setDraggingId] = useState(null);
-  const [kanbanError, setKanbanError] = useState(null);
   const [activeMobileStage, setActiveMobileStage] = useState(CATEGORIES[0]);
 
   const { patchProspect, patchingIds } = usePatchProspect({
-    onError: (msg) => {
-      setKanbanError(msg);
-      setTimeout(() => setKanbanError(null), 3000);
-    },
+    orgId,
+    addToast,
     apiFetch,
     loteOwnerId,
     addActivity,
   });
 
   const enrichedProspects = useMemo(() => {
-    const loteoMap = {};
-    loteos.forEach(l => { loteoMap[l.id] = l.name; });
     const loteMap = {};
     loteos.forEach(loteo => {
       (loteo.lotes || []).forEach(lot => {
@@ -60,15 +49,12 @@ export default function KanbanBoard({ prospectosList = [], loteos = [], advisors
     });
   }, [prospectosList, loteos, advisorsList]);
 
-  useEffect(() => {
+  const columns = useMemo(() => {
     const grouped = { primer_contacto: [], seguimiento: [], negociacion: [], vendido: [] };
     enrichedProspects.forEach(p => {
-      if (grouped[p.category] !== undefined) grouped[p.category].push(p);
+      if (Object.hasOwn(grouped, p.category)) grouped[p.category].push(p);
     });
-    // The board state mirrors the incoming prospect list after sync.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setColumns(grouped);
-    setLoading(false);
+    return grouped;
   }, [enrichedProspects]);
 
   const handleDragStart = (e, id) => {
@@ -94,31 +80,8 @@ export default function KanbanBoard({ prospectosList = [], loteos = [], advisors
     setDragOverCol(null);
     const id = e.dataTransfer.getData('prospectId');
 
-    let prospect = null;
-    let sourceCat = null;
-    for (const [cat, list] of Object.entries(columns)) {
-      const found = list.find(p => p.id === id);
-      if (found) { prospect = found; sourceCat = cat; break; }
-    }
-
-    if (!prospect || sourceCat === targetCat) return;
-
-    const previousColumns = columns;
-
-    setColumns(prev => ({
-      ...prev,
-      [sourceCat]: prev[sourceCat].filter(p => p.id !== id),
-      [targetCat]: [...prev[targetCat], { ...prospect, category: targetCat }],
-    }));
-
-    patchProspect(
-      id,
-      targetCat,
-      previousColumns,
-      setColumns,
-      () => onUpdateProspectCategory?.(id, targetCat),
-      prospect?.name
-    );
+    const prospect = enrichedProspects.find(item => item.id === id);
+    if (prospect && prospect.category !== targetCat) patchProspect(id, targetCat);
   };
 
   if (loading) {
@@ -133,11 +96,6 @@ export default function KanbanBoard({ prospectosList = [], loteos = [], advisors
 
   return (
     <div className="kanban-board-wrapper">
-      {kanbanError && (
-        <div className="kanban-error-banner">
-          {kanbanError}
-        </div>
-      )}
 
       <div className="kanban-lanes">
         {CATEGORIES.map(cat => (

@@ -27,7 +27,8 @@ function servicesToState(services) {
   return state;
 }
 
-export default function LoteoServicesModal({ isOpen, onClose, loteo, onSubmit, loading, error }) {
+// Save failures are reported through the shared toast after the modal closes.
+export default function LoteoServicesModal({ isOpen, onClose, loteo, onSubmit, loading }) {
   const [state, setState] = useState(() => servicesToState(loteo?.services));
   const [openedFor, setOpenedFor] = useState(null);
 
@@ -101,8 +102,6 @@ export default function LoteoServicesModal({ isOpen, onClose, loteo, onSubmit, l
               </span>
             ))}
           </div>
-
-          {error && <div className="status-message error">{error}</div>}
 
           <div className="modal-footer">
             <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={loading}>

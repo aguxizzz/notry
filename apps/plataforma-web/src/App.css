@@ -107,7 +107,6 @@
   .modal-card,
   .kanban-lane,
   .kanban-row,
-  .kanban-error-banner,
   .stat-spinner,
   .toast {
     animation-duration: 0.01ms !important;

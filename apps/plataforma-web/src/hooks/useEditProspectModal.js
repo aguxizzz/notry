@@ -1,16 +1,25 @@
+// Validates the client editor and shares its optimistic row with the board.
 import { useState } from 'react';
-import { saveEditProspect as saveEditProspectService, updateLastContact as updateLastContactService } from '../api/prospects';
+import { patchProspect, prospectPatchBody } from '../api/prospects';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
-export function useEditProspectModal({ apiFetch, addToast, onSuccess, onUpdateProspect, onUpdateLastContact, loteOwnerId, addActivity }) {
+export function useEditProspectModal({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
   const [editProspectModalOpen, setEditProspectModalOpen] = useState(false);
   const [editingProspectId, setEditingProspectId] = useState(null);
   const [editProspectForm, setEditProspectForm] = useState({
     name: '', email: '', phone: '', category: '', lote_id: '', origin: '',
   });
-  const [editProspectLoading, setEditProspectLoading] = useState(false);
-  const [updatingContact, setUpdatingContact] = useState(false);
   const [editProspectError, setEditProspectError] = useState(null);
   const [editProspectClosing, setEditProspectClosing] = useState(false);
+  const { isUpdating, submit } = useOptimisticMutation({
+    orgId,
+    section: 'prospectos',
+    activeId: editingProspectId,
+    mutationFn: ({ id, body }) => patchProspect({ apiFetch, id, body, loteOwnerId, addActivity }),
+    getUpdates: ({ body }) => body,
+    onSuccess: () => addToast('Prospecto actualizado.', 'success'),
+    onError: error => addToast(`No se pudo guardar el prospecto. ${error.message}`, 'error'),
+  });
 
   const openEditProspectModal = (prospect) => {
     setEditProspectForm({
@@ -45,67 +54,28 @@ export function useEditProspectModal({ apiFetch, addToast, onSuccess, onUpdatePr
     return null;
   };
 
-  const saveEditProspect = async (e) => {
+  const saveEditProspect = (e) => {
     e.preventDefault();
-    setEditProspectLoading(true);
+    if (editProspectClosing || !editingProspectId) return;
     setEditProspectError(null);
 
     const validationError = validateForm(editProspectForm);
     if (validationError) {
       setEditProspectError(validationError);
-      setEditProspectLoading(false);
       return;
     }
 
-    try {
-      await saveEditProspectService({
-        apiFetch,
-        editingProspectId,
-        editProspectForm,
-        addToast,
-        setEditProspectLoading,
-        setEditProspectError,
-        setEditProspectClosing,
-        setEditProspectModalOpen,
-        setEditingProspectId,
-        onUpdateProspect,
-        loteOwnerId,
-        addActivity,
-      });
-    } catch (err) {
-      setEditProspectError(err.message);
-    } finally {
-      setEditProspectLoading(false);
-    }
+    if (submit({ id: editingProspectId, body: prospectPatchBody(editProspectForm) })) closeEditProspectModal();
   };
-
-  const updateLastContact = async () => {
-    await updateLastContactService({
-      apiFetch,
-      setUpdatingContact,
-      addToast,
-      refreshSync: onSuccess,
-      prospectId: editingProspectId,
-      prospectName: editProspectForm.name,
-      onUpdate: onUpdateLastContact,
-      loteOwnerId,
-      addActivity,
-    });
-    onSuccess?.();
-  };
-
   return {
     editProspectModalOpen,
-    editingProspectId,
     editProspectForm,
     setEditProspectForm,
-    editProspectLoading,
-    updatingContact,
+    editProspectLoading: !editProspectClosing && isUpdating,
     editProspectError,
     editProspectClosing,
     openEditProspectModal,
     closeEditProspectModal,
     saveEditProspect,
-    updateLastContact,
   };
 }

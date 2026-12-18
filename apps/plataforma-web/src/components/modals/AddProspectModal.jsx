@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Button, Loader, Select } from '../../ui/components';
+import { Button, Select } from '../../ui/components';
 import '../../ui/components/Modal.css';
 
 /**
@@ -8,17 +8,14 @@ import '../../ui/components/Modal.css';
  * @param {Object} props
  * @param {boolean} props.isOpen
  * @param {Function} props.onClose
- * @param {Function} props.onSubmit - async (formData) => void
- * @param {boolean} props.loading
+ * @param {Function} props.onSubmit - validates the data and starts the background save
  * @param {string|null} props.error
- * @param {Function} props.addToast
  * @param {Array}  props.loteosList    - list of lots to display in the selector (from sync inventoryLots)
  */
 export default function AddProspectModal({
   isOpen,
   onClose,
   onSubmit,
-  loading,
   error,
   loteosList = [],
 }) {
@@ -57,9 +54,9 @@ export default function AddProspectModal({
     setFormData(f => ({ ...f, [field]: value }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    await onSubmit(formData);
+    onSubmit(formData);
   };
 
   if (!isOpen) return null;
@@ -89,11 +86,11 @@ export default function AddProspectModal({
           </div>
           <Select
             id="prospect-lote"
-            label="Lote"
+            label="Lote *"
             value={formData.lote_id}
             onChange={e => handleFieldChange('lote_id', e.target.value)}
             options={[
-              { value: '', label: 'Sin asignar' },
+              { value: '', label: 'Seleccioná un lote' },
               ...loteosList.map(lot => ({ value: String(lot.id), label: lot.name })),
             ]}
           />
@@ -157,8 +154,8 @@ export default function AddProspectModal({
             <Button variant="outline" size="sm" type="button" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" size="sm" loading={loading}>
-              {loading ? <Loader size="sm" /> : 'Crear'}
+            <Button type="submit" size="sm">
+              Crear
             </Button>
           </div>
         </form>

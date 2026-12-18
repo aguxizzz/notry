@@ -63,6 +63,7 @@ export default function AccountModal({
   onLogout,
   uploadFn,
   onUploadEvent,
+  onAnalyticsReset,
   allLoteos,
   projects,
   projectsLoading,
@@ -273,7 +274,7 @@ export default function AccountModal({
             />
           )}
           {activeSection === 'datos' && isOwner && !isVisorOnly && (
-            <DataPanel apiFetch={apiFetch} addToast={addToast} />
+            <DataPanel apiFetch={apiFetch} addToast={addToast} onReset={onAnalyticsReset} />
           )}
           {activeSection === 'organizaciones' && isSuperAdmin && (
             <CreateOrgPanel

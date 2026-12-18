@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+// Renders the shared portfolio and keeps only navigation and filters local.
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -9,7 +10,6 @@ import {
   ShieldAlert,
   WalletCards,
 } from 'lucide-react';
-import { fetchContractAdvisors } from '../../api/contracts';
 import {
   Button,
   FeedbackState,
@@ -111,6 +111,7 @@ export default function CobranzasView({
     contracts,
     loading,
     refreshing,
+    pendingIds,
     error,
     reload,
     createContract,
@@ -120,37 +121,19 @@ export default function CobranzasView({
   const [screen, setScreen] = useState('list');
   const [selectedContractId, setSelectedContractId] = useState(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deletingContract, setDeletingContract] = useState(false);
+  // Only block another write to the same contract.
+  const saving = pendingIds.includes(selectedContractId);
   const [search, setSearch] = useState('');
   const [dueFilter, setDueFilter] = useState('all');
-  const [fetchedAdvisors, setFetchedAdvisors] = useState([]);
   const cementRate = org?.cement_bag_rate_ars ?? '';
   const usdRate = org?.usd_ars_rate ?? '';
-
-  useEffect(() => {
-    if (advisorsList.length > 0) return;
-
-    let active = true;
-    fetchContractAdvisors(apiFetch)
-      .then(data => {
-        if (active) setFetchedAdvisors(data);
-      })
-      .catch(() => {
-        if (active) setFetchedAdvisors([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [apiFetch, advisorsList]);
-
-  const contractAdvisors = advisorsList.length > 0 ? advisorsList : fetchedAdvisors;
 
   const enrichedContracts = useMemo(() => contracts.map(contract => ({
     contract,
     lot: inventoryLots.find(lot => String(lot.id) === String(contract.lote_id)),
     prospect: allProspectosList.find(prospect => String(prospect.id) === String(contract.prospect_id)),
-    advisor: contractAdvisors.find(advisor => String(advisor.id) === String(contract.sold_by_advisor_id)),
-  })), [contracts, inventoryLots, allProspectosList, contractAdvisors]);
+    advisor: advisorsList.find(advisor => String(advisor.id) === String(contract.sold_by_advisor_id)),
+  })), [contracts, inventoryLots, allProspectosList, advisorsList]);
 
   const selectedItem = enrichedContracts.find(item => item.contract.id === selectedContractId);
   const isPermissionError = /asesor|administrador|permis|acceso/i.test(error);
@@ -224,18 +207,11 @@ export default function CobranzasView({
     }
   };
 
-  const handleDeleteContract = async () => {
-    if (!selectedContractId) return;
-
-    setDeletingContract(true);
-    try {
-      await deleteContract(selectedContractId);
-      setDeleteDialogOpen(false);
-      setSelectedContractId(null);
-      setScreen('list');
-    } finally {
-      setDeletingContract(false);
-    }
+  const handleDeleteContract = () => {
+    if (!selectedContractId || !deleteContract(selectedContractId)) return;
+    setDeleteDialogOpen(false);
+    setSelectedContractId(null);
+    setScreen('list');
   };
 
   if (screen === 'create') {
@@ -260,6 +236,7 @@ export default function CobranzasView({
             setScreen('list');
             setSelectedContractId(null);
           }}
+          paymentLoading={saving}
           onPayInstallment={payInstallment}
           onDelete={() => setDeleteDialogOpen(true)}
           apiFetch={apiFetch}
@@ -272,10 +249,10 @@ export default function CobranzasView({
           title="¿Eliminar contrato definitivamente?"
           message="Se eliminarán el contrato, todas sus cuotas y los pagos registrados. Esta acción no se puede deshacer."
           confirmLabel="Eliminar contrato"
-          loading={deletingContract}
+          loading={saving}
           onConfirm={handleDeleteContract}
           onCancel={() => {
-            if (!deletingContract) setDeleteDialogOpen(false);
+            if (!saving) setDeleteDialogOpen(false);
           }}
         />
       </div>

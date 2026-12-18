@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
-import { API_BASE } from '../config';
+// Reads the selected loteo from sync and derives each period from its daily reports.
+import { useState, useMemo } from 'react';
+import { useReports } from '../hooks/useReports';
 import {
   Button,
   FeedbackState,
@@ -18,77 +19,22 @@ import { selectFunnel, selectEngagement, describePeriod } from './analisis/analy
 import { formatNumber } from '../utils/formatters';
 import './views/AnalisisView.css';
 
+const EMPTY_CLICKS = [];
+
 export default function AnalisisView({
-  apiFetch,
-  token,
-  hasUsableOrgContext = true,
-  prefetchedLoteos = [],
-  cachedClicks = {},
-  clicksLoadingIds = new Set(),
-  cachedVisorData = {},
-  visorDataLoadingIds = new Set(),
-  analisisLastDays,
-  onAnalisisLastDaysChange,
-  onRequestClicks,
-  onRequestVisorData,
-  cachedAnalytics = {},
-  analyticsLoadingIds = new Set(),
-  onRequestAnalytics,
-  orgPhone = null,
+  apiFetch, orgId, loteos, loteosLoading, loteosError, fetchLoteos,
+  analisisLastDays, onAnalisisLastDaysChange, orgPhone,
 }) {
-  const [loteos, setLoteos] = useState(prefetchedLoteos);
-  const [loteosLoading, setLoteosLoading] = useState(prefetchedLoteos.length === 0);
-  const [loteosError, setLoteosError] = useState(null);
-  const [selectedLoteo, setSelectedLoteo] = useState(null);
+  // Keep only the choice locally so renames and deletions are visible on sync.
+  const [selectedId, setSelectedId] = useState(null);
+  const selectedLoteo = loteos.find(item => item.id === selectedId) ?? loteos[0];
+  const reports = useReports(apiFetch, orgId, selectedLoteo?.id);
   const [selectedChannel, setSelectedChannel] = useState(null);
   const [topLotsFocusedIdx, setTopLotsFocusedIdx] = useState(-1);
   const [heatmapFocusedIdx, setHeatmapFocusedIdx] = useState(-1);
 
-  useEffect(() => {
-    if (!token) return;
-    if (prefetchedLoteos.length > 0) {
-      setLoteos(prefetchedLoteos);
-      setLoteosLoading(false);
-      if (prefetchedLoteos.length > 0 && !selectedLoteo) setSelectedLoteo(prefetchedLoteos[0]);
-    } else if (hasUsableOrgContext) {
-      fetchLoteos();
-    } else {
-      setLoteosLoading(false);
-    }
-  }, [token, hasUsableOrgContext, prefetchedLoteos]);
-
-  // Todo lo de un loteo (clics, plano, analítica diaria): se pide una vez y
-  // queda en caché. Lo usan la selección y la precarga al pasar el mouse.
-  const requestLoteoData = (id) => {
-    if (!cachedClicks[id] && !clicksLoadingIds.has(id)) onRequestClicks?.(id);
-    if (!cachedVisorData[id] && !visorDataLoadingIds.has(id)) onRequestVisorData?.(id);
-    if (!cachedAnalytics[id] && !analyticsLoadingIds.has(id)) onRequestAnalytics?.(id);
-  };
-
-  useEffect(() => {
-    if (!selectedLoteo) return;
-    setSelectedChannel(null);
-    requestLoteoData(selectedLoteo.id);
-  }, [selectedLoteo?.id]);
-
-  const fetchLoteos = async () => {
-    setLoteosLoading(true);
-    setLoteosError(null);
-    try {
-      const data = await apiFetch(`${API_BASE}/loteos?include_lotes=false&limit=50&offset=0`);
-      setLoteos(data.items);
-      if (data.items.length > 0 && !selectedLoteo) setSelectedLoteo(data.items[0]);
-    } catch (err) {
-      setLoteosError(err.message);
-    } finally {
-      setLoteosLoading(false);
-    }
-  };
-
-  // Período y canal se calculan en memoria sobre la analítica diaria: cambiarlos
-  // es instantáneo y no dispara pedidos.
-  const analytics = cachedAnalytics[selectedLoteo?.id] ?? null;
-  const isLoadingAnalytics = !!(selectedLoteo && analyticsLoadingIds.has(selectedLoteo.id));
+  const analytics = reports.analytics?.data;
+  const isLoadingAnalytics = reports.analytics?.isPending;
   // La lectura del período (frase, KPIs, señales) usa siempre el embudo sin
   // filtro de canal, independiente del canal elegido en el FunnelCard.
   const overviewFunnelStats = useMemo(() => selectFunnel(analytics, analisisLastDays), [analytics, analisisLastDays]);
@@ -97,9 +43,9 @@ export default function AnalisisView({
     [analytics, analisisLastDays, selectedChannel, overviewFunnelStats],
   );
   const engagementStats = useMemo(() => selectEngagement(analytics, analisisLastDays), [analytics, analisisLastDays]);
-  const clicksData = cachedClicks[selectedLoteo?.id] ?? [];
-  const visorData = cachedVisorData[selectedLoteo?.id] ?? null;
-  const isLoadingVisorData = selectedLoteo?.id && visorDataLoadingIds.has(selectedLoteo.id);
+  const clicksData = reports.clicks?.data ?? EMPTY_CLICKS;
+  const visorData = reports.visor?.data;
+  const isLoadingVisorData = reports.visor?.isPending;
 
   // Mapa de calor y ranking: interés por lote DENTRO del período (sesiones que
   // abrieron cada lote, de la analítica diaria), con los nombres de /clicks.
@@ -110,7 +56,7 @@ export default function AnalisisView({
     const sessionsById = Object.fromEntries(activity.map(a => [a.lote_id, a.sessions]));
     return clicksData.map(c => ({ ...c, clicks: sessionsById[c.lote_uuid] ?? 0 }));
   }, [clicksData, engagementStats]);
-  const isLoadingLotInterest = !!(selectedLoteo?.id && clicksLoadingIds.has(selectedLoteo.id)) || (isLoadingAnalytics && !analytics);
+  const isLoadingLotInterest = reports.clicks?.isPending || isLoadingAnalytics;
   const maxClicks = lotInterest.reduce((m, d) => Math.max(m, d.clicks), 0);
   const totalClicks = lotInterest.reduce((s, d) => s + d.clicks, 0);
   const activeLots = lotInterest.filter(d => d.clicks > 0).length;
@@ -130,10 +76,13 @@ export default function AnalisisView({
         <AnalisisContextBar
           loteos={loteos}
           selectedLoteo={selectedLoteo}
-          onSelectLoteo={setSelectedLoteo}
+          onSelectLoteo={item => {
+            setSelectedId(item.id);
+            setSelectedChannel(null);
+          }}
           analisisLastDays={analisisLastDays}
           onAnalisisLastDaysChange={onAnalisisLastDaysChange}
-          onLoteoIntent={(id) => requestLoteoData(id)}
+          onLoteoIntent={reports.prefetch}
         />
 
         {loteosLoading ? (

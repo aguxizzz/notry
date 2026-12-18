@@ -26,6 +26,24 @@ Tiene su propio `CLAUDE.md` con detalles. Si una tarea toca front y back, leer a
 
 Stack común: Vite 8 + React 19 + `@photo-sphere-viewer/core` y `markers-plugin`.
 
+## Datos de plataforma-web
+
+TanStack Query se monta en `apps/plataforma-web/src/App.jsx` para que Showcase comparta
+el mismo comportamiento. Las claves están en `src/queryClient.js`. Incluyen la organización
+activa salvo el listado global del super_admin. Cerrar sesión vacía la caché.
+
+- `hooks/useSync.js` pide inventario, clientes y actividad cada 60 segundos. El feed mantiene
+  su mezcla local. `hooks/useReports.js` aprovecha los clics y planos de esa respuesta y
+  completa por loteo lo que falta. Cambiar el período se resuelve en memoria.
+- `hooks/useSettings.js` comparte organización y proyectos con los formularios.
+  `hooks/useContracts.js` lee contratos y cuotas en paralelo.
+- Para ediciones por fila usar `hooks/useOptimisticMutation.js`. Cancela la lectura,
+  protege la fila hasta que termine el pedido y ante un error restaura solo esa fila.
+  La última escritura refresca la colección. El alta de contrato espera las cuotas
+  del servidor y la de loteo espera las imágenes.
+- En lecturas de TanStack pasar `signal` y `retries: 1` a `apiFetch` para que haya
+  una sola capa de reintentos. Ninguna escritura se reintenta automáticamente.
+
 ## Comandos (correr dentro de cada app, ej. `apps/plataforma-web/`)
 
 ```bash

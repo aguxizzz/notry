@@ -43,57 +43,35 @@ export async function deleteLoteo({ apiFetch, loteoId, loteoName, loteOwnerId, a
   await apiFetch(`${API_BASE}/loteos/${loteoId}`, { method: 'DELETE' });
 }
 
-export async function saveLoteoServices({ apiFetch, loteoId, loteoName, services, addToast, onUpdateLoteo, loteOwnerId, addActivity }) {
-  const res = await apiFetch(`${API_BASE}/loteos/${loteoId}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ services }),
-  });
-  onUpdateLoteo?.(loteoId, { services });
-  logActivity({ apiFetch, activityType: 'loteo_updated', entityType: 'loteo', entityId: loteoId, loteOwnerId, description: `Servicios de "${loteoName}" actualizados`, name: loteoName, addActivity });
-  addToast?.('Servicios actualizados.', 'success');
-  return res;
+// Use the wire fields in the optimistic row, excluding omitted values.
+export function loteoPatchBody(form) {
+  return {
+    name: form.name,
+    slug: form.slug,
+    image_url: form.image_url,
+    ...(form.thumbnail_url && { thumbnail_url: form.thumbnail_url }),
+    ...(form.panorama_width && { panorama_width: form.panorama_width }),
+    ...(form.panorama_height && { panorama_height: form.panorama_height }),
+    blueprint_url: form.blueprint_url,
+    ...(form.blueprint_thumbnail_url && { blueprint_thumbnail_url: form.blueprint_thumbnail_url }),
+    ...(form.latitude !== '' && { latitude: parseFloat(form.latitude) }),
+    ...(form.longitude !== '' && { longitude: parseFloat(form.longitude) }),
+    loading_gallery: form.loading_gallery ?? [],
+  };
 }
 
-export async function saveEditLoteo({ apiFetch, editingLoteoId, editLoteoForm, addToast, setEditLoteoLoading, setEditLoteoError, setEditLoteoClosing, setEditLoteoOpen, setEditingLoteoId, onUpdateLoteo, loteOwnerId, addActivity }) {
-  setEditLoteoLoading(true);
-  setEditLoteoError(null);
-
-  try {
-    const res = await apiFetch(`${API_BASE}/loteos/${editingLoteoId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: editLoteoForm.name,
-        slug: editLoteoForm.slug,
-        image_url: editLoteoForm.image_url,
-        thumbnail_url: editLoteoForm.thumbnail_url || undefined,
-        panorama_width: editLoteoForm.panorama_width || undefined,
-        panorama_height: editLoteoForm.panorama_height || undefined,
-        previous_panorama_width: editLoteoForm.previous_panorama_width || undefined,
-        previous_panorama_height: editLoteoForm.previous_panorama_height || undefined,
-        blueprint_url: editLoteoForm.blueprint_url,
-        blueprint_thumbnail_url: editLoteoForm.blueprint_thumbnail_url || undefined,
-        latitude: editLoteoForm.latitude !== '' ? parseFloat(editLoteoForm.latitude) : undefined,
-        longitude: editLoteoForm.longitude !== '' ? parseFloat(editLoteoForm.longitude) : undefined,
-        loading_gallery: editLoteoForm.loading_gallery ?? [],
-      }),
-    });
-    onUpdateLoteo?.(editingLoteoId, editLoteoForm);
-    if (res?.id) {
-      logActivity({ apiFetch, activityType: 'loteo_updated', entityType: 'loteo', entityId: res.id, loteOwnerId, description: `Loteo "${res.name}" actualizado`, name: res.name, addActivity });
-    }
-    addToast('Loteo actualizado.', 'success');
-    // The shared snapshot already has the update. The next poll confirms it.
-    setEditLoteoClosing(true);
-    setTimeout(() => {
-      setEditLoteoOpen(false);
-      setEditLoteoClosing(false);
-      setEditingLoteoId(null);
-    }, 200);
-  } catch (error) {
-    setEditLoteoError(error.message);
-  } finally {
-    setEditLoteoLoading(false);
+// Both editors patch the same entity and record activity after it saves.
+export async function patchLoteo({ apiFetch, id, body, loteOwnerId, addActivity }) {
+  const res = await apiFetch(`${API_BASE}/loteos/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res?.id) {
+    const description = 'services' in body
+      ? `Servicios de "${res.name}" actualizados`
+      : `Loteo "${res.name}" actualizado`;
+    logActivity({ apiFetch, activityType: 'loteo_updated', entityType: 'loteo', entityId: res.id, loteOwnerId, description, name: res.name, addActivity });
   }
+  return res;
 }

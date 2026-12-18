@@ -1,5 +1,9 @@
 # TanStack Query en plataforma-web
 
+Terminado el 2026-12-17: los ocho pasos implementados, probados a mano con la API real
+y commiteados. Los pasos de abajo documentan el plan original; cómo quedó está
+resumido en "Datos de plataforma-web" de [CLAUDE.md](../CLAUDE.md).
+
 Plan para que crear, editar y borrar en la plataforma se vea al instante, con vuelta atrás
 si el server falla, usando TanStack Query en vez de la caché manual de App.jsx.
 Contexto y análisis previo: [memory/ui_optimista_analisis.md](../memory/ui_optimista_analisis.md).
@@ -15,8 +19,8 @@ rollback con un patrón único; `reconcile.js` y `usePendingMutations.js` pasan 
 ## Decisiones
 
 - **`/sync` se mantiene como un solo request.** Una query `['sync', orgId]` con
-  `refetchInterval` de 60 s. Cada pantalla lee su parte con `select` (`useLots()`,
-  `useLoteos()`, `useProspects()`), sin endpoints nuevos.
+  `refetchInterval` de 60 s. App distribuye las secciones de `useSync` a las vistas.
+  Clics y planos alimentan las consultas por loteo.
 - **El org va en la query key.** Al cambiar de org (super_admin) se lee otra entrada de
   caché; no hace falta limpiar a mano.
 - **Structural sharing** (TanStack conserva las referencias de lo que no cambió) reemplaza

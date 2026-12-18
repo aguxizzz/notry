@@ -1,56 +1,48 @@
+// Owns the confirmation state for inventory and client deletions.
 import { useState } from 'react';
 import { deleteLot } from '../api/lots';
-import { handleDeleteProspectConfirm as handleDeleteProspectConfirmService } from '../api/prospects';
+import { deleteLoteo } from '../api/loteos';
+import { deleteProspect } from '../api/prospects';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
-export function useConfirmDialogs({ apiFetch, addToast, onSuccess, onRemoveProspect, loteOwnerId, addActivity }) {
-  const [confirmDialog, setConfirmDialog] = useState({ open: false, lot: null, loading: false });
-  const [deleteProspectDialog, setDeleteProspectDialog] = useState({ open: false, prospect: null, loading: false });
-
-  const openDeleteConfirm = (lot) => {
-    setConfirmDialog({ open: true, lot, loading: false });
-  };
-
-  const handleDeleteConfirm = async () => {
-    const lot = confirmDialog.lot;
-    if (!lot) return;
-    setConfirmDialog(prev => ({ ...prev, loading: true }));
-    try {
-      await deleteLot({ apiFetch, lotId: lot.id, lotName: lot.name, loteOwnerId, addActivity });
-      addToast(`Lote "${lot.name}" eliminado.`, 'success');
-      // Refresh the full snapshot once before closing the confirmation.
-      await onSuccess?.();
-      setConfirmDialog({ open: false, lot: null, loading: false });
-    } catch (err) {
-      addToast(err.message, 'error');
-      setConfirmDialog(prev => ({ ...prev, loading: false }));
-    }
-  };
-
-  const openDeleteProspectDialog = (prospect) => {
-    setDeleteProspectDialog({ open: true, prospect, loading: false });
-  };
-
-  const handleDeleteProspectConfirm = async () => {
-    await handleDeleteProspectConfirmService({
-      apiFetch,
-      deleteProspectDialog,
-      addToast,
-      setDeleteProspectDialog,
-      refreshSync: onSuccess,
-      onRemoveProspect,
-      loteOwnerId,
-      addActivity,
-    });
-  };
+function useDeleteDialog({ orgId, section, label, mutationFn, addToast }) {
+  const [entity, setEntity] = useState(null);
+  const { isUpdating, submit } = useOptimisticMutation({
+    orgId,
+    section,
+    activeId: entity?.id,
+    operation: 'delete',
+    mutationFn,
+    onSuccess: (_, { name }) => addToast(`${label} "${name}" eliminado.`, 'success'),
+    onError: error => addToast(`No se pudo eliminar el ${label.toLowerCase()}. ${error.message}`, 'error'),
+  });
 
   return {
-    confirmDialog,
-    deleteProspectDialog,
-    openDeleteConfirm,
-    handleDeleteConfirm,
-    openDeleteProspectDialog,
-    handleDeleteProspectConfirm,
-    closeConfirmDialog: () => setConfirmDialog({ open: false, lot: null, loading: false }),
-    closeDeleteProspectDialog: () => setDeleteProspectDialog({ open: false, prospect: null, loading: false }),
+    entity,
+    loading: isUpdating,
+    open: setEntity,
+    close: () => setEntity(null),
+    confirm: () => {
+      // Close only once the cache accepts the write for this row.
+      if (entity && submit({ id: entity.id, name: entity.name })) setEntity(null);
+    },
+  };
+}
+
+export function useConfirmDialogs({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
+  const apiContext = { apiFetch, loteOwnerId, addActivity };
+  return {
+    lot: useDeleteDialog({
+      orgId, section: 'lots', label: 'Lote', addToast,
+      mutationFn: ({ id, name }) => deleteLot({ ...apiContext, lotId: id, lotName: name }),
+    }),
+    loteo: useDeleteDialog({
+      orgId, section: 'loteos', label: 'Loteo', addToast,
+      mutationFn: ({ id, name }) => deleteLoteo({ ...apiContext, loteoId: id, loteoName: name }),
+    }),
+    prospect: useDeleteDialog({
+      orgId, section: 'prospectos', label: 'Prospecto', addToast,
+      mutationFn: variables => deleteProspect({ ...apiContext, ...variables }),
+    }),
   };
 }

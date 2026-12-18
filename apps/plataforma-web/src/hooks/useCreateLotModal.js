@@ -1,59 +1,56 @@
+// Builds a validated lot and inserts it in inventory while the POST is pending.
 import { useState } from 'react';
-import { createLot } from '../api/lots';
+import { createLot, lotCreateBody } from '../api/lots';
 import { validateLotForm } from '../ui/forms/lotFields';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
-export function useCreateLotModal({ apiFetch, onSuccess, onAddLot, loteOwnerId, addActivity }) {
-  const initialForm = { name: '', price: '', area_m2: '', loteo_id: '', status: 'available', comments: '', manzana: '', frente: '', fondo: '', orientation: '' };
+const INITIAL_FORM = { name: '', price: '', area_m2: '', loteo_id: '', status: 'available', comments: '', manzana: '', frente: '', fondo: '', orientation: '' };
+
+export function useCreateLotModal({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
   const [createLotOpen, setCreateLotOpen] = useState(false);
-  const [createLotForm, setCreateLotForm] = useState(initialForm);
-  const [createLotLoading, setCreateLotLoading] = useState(false);
+  const [createLotForm, setCreateLotForm] = useState(INITIAL_FORM);
   const [createLotError, setCreateLotError] = useState(null);
+
+  const { submit } = useOptimisticMutation({
+    orgId,
+    section: 'lots',
+    operation: 'create',
+    mutationFn: ({ id, body }) => createLot({ apiFetch, id, body, loteOwnerId, addActivity }),
+    getUpdates: ({ body }, _, snapshot) => ({
+      ...body,
+      // The table and photo gallery expect these fields before /sync returns.
+      loteo_name: snapshot?.loteos?.find(loteo => loteo.id === body.loteo_id)?.name ?? null,
+      image_urls: body.image_urls ?? [],
+      prospect_names: [],
+    }),
+    onSuccess: () => addToast('Lote creado.', 'success'),
+    onError: error => addToast(`No se pudo crear el lote. ${error.message}`, 'error'),
+  });
 
   const openCreateLotModal = () => {
     setCreateLotOpen(true);
     setCreateLotError(null);
-    setCreateLotForm(initialForm);
+    setCreateLotForm(INITIAL_FORM);
   };
 
   const closeCreateLotModal = () => {
     setCreateLotOpen(false);
-    setCreateLotForm(initialForm);
+    setCreateLotForm(INITIAL_FORM);
   };
 
-  const submitCreateLot = async (e) => {
+  const submitCreateLot = (e) => {
     e.preventDefault();
-    setCreateLotError(null);
-
-    // Creation checks the price before the name when both are invalid.
+    if (!createLotOpen) return;
     const validationError = validateLotForm(createLotForm);
-    if (validationError) {
-      setCreateLotError(validationError);
-      return;
-    }
+    setCreateLotError(validationError);
+    if (validationError) return;
 
-    setCreateLotLoading(true);
-    try {
-      const res = await createLot({
-        apiFetch,
-        createLotForm,
-        loteOwnerId,
-        addActivity,
-      });
-      onAddLot?.(res);
-      closeCreateLotModal();
-      onSuccess?.();
-    } catch (err) {
-      setCreateLotError(err.message);
-    } finally {
-      setCreateLotLoading(false);
-    }
+    if (submit({ id: crypto.randomUUID(), body: lotCreateBody(createLotForm) })) closeCreateLotModal();
   };
-
   return {
     createLotOpen,
     createLotForm,
     setCreateLotForm,
-    createLotLoading,
     createLotError,
     openCreateLotModal,
     closeCreateLotModal,

@@ -24,6 +24,7 @@ import {
   isInstallmentOverdue,
   unitLabel,
 } from './contractsFormat';
+import { installmentRemainingAmount } from '../../utils/contractPayment';
 import FormattedNumberInput from './FormattedNumberInput';
 import BuyerAccessPanel from './BuyerAccessPanel';
 import '../../ui/components/Modal.css';
@@ -39,13 +40,6 @@ const localDateTimeInputValue = () => {
 };
 
 const installmentPaidAmount = installment => Number(installment?.paid_amount || 0);
-
-const installmentRemainingAmount = (installment) => {
-  if (installment?.remaining_amount != null) {
-    return Math.max(Number(installment.remaining_amount) || 0, 0);
-  }
-  return Math.max(Number(installment?.amount || 0) - installmentPaidAmount(installment), 0);
-};
 
 const formatPaymentDate = (value) => {
   if (!value) return 'Fecha no informada';
@@ -413,6 +407,7 @@ export default function ContractDetail({
   onBack,
   onDelete,
   onPayInstallment,
+  paymentLoading,
   apiFetch,
   onAddBuyerEmail,
   orgCementRate,
@@ -422,7 +417,6 @@ export default function ContractDetail({
   const [paymentHistoryModalOpen, setPaymentHistoryModalOpen] = useState(false);
   const [buyerAccessOpen, setBuyerAccessOpen] = useState(false);
   const [selectedInstallment, setSelectedInstallment] = useState(null);
-  const [paymentLoading, setPaymentLoading] = useState(false);
   const progress = contractProgress(contract);
   const state = contractState(contract);
   const installments = useMemo(
@@ -481,13 +475,9 @@ export default function ContractDetail({
     );
   }, [installments]);
 
-  const handlePayment = async (body) => {
-    setPaymentLoading(true);
-    // The portfolio is updated optimistically by useContracts; close the
-    // editor immediately and let the request reconcile in the background.
-    setSelectedInstallment(null);
-    setPaymentLoading(false);
-    void onPayInstallment(selectedInstallment.id, body);
+  const handlePayment = (body) => {
+    // Keep the form open if another submission already owns this contract.
+    if (onPayInstallment(contract.id, selectedInstallment.id, body)) setSelectedInstallment(null);
   };
 
   const phoneHref = prospect?.phone
@@ -532,6 +522,7 @@ export default function ContractDetail({
             variant="outline"
             size="sm"
             className="btn-danger"
+            disabled={paymentLoading}
             onClick={onDelete}
           >
             <Trash2 size={15} aria-hidden="true" />

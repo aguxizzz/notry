@@ -1,15 +1,16 @@
-// Applies an edit to the org snapshot, rolls back that row on failure,
-// and refreshes /sync after the last optimistic edit for the org.
+// Updates one row and reconciles its collection after concurrent writes settle.
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../queryClient';
-import { updateSyncRow } from '../utils/syncRows';
+import { insertSyncRow, removeSyncRow, updateSyncRow } from '../utils/syncRows';
 
 const refreshTimers = new WeakMap();
 
-export function useOptimisticMutation({ orgId, section, activeId, mutationFn, getUpdates, onSuccess, onError }) {
+export function useOptimisticMutation({ orgId, section, activeId, operation = 'edit', mutationFn, getUpdates, onSuccess, onError }) {
   const client = useQueryClient();
-  const queryKey = queryKeys.sync(orgId);
-  const orgMutationKey = queryKeys.syncMutation(orgId);
+  // The portfolio has its own refresh cycle, independent of inventory polling.
+  const portfolio = section === 'contracts';
+  const queryKey = portfolio ? queryKeys.contracts(orgId) : queryKeys.sync(orgId);
+  const orgMutationKey = portfolio ? queryKeys.contractMutation(orgId) : queryKeys.syncMutation(orgId);
   const mutationKey = [...orgMutationKey, section];
   const findQuery = () => client.getQueryCache().find({ queryKey, exact: true });
   const forRow = id => ({
@@ -29,29 +30,45 @@ export function useOptimisticMutation({ orgId, section, activeId, mutationFn, ge
       await client.cancelQueries({ queryKey, exact: true });
       if (!query || findQuery() !== query) return;
 
-      const snapshot = query.state.data;
-      const previousRow = snapshot?.[section]?.find(row => row.id === variables.id);
-      client.setQueryData(queryKey, current => updateSyncRow(current, section, variables.id, row => ({
-        ...row,
-        ...getUpdates(variables, row, current),
-      })));
-      return { query, previousRow };
+      const rows = query.state.data?.[section];
+      const index = rows?.findIndex(row => row.id === variables.id) ?? -1;
+      const previousRow = rows?.[index];
+      client.setQueryData(queryKey, current => {
+        if (operation === 'create') {
+          return insertSyncRow(current, section, { ...getUpdates(variables, null, current), id: variables.id });
+        }
+        if (operation === 'delete') return removeSyncRow(current, section, variables.id);
+        return updateSyncRow(current, section, variables.id, row => ({
+          ...row,
+          ...getUpdates(variables, row, current),
+        }));
+      });
+      return { query, previousRow, index };
     },
     onSuccess: (data, variables, context) => {
-      if (context?.query === findQuery() && context?.query?.isActive()) onSuccess?.(data, variables);
+      if (!context || context.query !== findQuery()) return;
+      if (operation === 'create' && data?.id) {
+        // Accept normalized fields and the server-generated ID on older API deployments.
+        client.setQueryData(queryKey, current => updateSyncRow(current, section, variables.id, row => ({ ...row, ...data })));
+      }
+      if (context.query.isActive()) onSuccess?.(data, variables);
     },
     onError: (error, { id }, context) => {
       // Logout can remove the old query and create another for the same org.
       if (!context || context.query !== findQuery()) return;
-      if (context.previousRow) {
-        client.setQueryData(queryKey, current => updateSyncRow(current, section, id, () => context.previousRow));
+      if (operation === 'create') {
+        client.setQueryData(queryKey, current => removeSyncRow(current, section, id));
+      } else if (context.previousRow) {
+        client.setQueryData(queryKey, current => operation === 'delete'
+          ? insertSyncRow(current, section, context.previousRow, context.index)
+          : updateSyncRow(current, section, id, () => context.previousRow));
       }
       if (context.query.isActive()) onError?.(error);
     },
     onSettled: (_data, _error, _variables, context) => {
       const query = context?.query;
       if (!query || query !== findQuery()) return;
-      // Wait for TanStack to mark settled edits complete. Two edits can settle in the same turn.
+      // Wait for TanStack to mark writes complete. Two writes can settle in the same turn.
       clearTimeout(refreshTimers.get(query));
       refreshTimers.set(query, setTimeout(() => {
         refreshTimers.delete(query);
@@ -65,7 +82,8 @@ export function useOptimisticMutation({ orgId, section, activeId, mutationFn, ge
   return {
     isUpdating: updatedRowCount > 0,
     submit: (variables) => {
-      // Keep same-row saves in order so an older rollback cannot undo a new edit.
+      // Keep same-row writes in order so rollback cannot undo a newer write.
+      if (operation === 'create' && findQuery()?.state.data?.[section]?.some(row => row.id === variables.id)) return false;
       if (client.isMutating(forRow(variables.id))) return false;
       mutate(variables);
       return true;

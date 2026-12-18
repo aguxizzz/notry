@@ -1,6 +1,6 @@
 // Coordinates the platform session, synced data, and routed workspace views.
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Search, SlidersHorizontal, Pencil, Trash2, Check, X, AlertCircle, Menu, Eye, CircleCheck, CircleAlert, Info } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import AccountModal from './components/AccountModal';
@@ -13,7 +13,6 @@ import InicioView from './components/views/InicioView';
 import InventarioView from './components/views/InventarioView';
 import ClientesView from './components/views/ClientesView';
 import CobranzasView from './components/views/CobranzasView';
-import KanbanBoard from './components/KanbanBoard';
 import AnalisisView from './components/AnalisisView';
 import ConfirmDialog from './components/ConfirmDialog';
 import DeleteEntityDialog from './components/DeleteEntityDialog';
@@ -39,19 +38,16 @@ import { useUpdateContactModal } from './hooks/useUpdateContactModal';
 import { useConfirmDialogs } from './hooks/useConfirmDialogs';
 import { useInventory } from './hooks/useInventory';
 import { useProspects } from './hooks/useProspects';
-import { usePendingMutations } from './hooks/usePendingMutations';
+import { fetchAdvisors } from './api/contracts';
 import { useContracts } from './hooks/useContracts';
 import ShareProjectModal from './components/modals/ShareProjectModal';
 import { STATUS_DISPLAY, CATEGORY_DISPLAY, getProspectFields, getLotFields } from './constants';
 import { createApiFetch } from './api';
-import { createQueryClient } from './queryClient';
+import { createQueryClient, queryKeys } from './queryClient';
 import { createUploadFn } from './api/upload';
 import UploadProgressCard from './components/UploadProgressCard';
 import TopLoadingBar from './components/TopLoadingBar';
-import { deleteLoteo } from './api/loteos';
-import { buildAnalisisCallbacks } from './api/reports';
-import { fetchMyOrg } from './api/organizations';
-import { fetchProjects } from './api/projects';
+import { useSettings } from './hooks/useSettings';
 import './App.css';
 import './components/Layout.css';
 
@@ -94,6 +90,8 @@ const OWNER_VIEW_HEADERS = {
   },
 };
 
+const EMPTY_ADVISORS = [];
+
 // Orgs con plan `visor_only` (Fase 3 del tier de visor standalone) no ven el
 // CRM completo: solo la tabla de Lotes dentro de Inventario (ver isVisorOnly
 // pasado a InventarioView, que a su vez recorta tabs/paneles a solo lotes).
@@ -120,23 +118,12 @@ function PlatformApp() {
   const {
     prospectosSearch, setProspectosSearch,
     prospectosCategoryFilter, setProspectosCategoryFilter,
-    advisorsList,
   } = useProspects();
 
   const [highlightedProspectId, setHighlightedProspectId] = useState(null);
-  const [clicksLoadingIds, setClicksLoadingIds] = useState(new Set()); // Track which loteos are loading clicks
-  const [visorDataLoadingIds, setVisorDataLoadingIds] = useState(new Set()); // Track which loteos are loading visor data
-  const [analyticsCache, setAnalyticsCache] = useState({}); // { loteoId: analítica diaria de /analytics }
-  const [analyticsLoadingIds, setAnalyticsLoadingIds] = useState(new Set());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [analisisLastDays, setAnalisisLastDays] = useState(30);
-  const [deleteLoteoDialog, setDeleteLoteoDialog] = useState({ open: false, loteo: null, loading: false });
   const [shareOpen, setShareOpen] = useState(false);
-  const [org, setOrg] = useState(null);
-  const [orgLoading, setOrgLoading] = useState(false);
-  const isVisorOnly = org?.plan === 'visor_only';
-  const [projects, setProjects] = useState([]);
-  const [projectsLoading, setProjectsLoading] = useState(false);
   // Org que un super_admin eligió operar (no tiene membership propia). Se
   // persiste para sobrevivir reloads; la setea el OrgSwitcher del Sidebar.
   const [activeOrgId, setActiveOrgId] = useState(() => {
@@ -146,12 +133,6 @@ function PlatformApp() {
       return null;
     }
   });
-  // Se incrementa cada vez que se crea una organización (CreateOrgPanel) para
-  // forzar al OrgSwitcher a re-listar — su propio efecto solo refetchea cuando
-  // cambia `apiFetch`, que no cambia de identidad al crear una org sin cambiar
-  // de org activa (ej. si el admin eligió "hacerlo más tarde" en vez de operarla).
-  const [orgListVersion, setOrgListVersion] = useState(0);
-
   React.useEffect(() => {
     try {
       if (activeOrgId) localStorage.setItem('notry_active_org_id', activeOrgId);
@@ -169,11 +150,10 @@ function PlatformApp() {
     queryClient.clear();
     authLogout({
       setView, setInventorySearch, setInventoryTab, setProspectosCategoryFilter,
-      setAnalyticsCache, setOrg, setProjects, setActiveOrgId,
+      setActiveOrgId,
     });
   }, [
-    queryClient, authLogout, setInventorySearch, setInventoryTab, setProspectosCategoryFilter,
-    setOrg, setProjects, setActiveOrgId,
+    queryClient, authLogout, setInventorySearch, setInventoryTab, setProspectosCategoryFilter, setActiveOrgId,
   ]);
 
   // Super admins use the chosen org. Members authenticate before /sync starts.
@@ -185,12 +165,23 @@ function PlatformApp() {
     if (localStorage.getItem('auth_token') === token) logout();
   }, effectiveActiveOrgId), [token, logout, effectiveActiveOrgId]);
 
-  const { markPending, shouldKeepLocal } = usePendingMutations(apiFetch);
   const {
-    inventoryLots, inventoryLoteos, allProspectosList, dashboardSummary,
-    clicksCache, visorDataCache, activityLogs,
+    inventoryLots, inventoryLoteos, allProspectosList, dashboardSummary, loteosError,
+    activityLogs,
     syncLoading, syncError, refresh: refreshSync, clearSyncError, write: writeSync,
-  } = useSync({ orgId: syncOrgId, token, apiFetch, enabled: hasUsableOrgContext, shouldKeepLocal });
+  } = useSync({ orgId: syncOrgId, token, apiFetch, enabled: hasUsableOrgContext });
+  const { org, orgLoading, setOrg, projects, projectsLoading, setProjects } = useSettings({
+    orgId: syncOrgId, enabled: hasUsableOrgContext, apiFetch, addToast,
+  });
+  const isVisorOnly = org?.plan === 'visor_only';
+  // Only these roles can list advisors, and only two views display them.
+  const { data: advisorsList = EMPTY_ADVISORS } = useQuery({
+    queryKey: queryKeys.advisors(syncOrgId),
+    enabled: hasUsableOrgContext && !isVisorOnly && ['lote_owner', 'super_admin'].includes(user.role)
+      && ['inicio', 'cobranzas'].includes(ownerSubView),
+    queryFn: ({ signal }) => fetchAdvisors(apiFetch, signal),
+    staleTime: 60_000,
+  });
   const { activities, handleRawActivities, addActivity } = useActivityFeed(apiFetch);
 
   useEffect(() => {
@@ -274,7 +265,7 @@ function PlatformApp() {
   };
 
   const openDeleteProspectDialog = (prospect) => {
-    confirmDialogs.openDeleteProspectDialog(prospect);
+    confirmDialogs.prospect.open(prospect);
   };
 
   const openEditor = (loteoId) => {
@@ -294,65 +285,9 @@ function PlatformApp() {
     document.addEventListener('visibilitychange', onFocus);
   };
 
-  // Keep the dashboard count and prospect list consistent in a single cache write.
-  const writeProspects = (update) => {
-    writeSync(current => {
-      const prospectos = update(current.prospectos);
-      const dashboard = current.dashboard && { ...current.dashboard, total_prospectos: prospectos.length };
-      return { ...current, prospectos, dashboard };
-    });
-  };
-
-  const updateProspectCategory = (prospectId, newCategory) => {
-    updateProspect(prospectId, { category: newCategory });
-  };
-
-  const updateProspectLastContact = (prospectId) => {
-    const now = new Date().toISOString();
-    updateProspect(prospectId, { last_contact: now });
-  };
-
-  const updateProspect = (prospectId, updates) => {
-    markPending('prospectos', prospectId, updates);
-    writeProspects(prev =>
-      prev.map(p => p.id === prospectId ? { ...p, ...updates } : p)
-    );
-  };
-
+  // Loteo creation writes after the upload and POST finish.
   const addLoteo = (newLoteo) => {
     writeSync(current => ({ ...current, loteos: [...current.loteos, newLoteo] }));
-  };
-
-  const updateLoteo = (loteoId, updates) => {
-    markPending('loteos', loteoId, updates);
-    writeSync(current => ({
-      ...current,
-      loteos: current.loteos.map(loteo => loteo.id === loteoId ? { ...loteo, ...updates } : loteo),
-    }));
-  };
-
-  const removeLoteoFromList = (loteoId) => {
-    writeSync(current => ({ ...current, loteos: current.loteos.filter(loteo => loteo.id !== loteoId) }));
-  };
-
-  const addLot = (newLot) => {
-    writeSync(current => ({ ...current, lots: [...current.lots, newLot] }));
-  };
-
-  const addProspect = (newProspect) => {
-    writeProspects(prev => [...prev, newProspect]);
-  };
-
-  const removeProspect = (prospectId) => {
-    writeProspects(prev => prev.filter(p => p.id !== prospectId));
-  };
-
-  const openDeleteLoteoDialog = (loteo) => {
-    setDeleteLoteoDialog({ open: true, loteo, loading: false });
-  };
-
-  const closeDeleteLoteoDialog = () => {
-    setDeleteLoteoDialog({ open: false, loteo: null, loading: false });
   };
 
   const handleNavigateToProspect = (id) => {
@@ -360,22 +295,6 @@ function PlatformApp() {
     setProspectosCategoryFilter('');
     setHighlightedProspectId(id);
     setOwnerSubView('clientes');
-  };
-
-  const handleDeleteLoteoConfirm = async () => {
-    const loteo = deleteLoteoDialog.loteo;
-    if (!loteo) return;
-    setDeleteLoteoDialog(prev => ({ ...prev, loading: true }));
-    try {
-      await deleteLoteo({ apiFetch, loteoId: loteo.id, loteoName: loteo.name, loteOwnerId: activeLoteOwnerId, addActivity });
-      addToast(`Loteo "${loteo.name}" eliminado.`, 'success');
-      setDeleteLoteoDialog({ open: false, loteo: null, loading: false });
-      removeLoteoFromList(loteo.id);
-      refreshSync();
-    } catch (err) {
-      addToast(err.message, 'error');
-      setDeleteLoteoDialog(prev => ({ ...prev, loading: false }));
-    }
   };
 
   // Para lote_owner, user.lote_owner_id (fijo, seteado al login) y org.lote_owner_id
@@ -400,6 +319,7 @@ function PlatformApp() {
   // load once after login, keep the cache above the routed view, and refresh
   // quietly after financial writes.
   const contractsState = useContracts({
+    orgId: syncOrgId,
     apiFetch,
     addToast,
     enabled: hasUsableOrgContext,
@@ -431,11 +351,8 @@ function PlatformApp() {
   // ── Create Lot Modal ─────────────────────────────────────────────────────────
   const createLotModal = useCreateLotModal({
     apiFetch,
-    onSuccess: () => {
-      addToast('Lote creado.', 'success');
-      refreshSync();
-    },
-    onAddLot: addLot,
+    orgId: syncOrgId,
+    addToast,
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
@@ -456,44 +373,19 @@ function PlatformApp() {
   // ── Edit Loteo Modal ──────────────────────────────────────────────────────────
   const editLoteoModal = useEditLoteoModal({
     apiFetch,
+    orgId: syncOrgId,
     addToast,
-    // saveEditLoteo updates the cache after confirmation. The next poll refreshes it.
-    addActivity,
-    onUpdateLoteo: updateLoteo,
     loteOwnerId: activeLoteOwnerId,
+    addActivity,
   });
 
-  // Individual report requests fill missing entries in the same org snapshot.
-  const setClicksCache = (update) => writeSync(current => ({ ...current, clicks: update(current.clicks) }));
-  const setVisorDataCache = (update) => writeSync(current => ({ ...current, visorData: update(current.visorData) }));
-  const { handleAnalisisRequestClicks, handleAnalisisRequestVisorData, handleAnalisisRequestAnalytics } = buildAnalisisCallbacks({ apiFetch, setClicksCache, setVisorDataCache, setClicksLoadingIds, setVisorDataLoadingIds, setAnalyticsCache, setAnalyticsLoadingIds });
-
-  // Pre-fetch org (configuracion) and projects on login, in parallel with /sync.
-  // Not added to the sync endpoint because:
-  //   - org is scoped to the user's organization, not to lote_owner_ids (the sync's scope model)
-  //   - both datasets change rarely; two extra parallel requests at login are negligible
-  // See discussion 2026-06-18 — "Option B" over extending /sync
-  useEffect(() => {
-    if (!hasUsableOrgContext) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOrgLoading(true);
-    fetchMyOrg({ apiFetch })
-      .then(setOrg)
-      .catch(() => addToast('No se pudo cargar la organización', 'error'))
-      .finally(() => setOrgLoading(false));
-    // effectiveActiveOrgId (not just hasUsableOrgContext) so switching between
-    // two already-selected orgs refetches too, not just the first selection.
-  }, [hasUsableOrgContext, effectiveActiveOrgId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (!hasUsableOrgContext) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProjectsLoading(true);
-    fetchProjects({ apiFetch })
-      .then(setProjects)
-      .catch(() => addToast('No se pudieron cargar los proyectos', 'error'))
-      .finally(() => setProjectsLoading(false));
-  }, [hasUsableOrgContext, effectiveActiveOrgId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Discard measurements, keeping the blueprint. An older sync could otherwise
+  // repopulate the cleared clicks after the reset request succeeds.
+  const handleAnalyticsReset = () => {
+    void queryClient.cancelQueries({ queryKey: queryKeys.sync(syncOrgId) });
+    void queryClient.resetQueries({ queryKey: queryKeys.measurements(syncOrgId) });
+    void refreshSync();
+  };
 
   // True while org/proyectos/sync/cobranzas están recargando para la org activa:
   // cubre tanto la carga inicial post-login como el cambio de org de un
@@ -514,7 +406,7 @@ function PlatformApp() {
   const loteoServicesModal = useLoteoServicesModal({
     apiFetch,
     addToast,
-    onUpdateLoteo: updateLoteo,
+    orgId: syncOrgId,
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
@@ -522,9 +414,8 @@ function PlatformApp() {
   // ── Add Prospect Modal ────────────────────────────────────────────────────────
   const addProspectModal = useAddProspectModal({
     apiFetch,
-    onSuccess: refreshSync,
+    orgId: syncOrgId,
     addToast,
-    onAddProspect: addProspect,
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
@@ -533,9 +424,7 @@ function PlatformApp() {
   const editProspectModal = useEditProspectModal({
     apiFetch,
     addToast,
-    onSuccess: refreshSync,
-    onUpdateProspect: updateProspect,
-    onUpdateLastContact: updateProspectLastContact,
+    orgId: syncOrgId,
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
@@ -551,8 +440,8 @@ function PlatformApp() {
 
   const updateContactModal = useUpdateContactModal({
     apiFetch,
+    orgId: syncOrgId,
     addToast,
-    onSuccess: refreshSync,
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
@@ -560,9 +449,8 @@ function PlatformApp() {
   // ── Confirm Dialogs ─────────────────────────────────────────────────────────
   const confirmDialogs = useConfirmDialogs({
     apiFetch,
+    orgId: syncOrgId,
     addToast,
-    onSuccess: refreshSync,
-    onRemoveProspect: removeProspect,
     loteOwnerId: activeLoteOwnerId,
     addActivity,
   });
@@ -651,7 +539,6 @@ function PlatformApp() {
         apiFetch={apiFetch}
         activeOrgId={activeOrgId}
         onChangeOrg={setActiveOrgId}
-        orgListVersion={orgListVersion}
         isVisorOnly={isVisorOnly}
       />
 
@@ -672,7 +559,9 @@ function PlatformApp() {
                   inventoryLoteos={inventoryLoteos}
                   inventoryLots={inventoryLots}
                   advisorsList={advisorsList}
-                  onUpdateProspectCategory={updateProspectCategory}
+                  syncLoading={syncLoading}
+                  orgId={syncOrgId}
+                  addToast={addToast}
                   activities={activities}
                   apiFetch={apiFetch}
                   loteOwnerId={activeLoteOwnerId}
@@ -701,11 +590,11 @@ function PlatformApp() {
                   onLoteoFilterChange={setInventoryLoteoFilter}
                   syncLoading={syncLoading}
                   onOpenEditLotModal={editLotModal.openEditLotModal}
-                  onOpenDeleteConfirm={confirmDialogs.openDeleteConfirm}
+                  onOpenDeleteConfirm={confirmDialogs.lot.open}
                   onOpenCreateLotModal={createLotModal.openCreateLotModal}
                   onOpenCreateLoteoModal={createLoteoModal.openCreateLoteoModal}
                   onOpenEditLoteoModal={editLoteoModal.openEditLoteoModal}
-                  onOpenDeleteLoteoDialog={openDeleteLoteoDialog}
+                  onOpenDeleteLoteoDialog={confirmDialogs.loteo.open}
                   onOpenLoteoServices={loteoServicesModal.openServicesModal}
                   onOpenEditor={openEditor}
                   safeOpen={safeOpen}
@@ -736,6 +625,7 @@ function PlatformApp() {
               {ownerSubView === 'cobranzas' && (
                 <ErrorBoundary label="Error en la vista de cobranzas">
                   <CobranzasView
+                    key={syncOrgId}
                     apiFetch={apiFetch}
                     inventoryLots={inventoryLots}
                     allProspectosList={allProspectosList}
@@ -748,24 +638,17 @@ function PlatformApp() {
               )}
 
               {ownerSubView === 'analisis' && (
-                <ErrorBoundary label="Error en la vista de análisis">
+                // Another org starts with its own first loteo selected.
+                <ErrorBoundary key={syncOrgId} label="Error en la vista de análisis">
                   <AnalisisView
                     apiFetch={apiFetch}
-                    token={token}
-                    hasUsableOrgContext={hasUsableOrgContext}
-                    onSessionExpired={logout}
-                    prefetchedLoteos={inventoryLoteos}
-                    cachedClicks={clicksCache}
-                    clicksLoadingIds={clicksLoadingIds}
-                    cachedVisorData={visorDataCache}
-                    visorDataLoadingIds={visorDataLoadingIds}
+                    orgId={syncOrgId}
+                    loteos={inventoryLoteos}
+                    loteosLoading={syncLoading}
+                    loteosError={loteosError}
+                    fetchLoteos={refreshSync}
                     analisisLastDays={analisisLastDays}
                     onAnalisisLastDaysChange={setAnalisisLastDays}
-                    onRequestClicks={handleAnalisisRequestClicks}
-                    onRequestVisorData={handleAnalisisRequestVisorData}
-                    cachedAnalytics={analyticsCache}
-                    analyticsLoadingIds={analyticsLoadingIds}
-                    onRequestAnalytics={handleAnalisisRequestAnalytics}
                     orgPhone={org?.phone}
                   />
                 </ErrorBoundary>
@@ -783,6 +666,7 @@ function PlatformApp() {
       {/* The whole page scrolls (not <main>), so one bar here covers every view */}
       <PageScrollbar />
       <AccountModal
+        key={syncOrgId}
         open={accountModalOpen}
         onClose={() => setAccountModalOpen(false)}
         user={user}
@@ -794,10 +678,11 @@ function PlatformApp() {
         setOrg={setOrg}
         orgRole={effectiveOrgRole}
         setActiveOrgId={setActiveOrgId}
-        onOrgCreated={() => setOrgListVersion(v => v + 1)}
+        onOrgCreated={() => queryClient.invalidateQueries({ queryKey: queryKeys.organizations })}
         onLogout={logout}
         uploadFn={uploadFn}
         onUploadEvent={handleUploadEvent}
+        onAnalyticsReset={handleAnalyticsReset}
         allLoteos={inventoryLoteos}
         projects={projects}
         projectsLoading={projectsLoading}
@@ -841,7 +726,6 @@ function PlatformApp() {
           loteo={loteoServicesModal.servicesLoteo}
           onSubmit={loteoServicesModal.submitServices}
           loading={loteoServicesModal.servicesLoading}
-          error={loteoServicesModal.servicesError}
         />
       )}
 
@@ -849,9 +733,7 @@ function PlatformApp() {
         isOpen={addProspectModal.addProspectOpen}
         onClose={addProspectModal.closeAddProspectModal}
         onSubmit={addProspectModal.submitAddProspect}
-        loading={addProspectModal.addProspectLoading}
         error={addProspectModal.addProspectError}
-        addToast={addToast}
         loteosList={inventoryLots}
       />
 
@@ -871,14 +753,14 @@ function PlatformApp() {
         wide={true}
       />
 
-      {/* Both deletions use the same confirmation with entity-specific titles. */}
+      {/* Inventory and client confirmations share the same deletion flow. */}
       <DeleteEntityDialog
-        isOpen={confirmDialogs.deleteProspectDialog.open}
+        isOpen={Boolean(confirmDialogs.prospect.entity)}
         title="¿Eliminar prospecto?"
-        entityName={confirmDialogs.deleteProspectDialog.prospect?.name}
-        loading={confirmDialogs.deleteProspectDialog.loading}
-        onConfirm={confirmDialogs.handleDeleteProspectConfirm}
-        onCancel={confirmDialogs.closeDeleteProspectDialog}
+        entityName={confirmDialogs.prospect.entity?.name}
+        loading={confirmDialogs.prospect.loading}
+        onConfirm={confirmDialogs.prospect.confirm}
+        onCancel={confirmDialogs.prospect.close}
       />
 
       <UpdateContactModal
@@ -890,20 +772,20 @@ function PlatformApp() {
       />
 
       <DeleteEntityDialog
-        isOpen={deleteLoteoDialog.open}
+        isOpen={Boolean(confirmDialogs.loteo.entity)}
         title="¿Eliminar loteo?"
-        entityName={deleteLoteoDialog.loteo?.name}
-        loading={deleteLoteoDialog.loading}
-        onConfirm={handleDeleteLoteoConfirm}
-        onCancel={closeDeleteLoteoDialog}
+        entityName={confirmDialogs.loteo.entity?.name}
+        loading={confirmDialogs.loteo.loading}
+        onConfirm={confirmDialogs.loteo.confirm}
+        onCancel={confirmDialogs.loteo.close}
       />
 
       <ConfirmDialog
-        isOpen={confirmDialogs.confirmDialog.open}
-        lot={confirmDialogs.confirmDialog.lot}
-        loading={confirmDialogs.confirmDialog.loading}
-        onConfirm={confirmDialogs.handleDeleteConfirm}
-        onCancel={confirmDialogs.closeConfirmDialog}
+        isOpen={Boolean(confirmDialogs.lot.entity)}
+        lot={confirmDialogs.lot.entity}
+        loading={confirmDialogs.lot.loading}
+        onConfirm={confirmDialogs.lot.confirm}
+        onCancel={confirmDialogs.lot.close}
       />
 
       <ShareProjectModal
@@ -948,7 +830,6 @@ function PlatformApp() {
         }
         onSubmit={createLotModal.submitCreateLot}
         onClose={createLotModal.closeCreateLotModal}
-        loading={createLotModal.createLotLoading}
         error={createLotModal.createLotError}
         uploadFn={uploadFn}
         onUploadEvent={handleUploadEvent}

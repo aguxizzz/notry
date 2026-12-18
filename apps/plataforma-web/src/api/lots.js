@@ -17,20 +17,25 @@ function lotDetailsBody(form, sendNulls) {
   return body;
 }
 
-export async function createLot({ apiFetch, createLotForm, loteOwnerId, addActivity }) {
-  const body = {};
-  if (createLotForm.name) body.name = createLotForm.name;
-  if (createLotForm.price !== '') body.price = parseFloat(createLotForm.price);
-  if (createLotForm.area_m2 !== '') body.area_m2 = parseFloat(createLotForm.area_m2);
-  if (createLotForm.loteo_id) body.loteo_id = createLotForm.loteo_id;
-  if (createLotForm.status) body.status = createLotForm.status;
-  if (createLotForm.comments?.trim()) body.comments = createLotForm.comments.trim();
-  if (createLotForm.image_urls?.length) body.image_urls = createLotForm.image_urls;
-  Object.assign(body, lotDetailsBody(createLotForm, false));
+// Build the POST once so the optimistic row reflects the same submitted values.
+export function lotCreateBody(form) {
+  return {
+    name: form.name,
+    price: parseFloat(form.price),
+    area_m2: parseFloat(form.area_m2),
+    loteo_id: form.loteo_id,
+    status: form.status,
+    ...(form.comments?.trim() && { comments: form.comments.trim() }),
+    ...(form.image_urls?.length && { image_urls: form.image_urls }),
+    ...lotDetailsBody(form, false),
+  };
+}
+
+export async function createLot({ apiFetch, id, body, loteOwnerId, addActivity }) {
   const res = await apiFetch(`${API_BASE}/lots`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, id }),
   });
   if (res?.id) {
     logActivity({ apiFetch, activityType: 'lote_created', entityType: 'lote', entityId: res.id, loteOwnerId, description: `Lote "${res.name || 'Sin nombre'}" creado`, name: res.name || 'Sin nombre', addActivity });

@@ -1,5 +1,7 @@
+// Validates the loteo editor and applies its changes through the shared cache.
 import { useState } from 'react';
-import { saveEditLoteo } from '../api/loteos';
+import { loteoPatchBody, patchLoteo } from '../api/loteos';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
 function readRemoteImageDimensions(url) {
   if (!url) return Promise.resolve(null);
@@ -11,14 +13,22 @@ function readRemoteImageDimensions(url) {
   });
 }
 
-// The edit service sends confirmed updates through the shared snapshot callback.
-export function useEditLoteoModal({ apiFetch, addToast, onUpdateLoteo, loteOwnerId, addActivity }) {
+export function useEditLoteoModal({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
   const [editLoteoOpen, setEditLoteoOpen] = useState(false);
   const [editLoteoClosing, setEditLoteoClosing] = useState(false);
   const [editingLoteoId, setEditingLoteoId] = useState(null);
   const [editLoteoForm, setEditLoteoForm] = useState({ name: '', slug: '', image_url: '', original_image_url: '', thumbnail_url: '', blueprint_url: '', blueprint_thumbnail_url: '', panorama_width: null, panorama_height: null, previous_panorama_width: null, previous_panorama_height: null, latitude: '', longitude: '', loading_gallery: [] });
-  const [editLoteoLoading, setEditLoteoLoading] = useState(false);
   const [editLoteoError, setEditLoteoError] = useState(null);
+
+  const { isUpdating, submit } = useOptimisticMutation({
+    orgId,
+    section: 'loteos',
+    activeId: editingLoteoId,
+    mutationFn: ({ id, body, dimensions }) => patchLoteo({ apiFetch, id, body: { ...body, ...dimensions }, loteOwnerId, addActivity }),
+    getUpdates: ({ body }) => body,
+    onSuccess: () => addToast('Loteo actualizado.', 'success'),
+    onError: error => addToast(`No se pudo guardar el loteo. ${error.message}`, 'error'),
+  });
 
   const openEditLoteoModal = (loteo) => {
     setEditingLoteoId(loteo.id);
@@ -59,6 +69,7 @@ export function useEditLoteoModal({ apiFetch, addToast, onUpdateLoteo, loteOwner
     setTimeout(() => {
       setEditLoteoOpen(false);
       setEditLoteoClosing(false);
+      setEditingLoteoId(null);
     }, 200);
   };
 
@@ -69,47 +80,31 @@ export function useEditLoteoModal({ apiFetch, addToast, onUpdateLoteo, loteOwner
     return null;
   };
 
-  const submitEditLoteo = async (e) => {
+  const submitEditLoteo = (e) => {
     e.preventDefault();
-    setEditLoteoLoading(true);
+    if (editLoteoClosing || !editingLoteoId) return;
     setEditLoteoError(null);
 
     const validationError = validateForm(editLoteoForm);
     if (validationError) {
       setEditLoteoError(validationError);
-      setEditLoteoLoading(false);
       return;
     }
 
-    try {
-      await saveEditLoteo({
-        apiFetch,
-        editingLoteoId,
-        editLoteoForm,
-        addToast,
-        setEditLoteoLoading,
-        setEditLoteoError,
-        setEditLoteoClosing,
-        setEditLoteoOpen,
-        setEditingLoteoId,
-        onUpdateLoteo,
-        loteOwnerId,
-        addActivity,
-      });
-    } catch (err) {
-      setEditLoteoError(err.message);
-    } finally {
-      setEditLoteoLoading(false);
-    }
+    // The server uses the old dimensions to rescale existing coordinates.
+    const dimensions = {
+      previous_panorama_width: editLoteoForm.previous_panorama_width || undefined,
+      previous_panorama_height: editLoteoForm.previous_panorama_height || undefined,
+    };
+    if (submit({ id: editingLoteoId, body: loteoPatchBody(editLoteoForm), dimensions })) closeEditLoteoModal();
   };
 
   return {
     editLoteoOpen,
     editLoteoClosing,
-    editingLoteoId,
     editLoteoForm,
     setEditLoteoForm,
-    editLoteoLoading,
+    editLoteoLoading: !editLoteoClosing && isUpdating,
     editLoteoError,
     openEditLoteoModal,
     closeEditLoteoModal,

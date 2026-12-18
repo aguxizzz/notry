@@ -1,19 +1,20 @@
+// Reads the portfolio in parallel and sends financial writes only once.
 import { API_BASE } from '../config';
 
-export async function fetchContracts(apiFetch) {
-  const data = await apiFetch(`${API_BASE}/contracts`, { retries: 1 });
+export async function fetchContracts(apiFetch, signal) {
+  const data = await apiFetch(`${API_BASE}/contracts`, { signal, retries: 1 });
   return Array.isArray(data?.contracts) ? data.contracts : [];
 }
 
-export async function fetchContractInstallments(apiFetch) {
-  const data = await apiFetch(`${API_BASE}/contracts/installments`, { retries: 1 });
+export async function fetchContractInstallments(apiFetch, signal) {
+  const data = await apiFetch(`${API_BASE}/contracts/installments`, { signal, retries: 1 });
   return Array.isArray(data?.installments) ? data.installments : [];
 }
 
-export async function fetchContractsPortfolio(apiFetch) {
+export async function fetchContractsPortfolio(apiFetch, signal) {
   const [contracts, installments] = await Promise.all([
-    fetchContracts(apiFetch),
-    fetchContractInstallments(apiFetch),
+    fetchContracts(apiFetch, signal),
+    fetchContractInstallments(apiFetch, signal),
   ]);
   const installmentsByContract = new Map();
 
@@ -59,7 +60,8 @@ export async function payInstallment(apiFetch, installmentId, body) {
   });
 }
 
-export async function fetchContractAdvisors(apiFetch) {
-  const data = await apiFetch(`${API_BASE}/advisors`, { retries: 1 });
+// Shared by the contract details and Kanban cards.
+export async function fetchAdvisors(apiFetch, signal) {
+  const data = await apiFetch(`${API_BASE}/advisors`, { signal, retries: 1 });
   return Array.isArray(data) ? data : [];
 }

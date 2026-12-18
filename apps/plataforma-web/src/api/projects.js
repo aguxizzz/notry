@@ -1,7 +1,8 @@
 import { API_BASE } from '../config';
 
-export async function fetchProjects({ apiFetch }) {
-  return apiFetch(`${API_BASE}/projects`);
+export async function fetchProjects({ apiFetch, signal }) {
+  // TanStack controla la cancelación y los reintentos de esta lectura.
+  return apiFetch(`${API_BASE}/projects`, { signal, retries: 1 });
 }
 
 export async function createProject({ apiFetch, name, slug, branding, finance_config, loading_gallery }) {

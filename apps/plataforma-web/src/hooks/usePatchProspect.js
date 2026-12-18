@@ -1,62 +1,26 @@
-import { useState, useCallback, useRef } from 'react';
-import { API_BASE } from '../config';
-import { logActivity } from '../api/activityLogs';
+// Moves cards through the same cache as the client editor and contact modal.
+import { useMutationState } from '@tanstack/react-query';
+import { patchProspect } from '../api/prospects';
+import { queryKeys } from '../queryClient';
+import { useOptimisticMutation } from './useOptimisticMutation';
 
-export function usePatchProspect({ onError, apiFetch, loteOwnerId, addActivity }) {
-  const [patchingIds, setPatchingIds] = useState(new Set());
-  // Tracks the latest in-flight request per prospect id, so that if the same
-  // prospect is moved again before a previous PATCH resolves, the stale
-  // response (which would otherwise reapply an outdated category) is ignored.
-  const requestSeqRef = useRef({});
+export function usePatchProspect({ apiFetch, orgId, addToast, loteOwnerId, addActivity }) {
+  const { submit } = useOptimisticMutation({
+    orgId,
+    section: 'prospectos',
+    mutationFn: ({ id, body }) => patchProspect({ apiFetch, id, body, loteOwnerId, addActivity }),
+    getUpdates: ({ body }) => body,
+    onError: error => addToast(`No se pudo mover el prospecto. ${error.message}`, 'error'),
+  });
 
-  const patchProspect = useCallback(async (id, category, previousColumns, setColumns, onSuccess, prospectName) => {
-    const seq = (requestSeqRef.current[id] || 0) + 1;
-    requestSeqRef.current[id] = seq;
-    const isStale = () => requestSeqRef.current[id] !== seq;
+  // A card already saving an edit cannot start another write to the same row.
+  const pendingIds = useMutationState({
+    filters: { status: 'pending', mutationKey: [...queryKeys.syncMutation(orgId), 'prospectos'] },
+    select: mutation => mutation.state.variables?.id,
+  });
 
-    setPatchingIds(prev => new Set([...prev, id]));
-
-    try {
-      // apiFetch sets Authorization/X-Active-Org-Id,
-      // and calls logout() on a 401 — no need to duplicate any of that here.
-      await apiFetch(`${API_BASE}/prospects/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category }),
-      });
-
-      if (isStale()) return; // superseded by a newer move of the same prospect
-
-      // Log activity for category change
-      logActivity({
-        apiFetch,
-        activityType: 'prospect_updated',
-        entityType: 'prospect',
-        entityId: id,
-        loteOwnerId,
-        description: `Prospecto "${prospectName || 'Sin nombre'}" actualizado`,
-        extraData: { prospect_name: prospectName || 'Sin nombre' },
-        name: prospectName || 'Sin nombre',
-        addActivity,
-      });
-      onSuccess?.();
-    } catch (err) {
-      console.error(err);
-      if (!isStale()) {
-        setColumns(previousColumns);
-        onError?.('No se pudo mover el prospecto');
-      }
-      throw err;
-    } finally {
-      if (!isStale()) {
-        setPatchingIds(prev => {
-          const next = new Set(prev);
-          next.delete(id);
-          return next;
-        });
-      }
-    }
-  }, [apiFetch, onError, loteOwnerId, addActivity]);
-
-  return { patchProspect, patchingIds };
+  return {
+    patchProspect: (id, category) => submit({ id, body: { category } }),
+    patchingIds: new Set(pendingIds),
+  };
 }

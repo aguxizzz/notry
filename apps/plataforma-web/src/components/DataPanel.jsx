@@ -1,10 +1,12 @@
+// "Datos" section of Cuenta: deletes the org's visor measurements (sessions, funnel, clicks).
+// onReset lets App drop the Análisis caches, which would otherwise keep showing the old data.
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button, Panel } from '../ui/components';
 import ConfirmModal from './ConfirmModal';
 import { resetOrgAnalytics } from '../api/organizations';
 
-export default function DataPanel({ apiFetch, addToast }) {
+export default function DataPanel({ apiFetch, addToast, onReset }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -12,6 +14,7 @@ export default function DataPanel({ apiFetch, addToast }) {
     setResetting(true);
     try {
       const result = await resetOrgAnalytics({ apiFetch });
+      onReset?.();
       const total = (result?.visor_events_deleted ?? 0) + (result?.lote_clicks_deleted ?? 0);
       addToast?.(
         total > 0

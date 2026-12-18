@@ -88,7 +88,9 @@ export default function InicioView({
   allProspectosList,
   inventoryLoteos,
   advisorsList,
-  onUpdateProspectCategory,
+  syncLoading,
+  orgId,
+  addToast,
   activities = [],
   apiFetch,
   loteOwnerId,
@@ -148,7 +150,9 @@ export default function InicioView({
                 prospectosList={allProspectosList}
                 loteos={inventoryLoteos}
                 advisorsList={advisorsList}
-                onUpdateProspectCategory={onUpdateProspectCategory}
+                loading={syncLoading}
+                orgId={orgId}
+                addToast={addToast}
                 apiFetch={apiFetch}
                 loteOwnerId={loteOwnerId}
                 addActivity={addActivity}

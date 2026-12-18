@@ -14,7 +14,7 @@ import logo from '../assets/logo-paseo-berlin.png';
 import OrgSwitcher from './OrgSwitcher';
 import './Sidebar.css';
 
-const Sidebar = ({ user, activeItem, onItemClick, onOpenAccount, onOpenShare, shareDisabledReason, isOpen, onToggle, apiFetch, activeOrgId, onChangeOrg, orgListVersion, isVisorOnly }) => {
+const Sidebar = ({ user, activeItem, onItemClick, onOpenAccount, onOpenShare, shareDisabledReason, isOpen, onToggle, apiFetch, activeOrgId, onChangeOrg, isVisorOnly }) => {
   const isSuperAdmin = user?.role === 'super_admin';
   const firstLetter = user?.full_name?.charAt(0).toUpperCase() || '?';
   const roleLabel = PLATFORM_ROLE_LABELS[user?.role];
@@ -60,7 +60,8 @@ const Sidebar = ({ user, activeItem, onItemClick, onOpenAccount, onOpenShare, sh
           {isOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
         {isSuperAdmin ? (
-          <OrgSwitcher apiFetch={apiFetch} activeOrgId={activeOrgId} onChangeOrg={onChangeOrg} orgListVersion={orgListVersion} />
+          // OrgSwitcher observes the organization list directly.
+          <OrgSwitcher apiFetch={apiFetch} activeOrgId={activeOrgId} onChangeOrg={onChangeOrg} />
         ) : (
           <img src={logo} alt="Paseo Berlín" className="sidebar-logo" />
         )}
