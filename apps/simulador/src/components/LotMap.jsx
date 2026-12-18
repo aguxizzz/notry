@@ -64,8 +64,8 @@ function LotOverlay({ lots, stage, selectedId, onSelect }) {
     const points = new Map();
     for (const lot of lots) {
       const offstage = Boolean(stage && lot.sector !== stage);
-      const outline = lot.outline.map((point) => point.join(',')).join(' ');
-      points.set(lot.id, outline);
+      // Both the clickable polygon and its highlight use the same prepared SVG coordinates.
+      points.set(lot.id, lot.svgPoints);
       // Both targets light the same outline. A tap can fire enter without a matching leave.
       const handlers = {
         onClick: () => onSelect(lot.id),
@@ -73,7 +73,7 @@ function LotOverlay({ lots, stage, selectedId, onSelect }) {
         onPointerLeave: () => setHoveredId(null),
       };
       polygons.push(
-        <polygon key={lot.id} className={offstage ? 'is-offstage' : undefined} points={outline} {...handlers} />,
+        <polygon key={lot.id} className={offstage ? 'is-offstage' : undefined} points={lot.svgPoints} {...handlers} />,
       );
       // Screen readers and the visible tag share the same formatted amount.
       const installment = formatInstallment(lot);

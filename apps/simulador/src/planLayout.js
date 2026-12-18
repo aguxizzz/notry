@@ -210,6 +210,27 @@ export function planStages(lots) {
   });
 }
 
+// Simulations copy each lot but keep its immutable outline. A WeakMap lets the browser
+// release old drawings when a project refresh replaces their coordinate arrays.
+const geometryByOutline = new WeakMap();
+
+/** Only cache what depends on the drawing. Prices and badges can change independently. */
+function outlineGeometry(outline) {
+  const cached = geometryByOutline.get(outline);
+  if (cached) return cached;
+
+  const xs = outline.map(([x]) => x);
+  const ys = outline.map(([, y]) => y);
+  const geometry = {
+    svgPoints: outline.map((point) => point.join(',')).join(' '),
+    label: polygonLabelPoint(outline),
+    normalizedWidth: Math.max(...xs) - Math.min(...xs),
+    normalizedHeight: Math.max(...ys) - Math.min(...ys),
+  };
+  geometryByOutline.set(outline, geometry);
+  return geometry;
+}
+
 /**
  * Lots that can go on the plan (outline of 3+ points), each with `label` (where its tag goes,
  * normalized 0..1 like the outline) and `chip` for compact tags: the lot's own badge, or manzana
@@ -219,7 +240,11 @@ export function planStages(lots) {
 export function planLots(lots) {
   return lots
     .filter((lot) => lot.outline?.length >= 3)
-    .map((lot) => ({ ...lot, label: polygonLabelPoint(lot.outline), chip: lotBadgeLabel(lot.badgeLabel, lot.name, lot.manzana) }));
+    .map((lot) => ({
+      ...lot,
+      ...outlineGeometry(lot.outline),
+      chip: lotBadgeLabel(lot.badgeLabel, lot.name, lot.manzana),
+    }));
 }
 
 /**
@@ -230,12 +255,9 @@ export function planLots(lots) {
  */
 export function labelsFitAmounts(lots, plane) {
   if (!lots.length) return true;
-  const widths = lots.map((lot) => {
-    const xs = lot.outline.map(([x]) => x);
-    const ys = lot.outline.map(([, y]) => y);
-    return plane.angle
-      ? (Math.max(...ys) - Math.min(...ys)) * plane.height
-      : (Math.max(...xs) - Math.min(...xs)) * plane.width;
-  }).sort((a, b) => a - b);
+  const widths = lots.map((lot) => plane.angle
+    ? lot.normalizedHeight * plane.height
+    : lot.normalizedWidth * plane.width
+  ).sort((a, b) => a - b);
   return widths[Math.floor(widths.length * NARROW_SHARE)] >= AMOUNT_LABEL_MIN_PX;
 }

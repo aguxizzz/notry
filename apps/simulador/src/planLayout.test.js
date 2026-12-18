@@ -159,6 +159,22 @@ test('solo van al plano los lotes con contorno, con su etiqueta adentro', () => 
   assert.equal(lots[0].chip, '12');
 });
 
+test('otra cuota reutiliza el dibujo y un contorno nuevo reemplaza la geometría del mismo lote', () => {
+  const lot = { id: 'a', name: 'Lote 12', outline: square, installmentArs: 120_000 };
+  const [original] = planLots([lot]);
+  const [updated] = planLots([{ ...lot, installmentArs: 95_000, badgeLabel: 'D12' }]);
+  assert.equal(updated.label, original.label);
+  assert.equal(updated.svgPoints, '0.1,0.1 0.3,0.1 0.3,0.2 0.1,0.2');
+  assert.equal(updated.installmentArs, 95_000);
+  assert.equal(updated.chip, 'D12');
+
+  // Una actualización del proyecto puede corregir el dibujo sin cambiar el id.
+  const [redrawn] = planLots([{ ...lot, outline: [[0, 0], [0.1, 0], [0, 1]] }]);
+  assert.equal(redrawn.svgPoints, '0,0 0.1,0 0,1');
+  assert.notDeepEqual(redrawn.label, original.label);
+  assert.equal(labelsFitAmounts([redrawn], { width: 400, height: 600, angle: 0 }), false);
+});
+
 test('la chip lleva la manzana o la etiqueta propia del lote', () => {
   const [withBlock, withBadge] = planLots([
     { id: 'a', name: 'Lote 4', manzana: 'C', outline: square },
