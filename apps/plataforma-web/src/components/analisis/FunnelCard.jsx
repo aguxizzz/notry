@@ -150,7 +150,9 @@ export default function FunnelCard({
                     <div
                       key={part.label}
                       className={`funnel-step-bar funnel-step-bar--${part.kind}`}
-                      style={{ height: `${Math.max(pctOf(part.value, total), part.value > 0 ? 1.5 : 0.75)}%` }}
+                      // Capped at 100%: a later step can still outgrow the entries (WhatsApp
+                      // without opening a ficha), and a taller bar would cover the numbers.
+                      style={{ height: `${Math.min(Math.max(pctOf(part.value, total), part.value > 0 ? 1.5 : 0.75), 100)}%` }}
                     />
                   ))}
                 </div>
